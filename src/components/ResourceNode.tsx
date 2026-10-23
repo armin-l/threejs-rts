@@ -1,0 +1,30 @@
+import * as React from 'react';
+import * as THREE from 'three';
+
+const RESOURCE_COLOR = '#FFD700' as unknown as THREE.Color;
+
+interface IResourceNodeProps extends Omit<THREE.SphereGeometryParameters, 'color'> {
+  color?: THREE.Color | string;
+}
+
+/** ResourceNode – rendered as a gold sphere */
+export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, number, number] }> = ({
+  position,
+  color = RESOURCE_COLOR,
+  ...sphereArgs
+}) => {
+  // Destructure SphereGeometry params into an array for the Three.js constructor
+  const radius = sphereArgs.radius ?? 0.4;
+  const widthSegments = sphereArgs.widthSegments ?? 16;
+  const heightSegments = sphereArgs.heightSegments ?? 16;
+
+  return (
+    <mesh position={[position[0], position[1], position[2]]}>
+      <sphereGeometry args={[radius, widthSegments, heightSegments]} />
+      <meshStandardMaterial color={color} emissive="#FFA500" emissiveIntensity={0.15} />
+    </mesh>
+  );
+};
+
+// Default export alias matching spec name exactly
+export default ResourceNode;
