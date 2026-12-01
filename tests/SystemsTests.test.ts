@@ -1,0 +1,143 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { AStarPathfinder } from '../src/systems/AStarPathfinder'
+import { PlacementSystem } from '../src/systems/PlacementSystem'
+import { advanceUnit } from '../src/systems/MovementSystem'
+import { GatheringSystem } from '../src/systems/GatheringSystem'
+import type { Unit } from '../src/types'
+
+const pos = (x: number, z: number) => ({ x, y: 0, z })
+
+describe('AStarPathfinder', () => {
+  let pf: AStarPathfinder
+  beforeEach(() => { pf = new AStarPathfinder({ gridSize: 10, cellSize: 1 }) })
+
+  it('finds a straight path on an empty grid', () => {
+    const path = pf.findPath(pos(0, 0), pos(5, 0))
+    expect(path.length).toBe(6) // 6 cells: (0,0)..(5,0)
+    // endpoints are cell centers
+    expect(path[0]).toEqual({ x: 0.5, y: 0, z: 0.5 })
+    expect(path[path.length - 1]).toEqual({ x: 5.5, y: 0, z: 0.5 })
+  })
+
+  it('routes around a blocked wall through the gap', () => {
+    // Wall on row 2, cols 0-8, leaving a gap at col 9
+    pf.blockCells('b1', 2, 2, 0, 8)
+    const path = pf.findPath(pos(0, 0), pos(0, 5)) // start (0,0) -> end grid (5,0)
+    expect(path.length).toBeGreaterThan(5) // must detour through the gap
+    // every path point must be passable (never on a blocked cell)
+    for (const pt of path) {
+      const [r, c] = pf.toGrid(pt)!
+      expect(pf.grid[r][c]).toBe(true)
+    }
+    // the detour must pass through the gap cell (2,9)
+    const cells = path.map((pt) => pf.toGrid(pt)!.join(','))
+    expect(cells).toContain('2,9')
+  })
+
+  it('returns empty path when target is unreachable', () => {
+    pf.blockCells('b1', 0, 9, 0, 9) // everything blocked
+    expect(pf.findPath(pos(0, 0), pos(9, 9))).toEqual([])
+  })
+
+  it('unblocking cells restores connectivity', () => {
+    pf.blockCells('b1', 2, 2, 0, 9)
+    pf.unblockCells('b1')
+    const path = pf.findPath(pos(0, 0), pos(0, 5))
+    expect(path.length).toBeGreaterThan(1)
+  })
+})
+
+describe('PlacementSystem', () => {
+  let pf: AStarPathfinder
+  let ps: PlacementSystem
+  beforeEach(() => {
+    pf = new AStarPathfinder({ gridSize: 10, cellSize: 1 })
+    ps = new PlacementSystem(pf)
+  })
+
+  it('places a building on a free cell', () => {
+    expect(ps.place('b1', pos(3, 3))).toBe(true)
+    expect(pf.grid[3][3]).toBe(false)
+  })
+
+  it('rejects placement on an occupied cell', () => {
+    ps.place('b1', pos(3, 3))
+    expect(ps.place('b2', pos(3, 3))).toBe(false)
+  })
+
+  it('rejects out-of-bounds placement', () => {
+    expect(ps.place('b1', pos(99, 99))).toBe(false)
+  })
+
+  it('removing a building frees its cell', () => {
+    ps.place('b1', pos(3, 3))
+    ps.remove('b1')
+    expect(pf.grid[3][3]).toBe(true)
+  })
+})
+
+describe('MovementSystem', () => {
+  const unit: Unit = {
+    id: 'u1', type: 'unit', unitType: 'worker', faction: 'player_1',
+    position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+    inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: { x: 5, y: 0, z: 0 }, path: [{ x: 5, y: 0, z: 0 }],
+    action: 'moving', moveSpeed: 10,
+  }
+
+  it('advances along the path by speed*dt', () => {
+    advanceUnit(unit, 0.1) // 1 unit step
+    expect(unit.position.x).toBeCloseTo(1)
+    expect(unit.path.length).toBe(1)
+  })
+
+  it('consumes waypoint on arrival', () => {
+    const u = { ...unit, position: { x: 4.95, y: 0, z: 0 }, path: [{ x: 5, y: 0, z: 0 }] }
+    advanceUnit(u, 0.1)
+    expect(u.path.length).toBe(0)
+    expect(u.position.x).toBeCloseTo(5)
+  })
+
+  it('does nothing when idle', () => {
+    const u = { ...unit, position: { x: 0, y: 0, z: 0 }, action: 'idle' as const, path: [{ x: 5, y: 0, z: 0 }] }
+    advanceUnit(u, 1)
+    expect(u.position.x).toBe(0)
+  })
+})
+
+describe('GatheringSystem', () => {
+  it('worker gathers gold, lumberjack gathers wood', () => {
+    const units = new Map<string, Unit>()
+    units.set('u1', {
+      id: 'u1', type: 'unit', unitType: 'worker', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    })
+    units.set('u2', {
+      id: 'u2', type: 'unit', unitType: 'lumberjack', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    })
+
+    const gathered: Array<[string, number]> = []
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (res, amt) => {
+      gathered.push([res, amt])
+    })
+
+    expect(gathered).toContainEqual(['gold', 5])
+    expect(gathered).toContainEqual(['wood', 2])
+  })
+
+  it('idle units gather nothing', () => {
+    const units = new Map<string, Unit>()
+    units.set('u1', {
+      id: 'u1', type: 'unit', unitType: 'worker', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'idle',
+    })
+    const gathered: Array<[string, number]> = []
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (res, amt) => {
+      gathered.push([res, amt])
+    })
+    expect(gathered.length).toBe(0)
+  })
+})

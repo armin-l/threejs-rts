@@ -7,6 +7,7 @@ import type {
   Inventory,
   ProductionItem,
   FactionValue,
+  BuildingTypeValue,
   Resources,
   UnitSelection,
   TurnState,
@@ -15,6 +16,8 @@ import type {
 } from '../types'
 import { AStarPathfinder } from '../systems/AStarPathfinder'
 import { GatheringSystem } from '../systems/GatheringSystem'
+import { PlacementSystem } from '../systems/PlacementSystem'
+import { advanceUnit } from '../systems/MovementSystem'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -23,6 +26,7 @@ const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
 
 const MAX_INVENTORY_CAPACITY = 20  // total items before returning home
 const MOVE_SPEED = 10              // world units per second
+const GATHER_RADIUS = 2            // distance threshold considered "at node"
 
 // ---- Helper ------------------------------------------------------
 
@@ -60,6 +64,7 @@ interface GameState {
   /* ===== MUTATORS (actions) ====================================== */
 
   addUnit: (opts?: Partial<Unit>) => void
+  addBuilding: (opts: { buildingType: BuildingTypeValue; position: Vector3; faction?: FactionValue }) => string | null
   removeUnit: (id: string) => void
   updatePosition: (unitId: string, pos: Vector3) => void
   setTarget: (unitId: string, target: Vector3 | null) => void
@@ -76,6 +81,7 @@ interface GameState {
   deselectAll: () => void
 
   startProduction: (buildingId: string, item: ProductionItem) => void
+  pathfinder: AStarPathfinder
   advanceQueueTick: (buildingId: string, dtMs: number) => void
 
   tickTurn: () => void          // called every game-tick (~60fps or 1s)
@@ -85,11 +91,13 @@ interface GameState {
 export function createGameStore() {
   const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
   const gatheringSystem = new GatheringSystem()
+  const placementSystem = new PlacementSystem(basePathfinder)
 
   return create<GameState>((set, get) => ({
     // ---- State fields -------------------------------------------
 
     entitiesById: new Map(),
+    pathfinder: basePathfinder,
     playerResources: { wood: 0, gold: 0 },
     selection: { selectedUnitIds: [] },
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
@@ -161,9 +169,7 @@ export function createGameStore() {
 
         const u = e as Unit
         u.target = target ? { ...target } : null
-
-        // Compute A* path to target
-        if (u.path === undefined) u.path = []
+        u.path = target ? basePathfinder.findPath(u.position, target) : []
         u.action = 'moving'
         return state
       })
@@ -241,6 +247,30 @@ export function createGameStore() {
       return ok
     },
 
+    addBuilding(opts) {
+      const id = uid()
+      if (!placementSystem.place(id, opts.position)) return null
+
+      const building: Building = {
+        id,
+        type: 'building',
+        buildingType: opts.buildingType,
+        faction: opts.faction ?? ('player_1' as FactionValue),
+        position: { ...opts.position },
+        hp: 100,
+        maxHp: 100,
+        productionQueue: [],
+        researchProgress: {},
+      }
+
+      set((state) => {
+        state.entitiesById.set(id, building)
+        state.visibleBuildingIds.add(id)
+        return state
+      })
+      return id
+    },
+
     selectUnits(ids) {
       set({ selection: { selectedUnitIds: ids } })
     },
@@ -277,20 +307,41 @@ export function createGameStore() {
     },
 
     tickTurn() {
+      const prev = get()
+      const dt = Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016)
+
+      // 1) Movement: advance every moving unit along its path
+      for (const e of prev.entitiesById.values()) {
+        if (e.type !== 'unit') continue
+        const u = e as Unit
+        advanceUnit(u, dt)
+
+        // Arrived at target → start gathering if it's a resource node within radius
+        if (u.action === 'moving' && u.path.length === 0 && u.target) {
+          const node = prev.entitiesById.get(u.targetNodeId ?? '')
+          if (node && node.type === 'resource_node') {
+            const d = Math.hypot(node.position.x - u.position.x, node.position.z - u.position.z)
+            if (d <= GATHER_RADIUS) u.action = 'gathering'
+            else u.action = 'idle'
+          } else {
+            u.action = 'idle'
+          }
+        }
+      }
+
+      // 2) Gathering: per-tick resource accumulation
+      const s = get()
+      gatheringSystem.tick(s.entitiesById, s.playerResources, (res, amt) => {
+        if (res === 'gold') get().gatherGold(amt)
+        else get().gatherWood(amt)
+      })
+
       set((state) => ({
         turnState: {
           turnCount: state.turnState.turnCount + 1,
           tickTimestampMs: Date.now(),
         },
       }))
-
-      /* --- GatherSystem integration ---------------------------- */
-      const s = get()
-      gatheringSystem.tick(s.entitiesById, s.playerResources, (res, amt) => {
-        // Callback to push gathered resources into the store
-        if (res === 'gold') get().gatherGold(amt)
-        else get().gatherWood(amt)
-      })
     },
   }))
 }

@@ -24,6 +24,7 @@ export interface Unit extends BaseEntity {
   action: UnitActionType
   inventory: Inventory
   target: Vector3 | null
+  targetNodeId?: string
   path: Vector3[]
   moveSpeed: number
   attackDamage?: number
