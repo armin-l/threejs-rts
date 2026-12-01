@@ -9,7 +9,7 @@ const UNIT_RADIUS_TOP = 0.3;
 const UNIT_RADIUS_BOTTOM = 0.3;
 const UNIT_SEGMENTS = 8;
 
-interface IUnitProps extends Omit<THREE.CylinderGeometryParameters, 'color'> {
+interface IUnitProps {
   color?: THREE.Color | string;
   height?: number;
   radiusTop?: number;

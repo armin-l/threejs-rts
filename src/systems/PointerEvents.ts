@@ -6,8 +6,9 @@
 import React from 'react';
 import type { Vec2 } from '../types/entity';
 
-export interface UnitState extends Vec2 {
+export interface UnitState {
   id: string;
+  position: Vec2;
   target?: Vec2 | null;
   selected: boolean;
   action: 'idle' | 'moving' | 'gathering' | 'returning';

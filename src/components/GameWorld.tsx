@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Canvas } from '@react-three/fiber';
 import type { IUnitEntity, IBuildingEntity, IResourceNode } from '../types/entity';
 import { UnitEntity } from './UnitEntity';
 import { BuildingEntity } from './BuildingEntity';
@@ -37,7 +38,7 @@ export const GridMap: React.FC<{ gridSize?: number }> = ({ gridSize = GRID_SIZE 
   return (
     <lineSegments frustumCulled={false}>
       <bufferGeometry>
-        <floatBufferAttribute attach="attributes-position" count={points.length / 3} args={[points, 3]} />
+        <bufferAttribute attach="attributes-position" count={points.length / 3} args={[points, 3]} />
       </bufferGeometry>
       <lineBasicMaterial color="#cccccc" linewidth={1} opacity={GRID_OPACITY} transparent />
     </lineSegments>
@@ -67,17 +68,17 @@ function SceneContent({ units = [], buildings = [], resources = [] }: Pick<IGame
 
       {/* Units – blue cylinders at their positions on the ground */}
       {units.map((u) => (
-        <UnitEntity key={u.id} position={[u.position.x, u.position.z + 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
+        <UnitEntity key={u.id} position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
       ))}
 
       {/* Buildings – brown boxes standing upright */}
       {buildings.map((b) => (
-        <BuildingEntity key={b.id} position={[b.position.x, b.position.z + 1, b.position.z]} width={1.5} depth={1.5} />
+        <BuildingEntity key={b.id} position={[b.position.x, 1, b.position.z]} width={1.5} depth={1.5} />
       ))}
 
       {/* Resources – gold spheres floating slightly above ground */}
       {resources.map((r) => (
-        <ResourceNode key={r.id} position={[r.position.x, r.position.z + 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
+        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
       ))}
     </>
   );

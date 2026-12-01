@@ -2,8 +2,8 @@
 
 > **Goal:** Bauen eines browserbasierten Echtzeitstrategiespiels (AoE-Stil) mit einfachen geometrischen Formen als Figuren und Gebäuden. Von einem Proof-of-Concept über Alpha/Beta bis zu Release-Kandidat v1.0.
 > 
-> **Architecture:** WebGL-basierter 3D-Raum via Three.js + React-Drei für Rendering; Vanilla JS oder TypeScript für Spiellogik; lokaler State ohne Backend. Canvas-basiertes UI für Building Menus, Unit-Auswahl, Ressourcen-Anzeige.
-> **Tech Stack:** Three.js r168+, @react-three/fiber, TypeScript, Vite, Webpack Dev Server, Jest/Vitest, Playwright (E2E), Git/GitHub Actions CI.
+> **Architecture:** WebGL-basierter 3D-Raum via Three.js + React-Drei für Rendering; Vanilla JS oder TypeScript für Spiellogik; lokaler State ohne Backend. HTML-over-WebGL UI via drei `<Html>` für Building Menus, Unit-Auswahl, Ressourcen-Anzeige.
+> **Tech Stack:** Three.js r168+, @react-three/fiber, TypeScript, Vite, Vitest, Playwright (E2E ab Beta), Git/GitHub Actions CI.
 
 ---
 
@@ -129,7 +129,7 @@ Spielerfähiges RTS mit vollem Spielkreislauf. Zwei Spieler können gegeneinande
 - [ ] **Win/Lose Bedingung:** 
   - Wenn alle feindlichen Gebäude zerstört = Sieg
   - Eigene Hauptgebäude (Town Center / Rathaus) Zerstörung = Niederlage
-- [ ] **Multiplayer lokal:** Zwei Spieler am selben Rechner (P1= WASD + Linksklick, P2= IJKL + Numpad oder Hotkeys anders belegt)
+- ~~**Multiplayer lokal:**~~ DROPPED — Solo vs. AI (DEC-007)
 - [ ] **Spiel-Log & Replay:** Letzter Matchverlauf gespeichert im LocalStorage
 - [ ] **Soundeffekte:** Basis Audio für Building, Combat, Resource Pickup (WebAudio API)
 - [ ] **UI Polish:** Tooltips bei Hover over Buildings/Units, Drag-to-Move Area Selection, Zoom-Bounds Limitierung
@@ -161,14 +161,9 @@ Polished, dokumentiertes Spiel bereit für öffentliche Veröffentlichung und Co
 **Akzeptanzkriterien:**
 - [ ] **Alle Beta-Funktionen stabil:** Keine Critical/Blocker Bugs offen
 - [ ] **Balancing Pass:** Ressourcen-Kosten, Unit Stats, Build-Zeiten ausgeglichen über Playtest-Daten
-- [ ] **Map Editor:** In-Game Map Creator zum Erstellen eigener Karten (Grid-basiert, Save/Load)
-- [ ] **KI-Gegner verbessert:** 
-  - Drei Schwierigkeitsgrade (Easy/Medium/Hard)
-  - Hard AI baut effizientere Wirtschaftsketten und greift strategisch an
-- [ ] **Achievement System:** 5+ Achievements freischaubar (First Blood, Gold Rush, etc.)
-- [ ] **Settings Menu:** Grafik-Einstellungen (Shadow Quality, Anti-Aliasing), Keybinding Customization
-- [ ] **Tutorial Mode:** Interaktive Einführung in die Grundlagen des Spiels
-- [ ] **Lokalisierung:** Deutsch + Englisch Sprachdatei i18n JSON Struktur
+- ~~**Map Editor / Achievements / Tutorial / i18n:**~~ DROPPED für Solo-Scope (DEC-007)
+- [ ] **KI-Gegner verbessert:** Drei Schwierigkeitsgrade (Easy/Medium/Hard)
+- [ ] **Settings Menu:** Grafik-Einstellungen, Keybinding Customization
 - [ ] **Dokumentation:** README.md mit Installationsanleitung, Controls Übersicht, Contributing Guide
 - [ ] **CI Pipeline:** GitHub Actions automatisches Bauen + Deployment zu GitHub Pages / Vercel
 - [ ] **Performance Benchmarks:** <16ms Frame Time auf Target Hardware (>40 Einheiten @ 60fps)
@@ -179,12 +174,8 @@ Polished, dokumentiertes Spiel bereit für öffentliche Veröffentlichung und Co
 **Dateistruktur Erweiterung:**
 ```
 src/systems/
-├── MapEditorSystem.ts              # Drag-and-drop terrain editing
 ├── AIDifficultySystem.ts           # Easy/Med/Hard behavior trees
-├── AchievementSystem.ts            # Unlock tracking with LocalStorage persistence
-├── SettingsManager.ts              # Preferences save/load from localStorage
-├── TutorialSystem.ts               # Guided step-by-step tutorial overlay
-└── I18NManager.ts                  # Lang file loader de/en switcher
+└── SettingsManager.ts              # Preferences save/load from localStorage
 public/i18n/
 ├── en.json                        # English strings
 └── de.json                        # German translations
@@ -295,11 +286,11 @@ interface GameState {
 
 | Phase | Dauer | Meilenstein |
 |-------|-------|-------------|
-| P0 Setup | 1-2 Tage | Lauffähige leere Welt |
-| MVP Proof of Concept | 5-7 Tage | Ein Bauer sammelt Gold |
-| Alpha "Vertical Slice" | 14-21 Tage | Vollständiger Spielfluss möglich |
-| Beta "Playtest Ready" | 21-30 Tage | Zwei Spieler können gegeneinander spielen |
-| RC v1.0 "Stable" | 14-21 Tage | Polished, dokumentiert, bereit zur Veröffentlichung |
-| **Gesamt** | **~80-90 Tage** | **v1.0 Release** |
+| P0 Setup | ✅ erledigt (10/2026) | Lauffähige Welt + Kernsysteme |
+| MVP Proof of Concept | 2-3 Rest-Tage | PlacementSystem + Fortschrittsbalken |
+| Alpha "Vertical Slice" | 10-14 Tage | Vollständiger Spielfluss möglich |
+| Beta "Playtest Ready" | 14-20 Tage | Solo vs. AI spielbar, Kampf + Win/Lose |
+| RC v1.0 "Stable" | 7-10 Tage | Polished, dokumentiert, CI-Deploy |
+| **Gesamt (reduziert)** | **~35-45 Tage** | **v1.0 Release** |
 
 *Kann parallelisiert werden durch Subagent-Delegation pro System.*

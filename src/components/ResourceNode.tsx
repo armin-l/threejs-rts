@@ -3,8 +3,11 @@ import * as THREE from 'three';
 
 const RESOURCE_COLOR = '#FFD700' as unknown as THREE.Color;
 
-interface IResourceNodeProps extends Omit<THREE.SphereGeometryParameters, 'color'> {
+interface IResourceNodeProps {
   color?: THREE.Color | string;
+  radius?: number;
+  widthSegments?: number;
+  heightSegments?: number;
 }
 
 /** ResourceNode – rendered as a gold sphere */

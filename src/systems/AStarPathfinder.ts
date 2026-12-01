@@ -19,8 +19,8 @@ export interface PublicPathGrid {
 }
 
 /** Comparable wrapper for priority queue ordering by f-score */
-class PriorityNode implements Comparable<PriorityNode> {
-  constructor(readonly g:number, readonly h:number, readonly f:number,
+class PriorityNode implements Comparable<PriorityNode>{
+  constructor(public g:number, public h:number, public f:number,
               public row:number, public col:number, public parent:PriorityNode|null=null){}
   
   compareTo(other:PriorityNode):number{return this.f-other.f}
@@ -46,13 +46,13 @@ class MinHeap<T extends Comparable<T>>{
   push(item:T){this.data.push(item);this._siftUp(this.data.length-1)}
   pop():T|undefined{if(!this.size)return undefined;const top=this.data[0];this.swap(0,--this.data.length);this.data.pop();this._siftDown();return top}
   contains(t:T):boolean{return this.data.includes(t)}
-  remove(t:T):void{const i=this.data.indexOf(t);if(i<0)return;this.swap(i,--this.data.length);this.data.pop();this._siftDownAt(i);this._siftUpAt(i);}
+  remove(t:T):void{const i=this.data.indexOf(t);if(i<0)return;this.swap(i,--this.data.length);this.data.pop();this._siftDownAt(i);}
 
   private _cmp(a:T,b:T):number{return a.compareTo(b)}
   swap(i:number,j:number){[this.data[i],this.data[j]]=[this.data[j],this.data[i]]}
   leftChild(n:number){return 2*n+1}
   private _siftUp(n:number){for(let p=Math.floor((n-1)/2);p>=0&&this._cmp(this.data[n],this.data[p])<0;n=p,p=Math.floor((n-1)/2))this.swap(n,p)}
-  private _siftDown(){let n=0;c=this.leftChild(n);while(c<this.size){if(c+1<this.size&&this._cmp(this.data[c+1],this.data[c])<0)c++;if(this._cmp(this.data[c],this.data[n])<0)this.swap(n,c),n=c,c=this.leftChild(n);else break}}
+  private _siftDown(){let n=0;let c=this.leftChild(n);while(c<this.size){if(c+1<this.size&&this._cmp(this.data[c+1],this.data[c])<0)c++;if(this._cmp(this.data[c],this.data[n])<0)this.swap(n,c),n=c,c=this.leftChild(n);else break}}
   private _siftDownAt(s:number){let n=s;let c=this.leftChild(n);while(c<this.size){if(c+1<this.size&&this._cmp(this.data[c+1],this.data[c])<0)c++;if(this._cmp(this.data[c],this.data[n])<0)this.swap(n,c),n=c,c=this.leftChild(n);else break}}
 }
 
@@ -163,7 +163,7 @@ export class AStarPathfinder implements PublicPathGrid {
         if(en&&en.g!==undefined){
           neighbor=en;neighbor.g=tentativeG;neighbor.h=nh;neighbor.f=tentativeG+nh
         }else{
-          neighbor=new PriorityNode(tentativeG,nh,tentativeG+gh,nr,nc,cur)
+          neighbor=new PriorityNode(tentativeG,nh,tentativeG+nh,nr,nc,cur)
         }
         cameFrom.set(nk,neighbor)
         gScore.set(nk,tentativeG)

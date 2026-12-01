@@ -4,6 +4,65 @@
 
 export interface Vec2 { x: number; z: number }
 
+/** Entity type discriminator used by the store */
+export type EntityTypeValue = 'unit' | 'building' | 'resource_node'
+
+/** Base entity shared by units, buildings, resource nodes */
+export interface BaseEntity {
+  id: string
+  type: EntityTypeValue
+  position: Vector3
+  faction: FactionValue
+  hp: number
+  maxHp: number
+}
+
+/** Unit as used by gameStore (grid path + gather rate included) */
+export interface Unit extends BaseEntity {
+  type: 'unit'
+  unitType: 'worker' | 'lumberjack' | 'warrior' | 'archer' | 'sapper'
+  action: UnitActionType
+  inventory: Inventory
+  target: Vector3 | null
+  path: Vector3[]
+  moveSpeed: number
+  attackDamage?: number
+  attackRange?: number
+  baseId?: string
+  maxInventoryCapacity: number
+  gatherRate?: number
+}
+
+/** Building as used by gameStore */
+export interface Building extends BaseEntity {
+  type: 'building'
+  buildingType: BuildingTypeValue
+  productionQueue: ProductionItem[]
+  researchProgress: Record<string, number>
+}
+
+/** Resource node as used by gameStore */
+export interface ResourceNode extends BaseEntity {
+  type: 'resource_node'
+  resourceType: 'gold' | 'wood'
+  amount: number
+  ratePerSecond: number
+}
+
+/** Store helper shapes */
+export interface Resources { wood: number; gold: number }
+export interface UnitSelection { selectedUnitIds: string[] }
+export interface TurnState { turnCount: number; tickTimestampMs: number }
+export interface PhaseConfig { phase: 'menu' | 'playing' | 'paused' | 'gameover'; winner?: FactionValue }
+
+export interface PathfindingGrid {
+  grid: boolean[][]
+  gridSize: number
+  cellSize: number
+  obstacles: Map<string, Vector3[]>
+}
+
+
 /** 3D position (Y = height) */
 export interface Vector3 extends Vec2 { y: number }
 

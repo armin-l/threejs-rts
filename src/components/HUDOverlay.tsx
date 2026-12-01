@@ -51,7 +51,7 @@ export const ResourceBar: React.FC<IHUDOverlayProps> = ({
       <div style={COUNTER_STYLE}>
         <span title="Wood">🪵</span>
         <span>{Math.floor(wood)}</span>
-        <span style={{ marginLeft: '16px' }} title="Gold" style={{...ICON_GOLD}} />
+        <span title="Gold" style={{ ...ICON_GOLD, marginLeft: '16px' }} />
         <span>💰</span>
         <span>{Math.floor(gold)}</span>
       </div>

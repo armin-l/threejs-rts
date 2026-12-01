@@ -1,163 +1,77 @@
 # Three.js RTS Game — Task Tracker & TODOs
 
-## Phase P0: Projekt-Setup & Infrastruktur [ ]
+> Status synced with actual code on 2026-12-01. Scope reduced for solo project:
+> local multiplayer, map editor, achievements, tutorial and i18n dropped.
 
-### Aufgabe 1: Vite + React TS Template initialisieren
-- [ ] `npm create vite@latest rts-game -- --template react-ts` ausführen
-- [ ] Dependencies installieren (`three`, `@react-three/fiber`, `@react-three/drei`, `zustand`)
-- [ ] Basis-Three.js Scene aufsetzen (Camera, Renderer, Ground Plane)
-- [ ] Test: Browser zeigt leere 3D-Welt mit Bodenraster und Kamera-Navigation
-- **Status:** 🔴 Nicht begonnen | 🟡 In Arbeit | 🟢 Fertig
+## Phase P0: Projekt-Setup & Infrastruktur [🟢 done]
 
-### Aufgabe 2: Raycasting für Maus-Eingabe
-- [ ] Mouse-to-Space Raycaster implementieren
-- [ ] Einheiten per Klick auswählbar machen
-- [ ] Rechtsklick zum Bewegen von Einheiten
-- **Verifikation:** Unit bewegt sich zu angeklicktem Punkt
+- [x] Vite + React TS template, deps installed (three, fiber, drei, zustand, uuid)
+- [x] Basis-Scene: Camera, Ground Plane, Grid, OrbitControls
+- [x] Raycaster utils + PointerEvents (select / move via lerp)
 
----
+## Version P0 — MVP Proof of Concept [🟡 80%]
 
-## Version P0 — MVP Proof of Concept [ ]
-
-### Aufgabe 3: Einheitendarstellung (UnitEntity)
-- [ ] Zylinder-Geometrie als Bauer definieren
-- [ ] Positionierung via Store-State steuern
-- [ ] Auswählen durch Anklicken (Highlight-Marker)
-- **Akzeptanz:** Einheit wird angezeigt, ausgewählt und kann bewegt werden
-
-### Aufgabe 4: Gebäudeplatzierung (BuildingEntity)
-- [ ] Quader-Geometrie als Lagerhaus
-- [ ] Drag-and-Drop oder Menü-Klick Placement System
-- [ ] Kollisionserkennung (keine Überlappung)
-- **Akzeptanz:** Gebäude platzierbar am Grid
-
-### Aufgabe 5: Ressourcenpunkt (ResourceNode)
-- [ ] Goldmine als SphereGeometry visualisieren
-- [ ] "Bei Mine stehen" = Ressource sammeln Logik
-- [ ] Fortschritt-Balken über der Mine anzeigen
-- **Akzeptanz:** Bauer sammelt Gold an der Mine
-
-### Aufgabe 6: HUD Overlay
-- [ ] Ressourcen-Zähler oben links (Wood/Gold Counter)
-- [ ] Einheiten-Status unten (HP, Action State)
+- [x] UnitEntity (Zylinder), BuildingEntity (Quader), ResourceNode (Kugel)
+- [x] Zustand gameStore: entities, inventory, economy rates, production queue
+- [x] HUD Overlay: Wood/Gold Counter + Unit-Status
+- [ ] PlacementSystem: Kollisionserkennung (keine Überlappung) ← missing file
+- [ ] GatheringSystem: ✅ implemented 2026-12-01; Fortschritts-Balken fehlt noch
 - [ ] Build-Menü rechts klickbar
-- **Akzeptanz:** Alle UI-Elemente rendern korrekt im Canvas
 
-**P0 Gesamtfortschritt:** █░░░░░░░░░ 0%
+**P0 Gesamtfortschritt:** ████████░░ 80%
 
----
+## Version P1 — Alpha "Vertical Slice" [🟡 40%]
 
-## Version P1 — Alpha "Vertical Slice" [ ]
+- [x] A* Pathfinding (Grid, Gebäude als Hindernisse) — implemented
+- [ ] Dynamische Pfadanpassung bei neuen Gebäuden (blockCells existiert, nicht verdrahtet)
+- [ ] Mehrere Einheiten-Typen (Bauer/Holzfäller/Krieger) + Spawn aus Kasernen
+- [ ] Wirtschaftskette: Return-to-base Logik im Store angelegt, Tick-Logik läuft erst nach PlacementSystem
+- [ ] KI-Gegner rudimentär (Spawn alle 60s, Zufallsbewegung)
+- [ ] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg)
 
-### Aufgabe 7: Mehrere Einheiten-Typen
-- [ ] Bauer (Gold Gatherer), Holzfäller (Wood Gatherer), Krieger (Combat)
-- [ ] Jeder Typ eigene Form/Farbe/Größe
-- [ ] Spawn aus Kasernen per UI Button
-- **Akzeptanz:** Drei verschiedene Einheiten existieren und sind steuerbar
+**Alpha Gesamtfortschritt:** ████░░░░░░ 40%
 
-### Aufgabe 8: Wirtschaftskette
-- [ ] Bauern → Mine → Lagerhaus = Gold +5/s
-- [ ] Holzfäller → Wald → Lagerhaus = Holz +2/s
-- [ ] Return-to-base Logik mit Inventar-Management
-- **Akzeptanz:** Ressourcen akkumulieren sich automatisch
+## Version P2 — Beta "Playtest Ready" [🔴 0%] (Scope reduziert)
 
-### Aufgabe 9: A* Pathfinding
-- [ ] Grid-basierte Wegfindung implementieren
-- [ ] Gebäude blockieren Wege (Hindernisse)
-- [ ] Dynamische Pfadanpassung bei neuen Gebäuden
-- **Verifikation:** Einheiten umgehen Hindernisse zuverlässig
-
-### Aufgabe 10: Einfache KI-Gegner
-- [ ] AI spawnt alle 60 Sek. eine Einheit
-- [ ] Zufällige Bewegung auf Map-Bereich
-- [ ] Keine Aggression nötig ("rumlaufen")
-- **Akseptanz:** Gegner-Einheiten erscheinen und bewegen sich autonom
-
-### Aufgabe 11: Prozedurale Map Generation
-- [ ] Tile-Mapping (8x8 oder 10x10 Grid)
-- [ ] Terrain-Typen: Gras, Wasser, Berg
-- [ ] Verschiedene Startpositionen für Spieler/AI
-- **Akzentanz:** Neue Map generiert jedes Spiel anders
-
-**Alpha Gesamtfortschritt:** ░░░░░░░░░░ 0%
-
----
-
-## Version P2 — Beta "Playtest Ready" [ ]
-
-### Aufgabe 12: Kampfsystem
-- [ ] Attack-Spielzug (Rechtsklick auf Feind)
-- [ ] HP Balken über allen Einheiten/Gebäuden
-- [ ] Schaden basierend auf Unit-Typ berechnen
-- [ ] Tote Einheiten vom Feld entfernen
-- **Akzeptanz:** Zwei Einheiten können gegeneinander kämpfen
-
-### Aufgabe 13: Tech Tree Lite
-- [ ] Tier 1 → Tier 2 Upgrades nach Forschungs-Gebäude
-- [ ] Max 3 Upgrade-Pfade pro Spieler
-- [ ] Prerequisite Validation im Build-Menü anzeigen
-- **Akzeptanz:** Upgrades freischaltbar und wirksam
-
-### Aufgabe 14: Win/Lose Bedingungen
-- [ ] Alle feindlichen Gebäude zerstört = Sieg
-- [ ] Eigene Hauptgebäude zerstört = Niederlage
-- [ ] Game Over Screen mit Statistik
-- **Akzeptanz:** Spiel endet korrekt bei Erfüllung der Bedingung
-
-### Aufgabe 15: Sound & UI Polish
-- [ ] WebAudio API für Building/Combat/Pickup Sounds
-- [ ] Tooltips bei Hover over Buildings/Units
-- [ ] Drag-to-Move Area Selection
-- [ ] Zoom-Bounds Limitierung
-- **Akzeptanz:** Audio Feedback + verbessertes UX
+- [ ] Kampfsystem: Attack, HP-Balken, Schaden pro Unit-Typ, Tote entfernen
+- [ ] Tech Tree Lite (max 3 Pfade)
+- [ ] Win/Lose: feindliche Gebäude zerstört = Sieg
+- [ ] Soundeffekte (WebAudio) + Tooltips + Area Selection
+- ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
 
 **Beta Gesamtfortschritt:** ░░░░░░░░░░ 0%
 
----
+## Version P3 — Release Candidate v1.0 [🔴 0%] (Scope reduziert)
 
-## Version P3 — Release Candidate v1.0 [ ]
+- [ ] 3 KI-Schwierigkeitsgrade
+- [ ] Settings Menu (Grafik + Keybindings)
+- [ ] README mit Installationsanleitung + Controls
+- [ ] CI: GitHub Actions build + test + deploy GitHub Pages
+- ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
-### Aufgabe 16: Polishing Features
-- [ ] Drei Schwierigkeitsgrade KI (Easy/Med/Hard)
-- [ ] Achievement System (First Blood, Gold Rush etc.)
-- [ ] Settings Menu mit Keybinding Customization
-- [ ] Tutorial Mode interaktiv
-- **Akzeptanz:** Vollständiges Feature Set vorhanden
+**RC Gesamtfortschritt:** ░░░░░░░░░░ 0%
 
-### Aufgabe 17: Lokalisierung & Dokumentation
-- [ ] Deutsch + Englisch i18n JSON Struktur
-- [ ] README.md mit Installationsanleitung
-- [ ] Controls Übersicht dokumentieren
-- [ ] Contributing Guide schreiben
-- **Akzeptanz:** Spiel ist zweisprachig und gut dokumentiert
-
-### Aufgabe 18: CI Pipeline & Deployment
-- [ ] GitHub Actions Workflow erstellen
-- [ ] Automatisches Bauen + Testen
-- [ ] Deployment zu GitHub Pages / Vercel
-- [ ] Performance Benchmarks (<16ms Frame Time)
-- **Akzentung:** Jeder Push triggert automatisiertes Testing
-
-**RC v1.0 Gesamtfortschritt:** ░░░░░░░░░░ 0%
-
----
-
-## Bug Tracker [ ]
+## Bug Tracker (nur reale, verifizierte Bugs)
 
 | ID | Beschreibung | Priorität | Status | Phase |
 |----|-------------|-----------|--------|-------|
-| BUG-001 | Einheiten clustern an einem Punkt statt verteilt | High | 🔴 Offen | Alpha |
-| BUG-002 | Pathfinding umgeht Hindernisse nicht zuverlässig | Critical | 🔴 Offen | MVP |
-| BUG-003 | Ressourcen-Zähler aktualisiert sich verzögert | Medium | 🟡 In Arbeit | Beta |
-| BUG-004 | Kamera ruckelt beim schnellen Pan | Low | 🔴 Offen | RC |
+| BUG-001 | GatheringSystem.ts fehlte im Repo (Import im Store) | Critical | 🟢 Fixed 2026-12-01 | MVP |
+| BUG-002 | uuid in gameStore importiert, fehlte in package.json | Critical | 🟢 Fixed 2026-12-01 | MVP |
+| BUG-003 | A* Tippfehler `tentativeG+gh` → undefined Variable | Critical | 🟢 Fixed 2026-12-01 | MVP |
+| BUG-004 | GameWorld: Y-Position nutzte z-Koordinate (Einheiten schweben falsch) | High | 🟢 Fixed 2026-12-01 | MVP |
+| BUG-005 | Canvas-Import in GameWorld fehlte | High | 🟢 Fixed 2026-12-01 | MVP |
+| BUG-006 | Duplicate OrbitControls-Dateien (identisch) | Low | 🟢 Fixed 2026-12-01 | MVP |
+| BUG-007 | Tests testen nur Rendering (renderToString), keine Pathfinding-/Store-Tests | Medium | 🔴 Offen | Alpha |
 
----
-
-## Design Decisions Log [ ]
+## Design Decisions Log
 
 | # | Entscheidung | Begründung | Datum |
 |---|-------------|------------|-------|
-| DEC-001 | Three.js statt Babylon.js | Leichtgewichtiger, bessere React Integration via fiber | - |
-| DEC-002 | Simple Geometrien als Figuren | Fokus auf Gameplay over Grafik; performant | - |
-| DEC-003 | Zustand Store für State Management | Einfach, deklarativ, gute DevTools Support | - |
-| DEC-004 | Grid-basierte Map | Deterministisch, einfachere Pfadfindung | - |
+| DEC-001 | Three.js statt Babylon.js | Leichtgewicht, React-Integration via fiber | - |
+| DEC-002 | Simple Geometrien als Figuren | Fokus Gameplay, performant | - |
+| DEC-003 | Zustand Store für State | Einfach, deklarativ, DevTools | - |
+| DEC-004 | Grid-basierte Map | Deterministisch, einfache Pfadfindung | - |
+| DEC-005 | Vite statt Webpack | bereits im Repo; Plan korrigiert | 2026-12-01 |
+| DEC-006 | Vitest statt Jest | bereits installiert; Playwright erst für E2E in Beta | 2026-12-01 |
+| DEC-007 | Kein lokaler Multiplayer / Map Editor / Achievements | Solo-Scope, Timeline ~80-90d → ~40-50d | 2026-12-01 |
+| DEC-008 | ECS nur ab >100 Einheiten via InstancedMesh einführen | aktueller Store-Ansatz reicht für Alpha | 2026-12-01 |

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const BUILDING_COLOR = '#8B4513' as unknown as THREE.Color;
 
-interface IBuildingProps extends Omit<THREE.BoxGeometryParameters, 'color'> {
+interface IBuildingProps {
   width?: number;
   height?: number;
   depth?: number;

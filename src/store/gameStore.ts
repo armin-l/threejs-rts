@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { v4 as uuidv4 } from 'uuid'
 import type {
   BaseEntity,
   Unit,
@@ -10,6 +9,11 @@ import type {
   ProductionItem,
   FactionValue,
   EntityTypeValue,
+  Resources,
+  UnitSelection,
+  TurnState,
+  PhaseConfig,
+  PathfindingGrid,
 } from '../types'
 import { AStarPathfinder } from '../systems/AStarPathfinder'
 import { GatheringSystem } from '../systems/GatheringSystem'
@@ -96,7 +100,7 @@ export function createGameStore() {
     selection: { selectedUnitIds: [] },
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
     phaseConfig: { phase: 'menu' as const },
-    pathGrid: basePathgrid.toPublic(),
+    pathGrid: basePathfinder.toPublic(),
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -287,10 +291,11 @@ export function createGameStore() {
       }))
 
       /* --- GatherSystem integration ---------------------------- */
-      gatheringSystem.tick(state.entitiesById, get().playerResources, (res, amt) => {
+      const s = get()
+      gatheringSystem.tick(s.entitiesById, s.playerResources, (res, amt) => {
         // Callback to push gathered resources into the store
-        if (res === 'gold') state.gatherGold(amt)
-        else state.gatherWood(amt)
+        if (res === 'gold') get().gatherGold(amt)
+        else get().gatherWood(amt)
       })
     },
   }))
