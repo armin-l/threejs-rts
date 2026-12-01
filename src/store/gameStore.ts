@@ -8,6 +8,7 @@ import type {
   ProductionItem,
   FactionValue,
   BuildingTypeValue,
+  ResourceNode,
   Resources,
   UnitSelection,
   TurnState,
@@ -63,11 +64,13 @@ interface GameState {
 
   /* ===== MUTATORS (actions) ====================================== */
 
-  addUnit: (opts?: Partial<Unit>) => void
+  addUnit: (opts?: Partial<Unit>) => string
   addBuilding: (opts: { buildingType: BuildingTypeValue; position: Vector3; faction?: FactionValue }) => string | null
+  addResourceNode: (opts: { position: Vector3; resourceType: 'gold' | 'wood'; amount?: number }) => string
   removeUnit: (id: string) => void
   updatePosition: (unitId: string, pos: Vector3) => void
   setTarget: (unitId: string, target: Vector3 | null) => void
+  moveUnit: (unitId: string, target: Vector3, targetNodeId?: string) => void
   clearTargets: () => void
   takeDamage: (id: string, amount: number) => boolean   // returns dead?
   heal: (id: string, amount: number) => void
@@ -141,6 +144,7 @@ export function createGameStore() {
         if (!next.visibleUnitIds.has(id)) next.visibleUnitIds.add(id)
         return next
       })
+      return id
     },
 
     removeUnit(id) {
@@ -170,6 +174,19 @@ export function createGameStore() {
         const u = e as Unit
         u.target = target ? { ...target } : null
         u.path = target ? basePathfinder.findPath(u.position, target) : []
+        u.action = 'moving'
+        return state
+      })
+    },
+
+    moveUnit(unitId, target, targetNodeId) {
+      set((state) => {
+        const e = state.entitiesById.get(unitId)
+        if (!e || !('target' in e)) return state
+        const u = e as Unit
+        u.target = { ...target }
+        u.targetNodeId = targetNodeId
+        u.path = basePathfinder.findPath(u.position, target)
         u.action = 'moving'
         return state
       })
@@ -271,6 +288,27 @@ export function createGameStore() {
       return id
     },
 
+    addResourceNode(opts) {
+      const id = uid()
+      const node: ResourceNode = {
+        id,
+        type: 'resource_node',
+        resourceType: opts.resourceType,
+        amount: opts.amount ?? 100,
+        position: { ...opts.position },
+        faction: 'neutral_ai' as FactionValue,
+        hp: 1,
+        maxHp: 1,
+        ratePerSecond: opts.resourceType === 'gold' ? 5 : 2,
+      }
+      set((state) => {
+        state.entitiesById.set(id, node)
+        state.visibleResourceNodes.add(id)
+        return state
+      })
+      return id
+    },
+
     selectUnits(ids) {
       set({ selection: { selectedUnitIds: ids } })
     },
@@ -345,3 +383,6 @@ export function createGameStore() {
     },
   }))
 }
+
+/** Singleton store instance used by the app + game loop */
+export const gameStore = createGameStore()

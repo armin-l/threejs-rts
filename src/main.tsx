@@ -1,17 +1,99 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { GameWorldCanvas } from './components/GameWorld';
-import { generateSampleEntities } from './components/GameWorld';
+import { Canvas } from '@react-three/fiber';
+import { gameStore } from './store/gameStore';
+import { UnitEntity } from './components/UnitEntity';
+import { BuildingEntity } from './components/BuildingEntity';
+import { ResourceNode } from './components/ResourceNode';
+import { HUDOverlaySimple } from './components/HUDOverlay';
 
-const sampleData = generateSampleEntities();
+// ============================================================
+// Seed the world: buildings, resource nodes, and a few units
+// ============================================================
+function seedWorld() {
+  const store = gameStore.getState()
+  store.addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 } })
+  store.addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 } })
+
+  const goldNode = store.addResourceNode({ position: { x: 12, y: 0, z: 28 }, resourceType: 'gold' })
+  const woodNode = store.addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
+
+  // Spawn two workers and send them to gather
+  const u1 = store.addUnit({ unitType: 'worker', position: { x: 8, y: 0, z: 8 } })
+  const u2 = store.addUnit({ unitType: 'lumberjack', position: { x: 24, y: 0, z: 16 } })
+
+  const node1 = gameStore.getState().entitiesById.get(goldNode)!
+  const node2 = gameStore.getState().entitiesById.get(woodNode)!
+  gameStore.getState().moveUnit(u1, node1.position, goldNode)
+  gameStore.getState().moveUnit(u2, node2.position, woodNode)
+}
+
+// ============================================================
+// Game loop: drive tickTurn on rAF, re-render on store change
+// ============================================================
+function useStoreState() {
+  const [, force] = React.useReducer((n: number) => n + 1, 0)
+  React.useEffect(() => {
+    const unsub = gameStore.subscribe(force)
+    return unsub
+  }, [])
+  return gameStore.getState()
+}
+
+const Scene: React.FC = () => {
+  const state = useStoreState()
+
+  const units = [...state.entitiesById.values()].filter((e) => e.type === 'unit')
+  const buildings = [...state.entitiesById.values()].filter((e) => e.type === 'building')
+  const resources = [...state.entitiesById.values()].filter((e) => e.type === 'resource_node')
+
+  return (
+    <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[32, -0.01, 32]}>
+        <planeGeometry args={[64, 64]} />
+        <meshStandardMaterial color="#2E8B57" side={2} />
+      </mesh>
+
+      {units.map((u) => (
+        <UnitEntity key={u.id} position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
+      ))}
+      {buildings.map((b) => (
+        <BuildingEntity key={b.id} position={[b.position.x, 1, b.position.z]} width={1.5} depth={1.5} />
+      ))}
+      {resources.map((r) => (
+        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
+      ))}
+
+      <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
+    </>
+  )
+}
+
+const App: React.FC = () => {
+  return (
+    <div style={{ width: 960, height: 540 }}>
+      <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows gl={{ antialias: true }}>
+        <Scene />
+      </Canvas>
+    </div>
+  )
+}
+
+seedWorld()
+
+// Drive the game loop
+let raf = 0
+const loop = () => {
+  gameStore.getState().tickTurn()
+  raf = requestAnimationFrame(loop)
+}
+raf = requestAnimationFrame(loop)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <GameWorldCanvas
-      units={sampleData.units}
-      buildings={sampleData.buildings}
-      resources={sampleData.resources}
-      cameraPosition={[40, 50, 40]}
-    />
+    <App />
   </React.StrictMode>,
-);
+)
+
+// Cleanup on unload
+window.addEventListener('beforeunload', () => cancelAnimationFrame(raf))
