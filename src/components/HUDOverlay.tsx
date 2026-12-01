@@ -23,15 +23,10 @@ const COUNTER_STYLE: React.CSSProperties = {
   fontFamily: 'monospace',
 };
 
-const ICON_WOOD: React.CSSProperties = {
-  width: 18, height: 18, borderRadius: 3,
-  background: '#8B5E3C', border: '1px solid #5D3A1A' as any,
-};
-
 const ICON_GOLD: React.CSSProperties = {
   width: 18, height: 18, borderRadius: '50%',
   background: 'radial-gradient(circle at 30% 30%, #FFE066, #FFD700)',
-  boxShadow: '0 0 4px rgba(255,215,0,0.5)' as any,
+  boxShadow: '0 0 4px rgba(255,215,0,0.5)',
 };
 
 export const ResourceBar: React.FC<IHUDOverlayProps> = ({ 
@@ -44,7 +39,7 @@ export const ResourceBar: React.FC<IHUDOverlayProps> = ({
       backdropFilter: 'blur(8px)',
       borderRadius: '8px',
       color: '#e0e0e0',
-      pointerEvents: 'none' as any,
+      pointerEvents: 'none',
       minWidth: '200px',
     }}>
       {/* Resources row */}
@@ -81,7 +76,7 @@ export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ woo
     borderRadius: '8px',
     color: '#e0e0e0',
     fontFamily: 'monospace', fontWeight: 700, fontSize: 14,
-    userSelect: 'none' as any,
+    userSelect: 'none',
     boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
   }}>
     <span>🪵 {Math.floor(wood)}</span>

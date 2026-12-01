@@ -1,7 +1,6 @@
 import * as React from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
-import { useRef, useMemo } from 'react';
+import { useRef } from 'react';
 
 const UNIT_COLOR = '#4A90D9' as unknown as THREE.Color;
 const UNIT_HEIGHT = 0.8;

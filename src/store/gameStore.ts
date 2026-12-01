@@ -3,12 +3,10 @@ import type {
   BaseEntity,
   Unit,
   Building,
-  ResourceNode,
   Vector3,
   Inventory,
   ProductionItem,
   FactionValue,
-  EntityTypeValue,
   Resources,
   UnitSelection,
   TurnState,
@@ -23,12 +21,8 @@ const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
 
 // ---- Constants ---------------------------------------------------
 
-const MAX_INVENTORY_CAPACITY = 20        // total items before returning home
-const GOLD_RATE_PER_SECOND = 5             // gold gathered at mine
-const WOOD_RATE_PER_SECOND = 2             // wood gathered in forest
-const MOVE_SPEED = 10                      // world units per second
-const GATHER_RADIUS = 2                    // distance threshold considered "at node"
-const RETURN_THRESHOLD_RATIO = 0.9         // return when >= 90% full
+const MAX_INVENTORY_CAPACITY = 20  // total items before returning home
+const MOVE_SPEED = 10              // world units per second
 
 // ---- Helper ------------------------------------------------------
 
@@ -154,7 +148,7 @@ export function createGameStore() {
       set((state) => {
         const e = state.entitiesById.get(unitId)
         if (e && 'target' in e) {
-          ;(e as Unit).position = { ...pos }
+          (e as Unit).position = { ...pos }
         }
         return state
       })

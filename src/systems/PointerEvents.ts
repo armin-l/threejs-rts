@@ -3,7 +3,6 @@
 // Handles unit selection and movement commands via mouse input
 // ============================================================
 
-import React from 'react';
 import type { Vec2 } from '../types/entity';
 
 export interface UnitState {
@@ -23,10 +22,7 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /** Move one unit toward its target using smooth lerp */
-export function updateUnitPosition(
-  unit: UnitState,
-  dt: number = 0.0167 // ~60fps default timestep
-): UnitState {
+export function updateUnitPosition(unit: UnitState): UnitState {
   if (!unit.target || unit.action !== 'moving') return unit;
   
   const dx = unit.target.x - unit.position.x;

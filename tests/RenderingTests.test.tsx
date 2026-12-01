@@ -136,7 +136,6 @@ describe('Game World Rendering Tests', () => {
       const resourceData: IResourceNode = { 
         id: 'resource-1', 
         position: { x: 8, z: 8 },
-        resourceType: undefined as any, // Optional field test
         amount: 100
       };
       expect(resourceData.id).toBe('resource-1');
