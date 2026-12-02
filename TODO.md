@@ -26,10 +26,10 @@
 - [ ] Dynamische Pfadanpassung bei neuen Gebäuden (blockCells existiert, nicht verdrahtet)
 - [x] Mehrere Einheiten-Typen (worker/lumberjack/warrior/sapper) — Spawn aus Kasernen noch offen
 - [ ] Wirtschaftskette: Return-to-base Logik im Store angelegt, Tick-Logik läuft erst nach PlacementSystem
-- [ ] KI-Gegner rudimentär (Spawn alle 60s, Zufallsbewegung)
+- [x] KI-Gegner rudimentär (`src/systems/AISystem.ts`: Barracks produzieren Krieger, idle Einheiten greifen nächstes Spielerziel an; E2E-Test ✓)
 - [ ] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg)
 
-**Alpha Gesamtfortschritt:** ██████░░░░ 60%
+**Alpha Gesamtfortschritt:** ███████░░░ 70%
 
 ## Version P2 — Beta "Playtest Ready" [🔴 0%] (Scope reduziert)
 
@@ -39,11 +39,11 @@
 - [ ] Soundeffekte (WebAudio) + Tooltips + Area Selection
 - ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
 
-**Beta Gesamtfortschritt:** ██░░░░░░░░ 20%
+**Beta Gesamtfortschritt:** ███░░░░░░░ 30%
 
 ## Version P3 — Release Candidate v1.0 [🔴 0%] (Scope reduziert)
 
-- [ ] 3 KI-Schwierigkeitsgrade
+- [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time; noch keine Kampfbonus-Differenzierung)
 - [ ] Settings Menu (Grafik + Keybindings)
 - [ ] README mit Installationsanleitung + Controls
 - [ ] CI: GitHub Actions build + test + deploy GitHub Pages
