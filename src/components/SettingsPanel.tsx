@@ -1,0 +1,131 @@
+// ============================================================
+// Three.js RTS Game — Settings Panel Component
+// Thin rendering layer over SettingsSystem (pure logic).
+// Graphics options + keybinding editor + sound controls.
+// ============================================================
+
+import * as React from 'react'
+import { gameStore } from '../store/gameStore'
+import { keybindingConflicts, type BindableAction, type QualityValue } from '../systems/SettingsSystem'
+
+const PANEL_STYLE: React.CSSProperties = {
+  position: 'absolute', top: 12, right: 12, width: 260,
+  padding: '12px 14px',
+  backgroundColor: 'rgba(15,15,25,0.92)',
+  borderRadius: '10px',
+  color: '#e0e0e0',
+  fontFamily: 'monospace',
+  fontSize: 12,
+  boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+  userSelect: 'none',
+}
+
+const SECTION_STYLE: React.CSSProperties = {
+  margin: '10px 0 4px',
+  fontWeight: 700,
+  color: '#ffd700',
+  borderBottom: '1px solid rgba(255,215,0,0.3)',
+  paddingBottom: 3,
+}
+
+const ROW_STYLE: React.CSSProperties = {
+  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+  gap: 8, margin: '4px 0',
+}
+
+const INPUT_STYLE: React.CSSProperties = {
+  background: 'rgba(255,255,255,0.08)',
+  border: '1px solid rgba(255,255,255,0.2)',
+  borderRadius: 4,
+  color: '#e0e0e0',
+  fontFamily: 'monospace',
+  fontSize: 12,
+  padding: '2px 6px',
+}
+
+const BUTTON_STYLE: React.CSSProperties = {
+  ...INPUT_STYLE,
+  cursor: 'pointer',
+  background: 'rgba(46,139,87,0.35)',
+}
+
+const QUALITIES: QualityValue[] = ['low', 'medium', 'high']
+const ACTIONS: BindableAction[] = ['pause', 'deselect', 'settings', 'save']
+
+export const SettingsPanel: React.FC = () => {
+  const state = gameStore.getState()
+  if (!state.settingsOpen) return null
+
+  const settings = state.settings.settings
+  const conflicts = new Set(keybindingConflicts(settings.keybindings))
+
+  return (
+    <div id="rts-settings-panel" style={PANEL_STYLE}>
+      <div style={{ fontWeight: 700, fontSize: 14 }}>⚙ Settings</div>
+
+      {/* ---- Graphics ---- */}
+      <div style={SECTION_STYLE}>Graphics</div>
+      <div style={ROW_STYLE}>
+        <span>Quality</span>
+        <select
+          value={settings.graphics.quality}
+          onChange={(e) => gameStore.getState().setGraphics({ quality: e.target.value as QualityValue })}
+          style={INPUT_STYLE}
+        >
+          {QUALITIES.map((q) => <option key={q} value={q}>{q}</option>)}
+        </select>
+      </div>
+      {(['antialias', 'shadows', 'showGrid', 'showHPBars'] as const).map((flag) => (
+        <div key={flag} style={ROW_STYLE}>
+          <span>{flag}</span>
+          <input
+            type="checkbox"
+            checked={settings.graphics[flag]}
+            onChange={(e) => gameStore.getState().setGraphics({ [flag]: e.target.checked })}
+          />
+        </div>
+      ))}
+
+      {/* ---- Keybindings ---- */}
+      <div style={SECTION_STYLE}>Keybindings</div>
+      {ACTIONS.map((action) => (
+        <div key={action} style={ROW_STYLE}>
+          <span>{action}</span>
+          <input
+            type="text"
+            value={settings.keybindings[action]}
+            onChange={(e) => gameStore.getState().setKeybinding(action, e.target.value)}
+            style={{
+              ...INPUT_STYLE,
+              width: 70,
+              ...(conflicts.has(action) ? { border: '1px solid #b22222', color: '#ff8080' } : {}),
+            }}
+          />
+        </div>
+      ))}
+
+      {/* ---- Sound ---- */}
+      <div style={SECTION_STYLE}>Sound</div>
+      <div style={ROW_STYLE}>
+        <span>Muted</span>
+        <input type="checkbox" checked={settings.sound.muted} onChange={(e) => gameStore.getState().setSound({ muted: e.target.checked })} />
+      </div>
+      <div style={ROW_STYLE}>
+        <span>Volume</span>
+        <input
+          type="range" min={0} max={1} step={0.05} value={settings.sound.volume}
+          onChange={(e) => gameStore.getState().setSound({ volume: Number(e.target.value) })}
+        />
+      </div>
+
+      {/* ---- Actions ---- */}
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <button style={BUTTON_STYLE} onClick={() => gameStore.getState().saveSettings()}>Save</button>
+        <button style={BUTTON_STYLE} onClick={() => gameStore.getState().resetSettings()}>Reset</button>
+        <button style={BUTTON_STYLE} onClick={() => gameStore.getState().toggleSettings()}>Close</button>
+      </div>
+    </div>
+  )
+}
+
+export default SettingsPanel

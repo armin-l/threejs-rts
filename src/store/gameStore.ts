@@ -25,6 +25,7 @@ import { advanceUnit } from '../systems/MovementSystem'
 import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE } from '../systems/TechTreeSystem'
+import { SettingsSystem, resolveBinding, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -126,11 +127,23 @@ interface GameState {
   pathfinder: AStarPathfinder
   advanceQueueTick: (buildingId: string, dtMs: number) => void
 
+  /* ===== SETTINGS ================================================ */
+
+  settings: SettingsSystem
+  settingsOpen: boolean
+  setGraphics: (patch: Partial<GraphicsSettings>) => void
+  setKeybinding: (action: BindableAction, key: string) => void
+  setSound: (patch: Partial<{ muted: boolean; volume: number }>) => void
+  resetSettings: () => void
+  saveSettings: () => void
+  toggleSettings: () => void
+  handleKey: (pressedKey: string) => BindableAction | null
+
   tickTurn: () => void          // called every game-tick (~60fps or 1s)
 }
 
 /** Initial empty store factory */
-export function createGameStore() {
+export function createGameStore(storage?: StorageLike) {
   const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
   const terrain = new TerrainGenerator(50, 1, 1337)
   terrain.applyToPathfinder(basePathfinder)
@@ -141,6 +154,10 @@ export function createGameStore() {
   const aiSystem = new AISystem('normal')
   const techSystem = new TechTreeSystem()
   const soundSystem = new SoundSystem()
+  const settingsSystem = new SettingsSystem(storage)
+  // Keep the sound system in sync with loaded settings
+  soundSystem.muted = settingsSystem.settings.sound.muted
+  soundSystem.volume = settingsSystem.settings.sound.volume
 
   return create<GameState>((set, get) => ({
     // ---- State fields -------------------------------------------
@@ -155,6 +172,8 @@ export function createGameStore() {
     terrain,
     tech: techSystem,
     sound: soundSystem,
+    settings: settingsSystem,
+    settingsOpen: false,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -445,9 +464,59 @@ export function createGameStore() {
       })
     },
 
+    /* ===== SETTINGS ACTIONS ===================================== */
+
+    setGraphics(patch) {
+      get().settings.setGraphics(patch)
+    },
+
+    setKeybinding(action, key) {
+      get().settings.setKeybinding(action, key)
+    },
+
+    setSound(patch) {
+      get().settings.setSound(patch)
+      soundSystem.muted = get().settings.settings.sound.muted
+      soundSystem.volume = get().settings.settings.sound.volume
+    },
+
+    resetSettings() {
+      get().settings.resetDefaults()
+      soundSystem.muted = get().settings.settings.sound.muted
+      soundSystem.volume = get().settings.settings.sound.volume
+    },
+
+    saveSettings() {
+      get().settings.save()
+    },
+
+    toggleSettings() {
+      set((state) => ({ settingsOpen: !state.settingsOpen }))
+    },
+
+    handleKey(pressedKey) {
+      const action = resolveBinding(get().settings.settings.keybindings, pressedKey)
+      if (action === 'pause') {
+        set((state) => {
+          const phase = state.phaseConfig.phase
+          if (phase === 'playing') state.phaseConfig = { ...state.phaseConfig, phase: 'paused' }
+          else if (phase === 'paused') state.phaseConfig = { ...state.phaseConfig, phase: 'playing' }
+          return state
+        })
+      } else if (action === 'deselect') {
+        get().deselectAll()
+      } else if (action === 'settings') {
+        get().toggleSettings()
+      } else if (action === 'save') {
+        get().saveSettings()
+      }
+      return action
+    },
+
     tickTurn() {
       const prev = get()
       if (prev.phaseConfig.phase === 'gameover') return
+      if (prev.phaseConfig.phase === 'paused') return
       const dt = Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016)
 
       // 1) Movement: advance every moving unit along its path

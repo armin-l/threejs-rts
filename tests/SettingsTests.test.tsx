@@ -1,0 +1,209 @@
+import { describe, it, expect } from 'vitest'
+import * as React from 'react'
+import { renderToString } from 'react-dom/server'
+import {
+  SettingsSystem,
+  DEFAULT_SETTINGS,
+  QUALITY_PRESETS,
+  SETTINGS_STORAGE_KEY,
+  normalizeKey,
+  clampVolume,
+  effectiveGraphics,
+  sanitizeSettings,
+  resolveBinding,
+  keybindingConflicts,
+  type StorageLike,
+} from '../src/systems/SettingsSystem'
+import { createGameStore, gameStore } from '../src/store/gameStore'
+import { SettingsPanel } from '../src/components/SettingsPanel'
+
+/** In-memory mock storage (no real localStorage needed) */
+function makeMockStorage(initial: Record<string, string> = {}): StorageLike & { data: Map<string, string> } {
+  const data = new Map(Object.entries(initial))
+  return {
+    data,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+  }
+}
+
+describe('SettingsSystem pure logic', () => {
+  it('normalizeKey lowercases, trims, and maps space to "space"', () => {
+    expect(normalizeKey('Ctrl+Shift+P')).toBe('ctrl+shift+p')
+    expect(normalizeKey(' ESCAPE ')).toBe('escape')
+    expect(normalizeKey(' ')).toBe('space')
+  })
+
+  it('clampVolume clamps to [0,1] and falls back on non-finite input', () => {
+    expect(clampVolume(0.5)).toBe(0.5)
+    expect(clampVolume(-1)).toBe(0)
+    expect(clampVolume(2)).toBe(1)
+    expect(clampVolume('loud')).toBe(DEFAULT_SETTINGS.sound.volume)
+    expect(clampVolume(NaN)).toBe(DEFAULT_SETTINGS.sound.volume)
+  })
+
+  it('effectiveGraphics: explicit flags override preset, dpr comes from preset', () => {
+    const g = { quality: 'low' as const, antialias: true, shadows: false, showGrid: true, showHPBars: true }
+    expect(effectiveGraphics(g)).toEqual({ antialias: true, shadows: false, dpr: QUALITY_PRESETS.low.dpr })
+    expect(effectiveGraphics(DEFAULT_SETTINGS.graphics)).toEqual({ antialias: true, shadows: true, dpr: 1.5 })
+  })
+
+  it('sanitizeSettings falls back to defaults for non-object input', () => {
+    expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS)
+    expect(sanitizeSettings('garbage')).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('sanitizeSettings keeps valid fields, drops invalid ones', () => {
+    const raw = {
+      graphics: { quality: 'high', antialias: false, showGrid: 'yes' },
+      keybindings: { pause: 'Ctrl+K', settings: '', deselect: 42 },
+      sound: { muted: true, volume: 1.5 },
+    }
+    const s = sanitizeSettings(raw)
+    expect(s.graphics.quality).toBe('high')
+    expect(s.graphics.antialias).toBe(false)
+    expect(s.graphics.showGrid).toBe(true) // invalid value → default
+    expect(s.keybindings.pause).toBe('ctrl+k')
+    expect(s.keybindings.settings).toBe(DEFAULT_SETTINGS.keybindings.settings) // empty → default
+    expect(s.keybindings.deselect).toBe(DEFAULT_SETTINGS.keybindings.deselect) // non-string → default
+    expect(s.sound.muted).toBe(true)
+    expect(s.sound.volume).toBe(1) // clamped
+  })
+
+  it('resolveBinding maps pressed keys to actions, case-insensitive', () => {
+    expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'P')).toBe('pause')
+    expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'Escape')).toBe('deselect')
+    expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'x')).toBeNull()
+  })
+
+  it('keybindingConflicts reports actions sharing a key', () => {
+    expect(keybindingConflicts(DEFAULT_SETTINGS.keybindings)).toEqual([])
+    const dup = { ...DEFAULT_SETTINGS.keybindings, save: 'p' }
+    expect(keybindingConflicts(dup)).toEqual(['save'])
+  })
+})
+
+describe('SettingsSystem persistence via storage seam', () => {
+  it('defaults when storage is empty', () => {
+    const s = new SettingsSystem(makeMockStorage())
+    expect(s.settings).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('defaults when stored JSON is corrupt', () => {
+    const s = new SettingsSystem(makeMockStorage({ [SETTINGS_STORAGE_KEY]: '{not json' }))
+    expect(s.settings).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('loads settings previously saved through the same seam', () => {
+    const storage = makeMockStorage()
+    const s = new SettingsSystem(storage)
+    s.setGraphics({ quality: 'low', shadows: false })
+    s.setKeybinding('pause', 'Ctrl+P')
+    s.setSound({ muted: true, volume: 0.8 })
+    s.save()
+
+    const reloaded = new SettingsSystem(storage)
+    expect(reloaded.settings.graphics.quality).toBe('low')
+    expect(reloaded.settings.keybindings.pause).toBe('ctrl+p')
+    expect(reloaded.settings.sound).toEqual({ muted: true, volume: 0.8 })
+  })
+
+  it('save is a no-op without storage; mutations still work in memory', () => {
+    const s = new SettingsSystem(undefined)
+    s.setSound({ volume: 2 })
+    expect(s.settings.sound.volume).toBe(1)
+    expect(() => s.save()).not.toThrow()
+  })
+
+  it('resetDefaults restores the default settings', () => {
+    const storage = makeMockStorage()
+    const s = new SettingsSystem(storage)
+    s.setGraphics({ quality: 'high' })
+    s.resetDefaults()
+    expect(s.settings).toEqual(DEFAULT_SETTINGS)
+  })
+})
+
+describe('Settings wiring in gameStore', () => {
+  it('store loads settings from injected storage seam', () => {
+    const storage = makeMockStorage({
+      [SETTINGS_STORAGE_KEY]: JSON.stringify({ graphics: { quality: 'low' }, sound: { muted: true } }),
+    })
+    const store = createGameStore(storage)
+    expect(store.getState().settings.settings.graphics.quality).toBe('low')
+    expect(store.getState().settings.settings.sound.muted).toBe(true)
+  })
+
+  it('setSound syncs the SoundSystem instance', () => {
+    const store = createGameStore(makeMockStorage())
+    store.getState().setSound({ muted: true, volume: 0.5 })
+    expect(store.getState().sound.muted).toBe(true)
+    expect(store.getState().sound.volume).toBe(0.5)
+  })
+
+  it('handleKey toggles pause and blocks tickTurn while paused', () => {
+    const store = createGameStore(makeMockStorage())
+    store.setState({ phaseConfig: { phase: 'playing' } })
+    const before = store.getState().turnState.turnCount
+    expect(store.getState().handleKey('p')).toBe('pause')
+    expect(store.getState().phaseConfig.phase).toBe('paused')
+    store.getState().tickTurn()
+    expect(store.getState().turnState.turnCount).toBe(before) // paused → no tick
+    store.getState().handleKey('P') // case-insensitive
+    expect(store.getState().phaseConfig.phase).toBe('playing')
+    store.getState().tickTurn()
+    expect(store.getState().turnState.turnCount).toBe(before + 1)
+  })
+
+  it('handleKey deselects on Escape and toggles settings panel', () => {
+    const store = createGameStore(makeMockStorage())
+    store.getState().selectUnits(['fake-id'])
+    store.getState().handleKey('escape')
+    expect(store.getState().selection.selectedUnitIds).toEqual([])
+    store.getState().handleKey(',')
+    expect(store.getState().settingsOpen).toBe(true)
+    store.getState().handleKey(',')
+    expect(store.getState().settingsOpen).toBe(false)
+  })
+
+  it('handleKey save persists through the storage seam', () => {
+    const storage = makeMockStorage()
+    const store = createGameStore(storage)
+    store.getState().setGraphics({ quality: 'high' })
+    store.getState().handleKey('s')
+    const saved = JSON.parse(storage.getItem(SETTINGS_STORAGE_KEY) ?? 'null')
+    expect(saved.graphics.quality).toBe('high')
+  })
+
+  it('unbound key returns null and changes nothing', () => {
+    const store = createGameStore(makeMockStorage())
+    expect(store.getState().handleKey('x')).toBeNull()
+    expect(store.getState().settingsOpen).toBe(false)
+  })
+})
+
+describe('SettingsPanel rendering', () => {
+  it('renders nothing when the panel is closed', () => {
+    gameStore.setState({ settingsOpen: false })
+    const html = renderToString(<SettingsPanel />)
+    expect(html).toBe('')
+  })
+
+  it('renders graphics, keybinding, and sound sections when open', () => {
+    gameStore.setState({ settingsOpen: true })
+    const html = renderToString(<SettingsPanel />)
+    expect(html).toContain('rts-settings-panel')
+    expect(html).toContain('Graphics')
+    expect(html).toContain('Keybindings')
+    expect(html).toContain('Sound')
+    expect(html).toContain('pause')
+  })
+
+  it('flags duplicate keybindings with the conflict style', () => {
+    gameStore.getState().setKeybinding('save', 'p') // conflicts with pause
+    const html = renderToString(<SettingsPanel />)
+    expect(html).toContain('#b22222')
+    gameStore.getState().resetSettings()
+    gameStore.setState({ settingsOpen: false })
+  })
+})

@@ -8,8 +8,10 @@ import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
+import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
 import { Tooltip } from './components/Tooltip';
+import { SettingsPanel } from './components/SettingsPanel';
 import type { Building } from './types';
 
 // ============================================================
@@ -58,6 +60,7 @@ const Scene: React.FC = () => {
   return (
     <>
       <TerrainTiles terrain={state.terrain} />
+      {state.settings.settings.graphics.showGrid && <GridMap />}
       {/* Area selection: click ground selects units within radius */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
@@ -74,7 +77,7 @@ const Scene: React.FC = () => {
       {units.map((u) => (
         <React.Fragment key={u.id}>
           <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} />
-          <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />
+          {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
         </React.Fragment>
       ))}
       {buildings.map((b) => (
@@ -87,7 +90,7 @@ const Scene: React.FC = () => {
             onClick={() => gameStore.getState().selectBuilding(b.id)}
             onHover={(h) => setHoveredId(h ? b.id : null)}
           />
-          <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />
+          {state.settings.settings.graphics.showHPBars && <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />}
         </React.Fragment>
       ))}
       {resources.map((r) => (
@@ -104,11 +107,25 @@ const Scene: React.FC = () => {
 }
 
 const App: React.FC = () => {
+  const settings = gameStore.getState().settings.settings
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Don't hijack keystrokes while typing in the settings panel inputs
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return
+      gameStore.getState().handleKey(e.key)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
-    <div style={{ width: 960, height: 540 }}>
-      <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows gl={{ antialias: true }}>
+    <div style={{ width: 960, height: 540, position: 'relative' }}>
+      <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
         <Scene />
       </Canvas>
+      <SettingsPanel />
     </div>
   )
 }

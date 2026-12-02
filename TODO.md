@@ -43,15 +43,15 @@
 
 **Beta Gesamtfortschritt:** █████████░ 90%
 
-## Version P3 — Release Candidate v1.0 [🔴 0%] (Scope reduziert)
+## Version P3 — Release Candidate v1.0 [🟡 30%] (Scope reduziert)
 
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time **und Kampf-Damage-Multiplier 0.7/1.0/1.3** — `DAMAGE_MULT` wird beim Targeting auf `attackDamage` angewandt; Tests ✓)
-- [ ] Settings Menu (Grafik + Keybindings)
+- [x] Settings Menu (Grafik + Keybindings) — `src/systems/SettingsSystem.ts` (pure logic + mockable `StorageLike` seam: quality presets, graphics flags antialias/shadows/showGrid/showHPBars, keybindings, sound volume/mute, `normalizeKey`/`clampVolume`/`effectiveGraphics`/`sanitizeSettings`/`resolveBinding`/`keybindingConflicts`); thin React panel `src/components/SettingsPanel.tsx`; wired into `gameStore` (settings actions + `handleKey` + paused-phase guard in `tickTurn`); `main.tsx` keydown listener + graphics flags applied to Canvas/GridMap/HPBar. 21 Tests ✓ (`tests/SettingsTests.test.tsx`)
 - [ ] README mit Installationsanleitung + Controls
 - [~] CI: GitHub Actions (`ci.yml`: lint + test + build + Pages-Deploy) erstellt und lokal verifiziert ✓; PUSH BLOCKIERT — PAT ohne `workflow`-Scope, GitHub verweigert Workflow-Dateien. File liegt unter `.github/workflows/ci.yml`, muss mit workflow-scoped Token gepusht werden
 - ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
-**RC Gesamtfortschritt:** ░░░░░░░░░░ 0%
+**RC Gesamtfortschritt:** ███░░░░░░░ 30%
 
 ## Bug Tracker (nur reale, verifizierte Bugs)
 
