@@ -1,0 +1,159 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { CombatSystem, UNIT_COMBAT_STATS } from '../src/systems/CombatSystem'
+import { WinConditionSystem } from '../src/systems/WinConditionSystem'
+import type { Unit, Building, BaseEntity, Vector3, FactionValue } from '../src/types'
+
+const pathfinder = {
+  findPath: (from: Vector3, to: Vector3): Vector3[] => [{ ...from }, { ...to }],
+  toGrid: (pos: Vector3): [number, number] => [Math.round(pos.z), Math.round(pos.x)],
+  grid: Array.from({ length: 10 }, () => Array(10).fill(true)),
+  cellSize: 1,
+}
+
+function makeWarrior(id: string, pos: Vector3): Unit {
+  return {
+    id, type: 'unit', unitType: 'warrior', faction: 'player_1',
+    action: 'attacking', inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20,
+    target: null, path: [], moveSpeed: 1, hp: 100, maxHp: 100,
+    position: { ...pos },
+  }
+}
+
+function makeBuilding(id: string, pos: Vector3, faction: FactionValue, buildingType = 'towncenter', hp = 100): Building {
+  return {
+    id, type: 'building', buildingType, faction,
+    hp, maxHp: 100, productionQueue: [], researchProgress: {},
+    position: { ...pos },
+  }
+}
+
+function makeEnemyBuilding(id: string, pos: Vector3, hp = 100): Building {
+  return makeBuilding(id, pos, 'neutral_ai', 'towncenter', hp)
+}
+
+describe('CombatSystem', () => {
+  let combat: CombatSystem
+  let entities: Map<string, BaseEntity>
+
+  beforeEach(() => {
+    combat = new CombatSystem()
+    entities = new Map()
+  })
+
+  it('deals damage when target is in range and cooldown elapsed', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const b = makeEnemyBuilding('b1', { x: 1, y: 0, z: 0 })
+    w.target = { ...b.position }
+    w.targetId = b.id
+    entities.set(w.id, w)
+    entities.set(b.id, b)
+
+    combat.tick(entities, pathfinder, 1000)
+    expect(b.hp).toBe(100 - UNIT_COMBAT_STATS.warrior.damage)
+  })
+
+  it('respects attack cooldown between ticks', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const b = makeEnemyBuilding('b1', { x: 1, y: 0, z: 0 })
+    w.target = { ...b.position }
+    w.targetId = b.id
+    entities.set(w.id, w)
+    entities.set(b.id, b)
+
+    combat.tick(entities, pathfinder, 1000)   // first hit
+    combat.tick(entities, pathfinder, 1200)   // within 1000ms cooldown -> no hit
+    expect(b.hp).toBe(100 - UNIT_COMBAT_STATS.warrior.damage)
+
+    combat.tick(entities, pathfinder, 2100)   // cooldown elapsed -> second hit
+    expect(b.hp).toBe(100 - 2 * UNIT_COMBAT_STATS.warrior.damage)
+  })
+
+  it('walks toward target when out of range', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const b = makeEnemyBuilding('b1', { x: 10, y: 0, z: 0 })
+    w.target = { ...b.position }
+    w.targetId = b.id
+    entities.set(w.id, w)
+    entities.set(b.id, b)
+
+    combat.tick(entities, pathfinder, 1000)
+    expect(w.action).toBe('moving')
+    expect(b.hp).toBe(100)
+  })
+
+  it('kills target at 0 HP and fires onKill', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const b = makeEnemyBuilding('b1', { x: 1, y: 0, z: 0 }, 12)
+    w.target = { ...b.position }
+    w.targetId = b.id
+    entities.set(w.id, w)
+    entities.set(b.id, b)
+
+    const kills: string[] = []
+    combat.tick(entities, pathfinder, 1000, { onKill: (id) => kills.push(id) })
+    expect(b.hp).toBe(0)
+    expect(kills).toEqual(['b1'])
+    expect(entities.has('b1')).toBe(false)
+    expect(w.action).toBe('idle')
+  })
+
+  it('sappers deal bonus damage to buildings', () => {
+    const s = makeWarrior('s1', { x: 0, y: 0, z: 0 })
+    s.unitType = 'sapper'
+    const b = makeEnemyBuilding('b1', { x: 1, y: 0, z: 0 })
+    s.target = { ...b.position }
+    s.targetId = b.id
+    entities.set(s.id, s)
+    entities.set(b.id, b)
+
+    combat.tick(entities, pathfinder, 1000)
+    expect(b.hp).toBe(100 - 20 * 3)
+  })
+
+  it('workers cannot attack (no combat stats)', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    w.unitType = 'worker'
+    const b = makeEnemyBuilding('b1', { x: 1, y: 0, z: 0 })
+    w.target = { ...b.position }
+    w.targetId = b.id
+    entities.set(w.id, w)
+    entities.set(b.id, b)
+
+    combat.tick(entities, pathfinder, 1000)
+    expect(b.hp).toBe(100)
+  })
+})
+
+describe('WinConditionSystem', () => {
+  let win: WinConditionSystem
+  let entities: Map<string, BaseEntity>
+
+  beforeEach(() => {
+    win = new WinConditionSystem()
+    entities = new Map()
+  })
+
+  it('no winner while both factions have buildings', () => {
+    entities.set('p1', makeBuilding('p1', { x: 0, y: 0, z: 0 }, 'player_1'))
+    entities.set('ai', makeBuilding('ai', { x: 5, y: 0, z: 0 }, 'neutral_ai'))
+    expect(win.evaluate(entities).winner).toBeNull()
+  })
+
+  it('wins when all enemy buildings are destroyed', () => {
+    entities.set('p1', makeBuilding('p1', { x: 0, y: 0, z: 0 }, 'player_1'))
+    expect(win.evaluate(entities)).toEqual({
+      winner: 'player_1',
+      reason: 'enemy_buildings_destroyed',
+    })
+  })
+
+  it('loses when own town center is destroyed but enemy still has buildings', () => {
+    // player has a barracks but no town center -> defeated
+    entities.set('p1b', makeBuilding('p1b', { x: 0, y: 0, z: 0 }, 'player_1', 'barracks'))
+    entities.set('ai', makeBuilding('ai', { x: 5, y: 0, z: 0 }, 'neutral_ai'))
+    expect(win.evaluate(entities)).toEqual({
+      winner: 'neutral_ai',
+      reason: 'town_center_destroyed',
+    })
+  })
+})

@@ -67,6 +67,33 @@ export const ResourceBar: React.FC<IHUDOverlayProps> = ({
 );
 
 // Simple standalone HTML overlay for non-Three.js contexts too
+export const GameOverBanner: React.FC<{ winner: string | null; reason: string | null }> = ({ winner, reason }) => {
+  if (!winner) return null
+  const won = winner === 'player_1'
+  return (
+    <Html position={[0, 12, 0]} center zIndexRange={[200, 0]}>
+      <div style={{
+        padding: '14px 24px',
+        backgroundColor: won ? 'rgba(46,139,87,0.9)' : 'rgba(178,34,34,0.9)',
+        borderRadius: '10px',
+        color: '#fff',
+        fontFamily: 'monospace',
+        fontWeight: 700,
+        fontSize: '16px',
+        textAlign: 'center',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+      }}>
+        {won ? 'VICTORY' : 'DEFEAT'}
+        <div style={{ fontSize: '12px', fontWeight: 400, marginTop: '4px' }}>
+          {reason === 'enemy_buildings_destroyed' ? 'All enemy buildings destroyed'
+            : reason === 'town_center_destroyed' ? 'Town center destroyed'
+            : reason ?? ''}
+        </div>
+      </div>
+    </Html>
+  )
+}
+
 export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ wood, gold }) => (
   <div id="rts-hud-overlay" style={{
     position: 'absolute', top: 12, left: 12,

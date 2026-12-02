@@ -25,6 +25,7 @@ export interface Unit extends BaseEntity {
   inventory: Inventory
   target: Vector3 | null
   targetNodeId?: string
+  targetId?: string
   path: Vector3[]
   moveSpeed: number
   attackDamage?: number
@@ -54,7 +55,7 @@ export interface ResourceNode extends BaseEntity {
 export interface Resources { wood: number; gold: number }
 export interface UnitSelection { selectedUnitIds: string[] }
 export interface TurnState { turnCount: number; tickTimestampMs: number }
-export interface PhaseConfig { phase: 'menu' | 'playing' | 'paused' | 'gameover'; winner?: FactionValue }
+export interface PhaseConfig { phase: 'menu' | 'playing' | 'paused' | 'gameover'; winner?: FactionValue; reason?: string }
 
 export interface PathfindingGrid {
   grid: boolean[][]

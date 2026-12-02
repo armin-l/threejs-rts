@@ -5,7 +5,7 @@ import { gameStore } from './store/gameStore';
 import { UnitEntity } from './components/UnitEntity';
 import { BuildingEntity } from './components/BuildingEntity';
 import { ResourceNode } from './components/ResourceNode';
-import { HUDOverlaySimple } from './components/HUDOverlay';
+import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
@@ -65,6 +65,7 @@ const Scene: React.FC = () => {
       ))}
 
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
+      <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
     </>
   )
 }

@@ -1,0 +1,113 @@
+// ============================================================
+// Three.js RTS Game — CombatSystem
+// Tick-based combat resolution: attackers move into range,
+// deal damage on cooldown, targets die at 0 HP.
+// ============================================================
+
+import type { Unit, BaseEntity, Vector3 } from '../types'
+
+interface GridPathfinder {
+  findPath(from: Vector3, to: Vector3): Vector3[]
+  toGrid(pos: Vector3): [number, number] | null
+  grid: boolean[][]
+  cellSize: number
+}
+
+/** Nearest passable cell adjacent to a blocked target cell */
+function approachCell(pf: GridPathfinder, from: Vector3, target: Vector3): Vector3 | null {
+  const cell = pf.toGrid(target)
+  if (!cell) return null
+  const [row, col] = cell
+  const neighbors = [[row + 1, col], [row - 1, col], [row, col + 1], [row, col - 1]]
+  let best: [number, number] | null = null
+  let bestD = Infinity
+  for (const [r, c] of neighbors) {
+    if (r < 0 || c < 0 || r >= pf.grid.length || c >= pf.grid[0].length) continue
+    if (!pf.grid[r][c]) continue
+    const d = Math.hypot(r - (from.z / pf.cellSize), c - (from.x / pf.cellSize))
+    if (d < bestD) { bestD = d; best = [r, c] }
+  }
+  if (!best) return null
+  return { x: best[1] * pf.cellSize + pf.cellSize / 2, y: 0, z: best[0] * pf.cellSize + pf.cellSize / 2 }
+}
+
+/** Default combat stats per unit type (workers/lumberjacks don't fight) */
+export const UNIT_COMBAT_STATS: Record<string, { damage: number; range: number; cooldownMs: number }> = {
+  warrior:    { damage: 12, range: 1.5, cooldownMs: 1000 },
+  archer:     { damage: 8,  range: 4.0, cooldownMs: 1500 },
+  sapper:     { damage: 20, range: 1.5, cooldownMs: 2500 }, // bonus vs buildings
+}
+
+const SAPPER_BUILDING_MULT = 3
+
+export interface CombatEvents {
+  onKill?: (entityId: string, attackerId: string) => void
+}
+
+export class CombatSystem {
+  /** last attack timestamp per attacker (ms) */
+  private lastAttackAt = new Map<string, number>()
+
+  /**
+   * Resolve one tick of combat.
+   * @param entities live entity map
+   * @param pathfinder used to walk attackers toward targets
+   * @param nowMs current tick timestamp
+   * @param events optional callbacks (kills)
+   */
+  tick(
+    entities: Map<string, BaseEntity>,
+    pathfinder: GridPathfinder,
+    nowMs: number,
+    events: CombatEvents = {},
+  ): void {
+    for (const e of Array.from(entities.values())) {
+      if (e.type !== 'unit') continue
+      const u = e as Unit
+      if (u.action !== 'attacking' || !u.target) continue
+
+      const stats = UNIT_COMBAT_STATS[u.unitType]
+      if (!stats) continue
+
+      const target = entities.get(u.targetId ?? '')
+      if (!target) {
+        // Target died / despawned → go idle
+        u.action = 'idle'
+        u.target = null
+        continue
+      }
+
+      const dist = Math.hypot(target.position.x - u.position.x, target.position.z - u.position.z)
+
+      if (dist > stats.range) {
+        // Walk toward target. The target's own cell is blocked (buildings
+        // block their cell), so path to the nearest passable adjacent cell.
+        const approach = approachCell(pathfinder, u.position, target.position)
+        u.path = approach ? pathfinder.findPath(u.position, approach) : []
+        u.action = 'moving'
+        continue
+      }
+
+      // In range: attack on cooldown
+      const last = this.lastAttackAt.get(u.id)
+      if (last !== undefined && nowMs - last < stats.cooldownMs) continue
+      this.lastAttackAt.set(u.id, nowMs)
+
+      let dmg = u.attackDamage ?? stats.damage
+      if (u.unitType === 'sapper' && target.type === 'building') dmg *= SAPPER_BUILDING_MULT
+
+      target.hp = Math.max(target.hp - dmg, 0)
+      if (target.hp <= 0) {
+        entities.delete(target.id)
+        events.onKill?.(target.id, u.id)
+        u.action = 'idle'
+        u.target = null
+        u.targetId = undefined
+      }
+    }
+  }
+
+  reset(): void {
+    this.lastAttackAt.clear()
+  }
+}

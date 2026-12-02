@@ -14,32 +14,32 @@
 - [x] UnitEntity (Zylinder), BuildingEntity (Quader), ResourceNode (Kugel)
 - [x] Zustand gameStore: entities, inventory, economy rates, production queue
 - [x] HUD Overlay: Wood/Gold Counter + Unit-Status
-- [ ] PlacementSystem: Kollisionserkennung (keine Überlappung) ← missing file
-- [ ] GatheringSystem: ✅ implemented 2026-12-01; Fortschritts-Balken fehlt noch
+- [x] PlacementSystem: Kollisionserkennung + blockCells in gameStore verdrahtet
+- [x] GatheringSystem: läuft im tickTurn-Loop (worker→gold, lumberjack→wood); Fortschritts-Balken fehlt noch
 - [ ] Build-Menü rechts klickbar
 
-**P0 Gesamtfortschritt:** ████████░░ 80%
+**P0 Gesamtfortschritt:** █████████░ 90%
 
-## Version P1 — Alpha "Vertical Slice" [🟡 40%]
+## Version P1 — Alpha "Vertical Slice" [🟡 60%]
 
 - [x] A* Pathfinding (Grid, Gebäude als Hindernisse) — implemented
 - [ ] Dynamische Pfadanpassung bei neuen Gebäuden (blockCells existiert, nicht verdrahtet)
-- [ ] Mehrere Einheiten-Typen (Bauer/Holzfäller/Krieger) + Spawn aus Kasernen
+- [x] Mehrere Einheiten-Typen (worker/lumberjack/warrior/sapper) — Spawn aus Kasernen noch offen
 - [ ] Wirtschaftskette: Return-to-base Logik im Store angelegt, Tick-Logik läuft erst nach PlacementSystem
 - [ ] KI-Gegner rudimentär (Spawn alle 60s, Zufallsbewegung)
 - [ ] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg)
 
-**Alpha Gesamtfortschritt:** ████░░░░░░ 40%
+**Alpha Gesamtfortschritt:** ██████░░░░ 60%
 
 ## Version P2 — Beta "Playtest Ready" [🔴 0%] (Scope reduziert)
 
-- [ ] Kampfsystem: Attack, HP-Balken, Schaden pro Unit-Typ, Tote entfernen
+- [x] Kampfsystem: Attack/Cooldown/Range pro Unit-Typ, Tote entfernen (`src/systems/CombatSystem.ts`, in tickTurn verdrahtet); HP-Balken fehlt noch
 - [ ] Tech Tree Lite (max 3 Pfade)
-- [ ] Win/Lose: feindliche Gebäude zerstört = Sieg
+- [x] Win/Lose: feindliche Gebäude zerstört = Sieg (`src/systems/WinConditionSystem.ts`, per-tick evaluation, HUD banner)
 - [ ] Soundeffekte (WebAudio) + Tooltips + Area Selection
 - ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
 
-**Beta Gesamtfortschritt:** ░░░░░░░░░░ 0%
+**Beta Gesamtfortschritt:** ██░░░░░░░░ 20%
 
 ## Version P3 — Release Candidate v1.0 [🔴 0%] (Scope reduziert)
 

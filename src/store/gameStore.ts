@@ -18,6 +18,8 @@ import type {
 import { AStarPathfinder } from '../systems/AStarPathfinder'
 import { GatheringSystem } from '../systems/GatheringSystem'
 import { PlacementSystem } from '../systems/PlacementSystem'
+import { CombatSystem } from '../systems/CombatSystem'
+import { WinConditionSystem } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
 
 /** Default inventory template */
@@ -72,6 +74,8 @@ interface GameState {
   setTarget: (unitId: string, target: Vector3 | null) => void
   moveUnit: (unitId: string, target: Vector3, targetNodeId?: string) => void
   clearTargets: () => void
+  attackUnit: (unitId: string, targetId: string) => void
+  evaluateWin: () => { winner: FactionValue | null; reason: string | null }
   takeDamage: (id: string, amount: number) => boolean   // returns dead?
   heal: (id: string, amount: number) => void
 
@@ -95,6 +99,8 @@ export function createGameStore() {
   const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
   const gatheringSystem = new GatheringSystem()
   const placementSystem = new PlacementSystem(basePathfinder)
+  const combatSystem = new CombatSystem()
+  const winConditionSystem = new WinConditionSystem()
 
   return create<GameState>((set, get) => ({
     // ---- State fields -------------------------------------------
@@ -190,6 +196,25 @@ export function createGameStore() {
         u.action = 'moving'
         return state
       })
+    },
+
+    attackUnit(unitId, targetId) {
+      set((state) => {
+        const e = state.entitiesById.get(unitId)
+        if (!e || !('target' in e)) return state
+        const u = e as Unit
+        const t = state.entitiesById.get(targetId)
+        if (!t) return state
+        u.target = { ...t.position }
+        u.targetId = targetId
+        u.path = basePathfinder.findPath(u.position, t.position)
+        u.action = 'attacking'
+        return state
+      })
+    },
+
+    evaluateWin() {
+      return winConditionSystem.evaluate(get().entitiesById)
     },
 
     clearTargets() {
@@ -356,6 +381,7 @@ export function createGameStore() {
 
         // Arrived at target → start gathering if it's a resource node within radius
         if (u.action === 'moving' && u.path.length === 0 && u.target) {
+          if (u.targetId) { u.action = 'attacking'; continue }
           const node = prev.entitiesById.get(u.targetNodeId ?? '')
           if (node && node.type === 'resource_node') {
             const d = Math.hypot(node.position.x - u.position.x, node.position.z - u.position.z)
@@ -373,6 +399,29 @@ export function createGameStore() {
         if (res === 'gold') get().gatherGold(amt)
         else get().gatherWood(amt)
       })
+
+      // 3) Combat: resolve attacks/cooldowns
+      const c = get()
+      combatSystem.tick(c.entitiesById, basePathfinder, Date.now(), {
+        onKill: (deadId) => {
+          set((state) => {
+            state.entitiesById.delete(deadId)
+            state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+            state.visibleUnitIds.delete(deadId)
+            state.visibleBuildingIds.delete(deadId)
+            return state
+          })
+        },
+      })
+
+      // 4) Win condition
+      const result = winConditionSystem.evaluate(get().entitiesById)
+      if (result.winner) {
+        set((state) => {
+          state.phaseConfig = { phase: 'gameover', winner: result.winner, reason: result.reason }
+          return state
+        })
+      }
 
       set((state) => ({
         turnState: {
