@@ -3,9 +3,46 @@ import { AStarPathfinder } from '../src/systems/AStarPathfinder'
 import { PlacementSystem } from '../src/systems/PlacementSystem'
 import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
+import { TerrainGenerator } from '../src/systems/TerrainGenerator'
 import type { Unit } from '../src/types'
 
 const pos = (x: number, z: number) => ({ x, y: 0, z })
+
+describe('TerrainGenerator', () => {
+  it('is deterministic for the same seed', () => {
+    const a = new TerrainGenerator(20, 1, 42).snapshot()
+    const b = new TerrainGenerator(20, 1, 42).snapshot()
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b))
+  })
+
+  it('produces different terrain for different seeds', () => {
+    const a = new TerrainGenerator(20, 1, 42).snapshot()
+    const b = new TerrainGenerator(20, 1, 99).snapshot()
+    expect(JSON.stringify(a)).not.toBe(JSON.stringify(b))
+  })
+
+  it('water and mountain cells are impassable, grass passable', () => {
+    const snap = new TerrainGenerator(20, 1, 7).snapshot()
+    for (const row of snap) for (const c of row) {
+      expect(c.passable).toBe(c.type === 'grass')
+    }
+  })
+
+  it('keeps the spawn center passable', () => {
+    const t = new TerrainGenerator(20, 1, 1337)
+    expect(t.cellAt(10, 10)!.passable).toBe(true)
+  })
+
+  it('marks impassable cells blocked in the pathfinder grid', () => {
+    const pf = new AStarPathfinder({ gridSize: 20, cellSize: 1 })
+    const t = new TerrainGenerator(20, 1, 7)
+    t.applyToPathfinder(pf)
+    const snap = t.snapshot()
+    for (let r = 0; r < 20; r++) for (let c = 0; c < 20; c++) {
+      expect(pf.grid[r][c]).toBe(snap[r][c].passable)
+    }
+  })
+})
 
 describe('AStarPathfinder', () => {
   let pf: AStarPathfinder

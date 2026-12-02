@@ -22,6 +22,7 @@ import { CombatSystem } from '../systems/CombatSystem'
 import { WinConditionSystem } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
 import { AISystem } from '../systems/AISystem'
+import { TerrainGenerator } from '../systems/TerrainGenerator'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -84,6 +85,7 @@ interface GameState {
 
   /** Pathfinding grid config + obstacles */
   pathGrid: PathfindingGrid
+  terrain: TerrainGenerator
 
   /** Units that should be rendered (subset of entities) */
   visibleUnitIds: Set<string>
@@ -124,6 +126,8 @@ interface GameState {
 /** Initial empty store factory */
 export function createGameStore() {
   const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
+  const terrain = new TerrainGenerator(50, 1, 1337)
+  terrain.applyToPathfinder(basePathfinder)
   const gatheringSystem = new GatheringSystem()
   const placementSystem = new PlacementSystem(basePathfinder)
   const combatSystem = new CombatSystem()
@@ -140,6 +144,7 @@ export function createGameStore() {
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
     phaseConfig: { phase: 'menu' as const },
     pathGrid: basePathfinder.toPublic(),
+    terrain,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),

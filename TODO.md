@@ -27,7 +27,7 @@
 - [x] Mehrere Einheiten-Typen (worker/lumberjack/warrior/sapper) — Spawn aus Kasernen noch offen
 - [x] Wirtschaftskette: Gather → Inventar → Return-to-base → Deposit verdrahtet (`gameStore.tickTurn`); E2E-Test ✓
 - [x] KI-Gegner rudimentär (`src/systems/AISystem.ts`: Barracks produzieren Krieger, idle Einheiten greifen nächstes Spielerziel an; E2E-Test ✓)
-- [ ] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg)
+- [x] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg): `TerrainGenerator` (seeded mulberry32, deterministisch), Wasser/Berg impassable im Pathfinder-Grid, Spawn-Mitte garantiert Gras; Rendering `TerrainTiles`; 5 Tests ✓
 
 **Alpha Gesamtfortschritt:** ███████░░░ 70%
 

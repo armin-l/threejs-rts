@@ -7,6 +7,7 @@ import { BuildingEntity } from './components/BuildingEntity';
 import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 import { HPBar } from './components/HPBar';
+import { TerrainTiles } from './components/TerrainTiles';
 
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
@@ -50,10 +51,7 @@ const Scene: React.FC = () => {
 
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[32, -0.01, 32]}>
-        <planeGeometry args={[64, 64]} />
-        <meshStandardMaterial color="#2E8B57" side={2} />
-      </mesh>
+      <TerrainTiles terrain={state.terrain} />
 
       {units.map((u) => (
         <React.Fragment key={u.id}>
