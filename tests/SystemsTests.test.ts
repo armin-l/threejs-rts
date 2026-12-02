@@ -4,9 +4,41 @@ import { PlacementSystem } from '../src/systems/PlacementSystem'
 import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
 import { TerrainGenerator } from '../src/systems/TerrainGenerator'
+import { gameStore } from '../src/store/gameStore'
 import type { Unit } from '../src/types'
 
 const pos = (x: number, z: number) => ({ x, y: 0, z })
+
+describe('Building selection + spawn queue', () => {
+  it('selectBuilding sets selection and rejects non-buildings', () => {
+    const s = gameStore.getState()
+    const b = s.addBuilding({ buildingType: 'barracks', position: { x: 10, y: 0, z: 10 } })
+    s.selectBuilding(b)
+    expect(gameStore.getState().selection.selectedBuildingId).toBe(b)
+
+    const u = s.addUnit({ unitType: 'warrior', position: { x: 11, y: 0, z: 10 } })
+    s.selectBuilding(u) // not a building -> ignored
+    expect(gameStore.getState().selection.selectedBuildingId).toBe(b)
+  })
+
+  it('queueProduction adds to the building queue', () => {
+    const s = gameStore.getState()
+    const b = s.addBuilding({ buildingType: 'barracks', position: { x: 20, y: 0, z: 20 } })
+    const ok = gameStore.getState().queueProduction(b, 'warrior')
+    expect(ok).toBe(true)
+    const building = gameStore.getState().entitiesById.get(b)!
+    expect((building as any).productionQueue.length).toBe(1)
+    expect((building as any).productionQueue[0].unitTypeId).toBe('warrior')
+  })
+
+  it('deselectAll clears building selection', () => {
+    const s = gameStore.getState()
+    const b = s.addBuilding({ buildingType: 'towncenter', position: { x: 30, y: 0, z: 30 } })
+    s.selectBuilding(b)
+    s.deselectAll()
+    expect(gameStore.getState().selection.selectedBuildingId).toBeUndefined()
+  })
+})
 
 describe('TerrainGenerator', () => {
   it('is deterministic for the same seed', () => {

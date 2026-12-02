@@ -24,12 +24,12 @@
 
 - [x] A* Pathfinding (Grid, Gebäude als Hindernisse) — implemented
 - [x] Dynamische Pfadanpassung bei neuen Gebäuden (`PlacementSystem.place` → `blockCells` in `addBuilding` verdrahtet); `unblockCells` row/col-Bug gefixt, Zellen werden beim Gebäudetod befreit
-- [x] Mehrere Einheiten-Typen (worker/lumberjack/warrior/sapper) — Spawn aus Kasernen noch offen
+- [x] Mehrere Einheiten-Typen (worker/lumberjack/warrior/archer/sapper); Spawn-UI ✓ (`SpawnPanel.tsx`: Gebäude per Klick auswählbar, Spawn-Buttons pro Kasernen-Typ, Queue-Anzeige); 3 Tests ✓
 - [x] Wirtschaftskette: Gather → Inventar → Return-to-base → Deposit verdrahtet (`gameStore.tickTurn`); E2E-Test ✓
 - [x] KI-Gegner rudimentär (`src/systems/AISystem.ts`: Barracks produzieren Krieger, idle Einheiten greifen nächstes Spielerziel an; E2E-Test ✓)
 - [x] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg): `TerrainGenerator` (seeded mulberry32, deterministisch), Wasser/Berg impassable im Pathfinder-Grid, Spawn-Mitte garantiert Gras; Rendering `TerrainTiles`; 5 Tests ✓
 
-**Alpha Gesamtfortschritt:** ███████░░░ 70%
+**Alpha Gesamtfortschritt:** ████████░░ 80%
 
 ## Version P2 — Beta "Playtest Ready" [🔴 0%] (Scope reduziert)
 

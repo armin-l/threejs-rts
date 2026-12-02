@@ -8,6 +8,7 @@ import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
+import { SpawnPanel } from './components/SpawnPanel';
 
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
@@ -61,7 +62,13 @@ const Scene: React.FC = () => {
       ))}
       {buildings.map((b) => (
         <React.Fragment key={b.id}>
-          <BuildingEntity position={[b.position.x, 1, b.position.z]} width={1.5} depth={1.5} />
+          <BuildingEntity
+            position={[b.position.x, 1, b.position.z]}
+            width={1.5}
+            depth={1.5}
+            selected={state.selection.selectedBuildingId === b.id}
+            onClick={() => gameStore.getState().selectBuilding(b.id)}
+          />
           <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />
         </React.Fragment>
       ))}
@@ -69,6 +76,7 @@ const Scene: React.FC = () => {
         <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
       ))}
 
+      <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as any) ?? null : null} />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
       <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
     </>

@@ -114,6 +114,7 @@ interface GameState {
   spendWood: (amount: number) => boolean
 
   selectUnits: (ids: string[]) => void
+  selectBuilding: (id: string) => void
   deselectAll: () => void
 
   startProduction: (buildingId: string, item: ProductionItem) => void
@@ -379,11 +380,17 @@ export function createGameStore() {
     },
 
     selectUnits(ids) {
-      set({ selection: { selectedUnitIds: ids } })
+      set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
+    },
+
+    selectBuilding(id) {
+      const e = get().entitiesById.get(id)
+      if (!e || e.type !== 'building') return
+      set({ selection: { selectedUnitIds: [], selectedBuildingId: id } })
     },
 
     deselectAll() {
-      set({ selection: { selectedUnitIds: [] } })
+      set({ selection: { selectedUnitIds: [], selectedBuildingId: undefined } })
     },
 
     startProduction(buildingId, item) {

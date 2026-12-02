@@ -53,7 +53,7 @@ export interface ResourceNode extends BaseEntity {
 
 /** Store helper shapes */
 export interface Resources { wood: number; gold: number }
-export interface UnitSelection { selectedUnitIds: string[] }
+export interface UnitSelection { selectedUnitIds: string[]; selectedBuildingId?: string }
 export interface TurnState { turnCount: number; tickTimestampMs: number }
 export interface PhaseConfig { phase: 'menu' | 'playing' | 'paused' | 'gameover'; winner?: FactionValue; reason?: string }
 

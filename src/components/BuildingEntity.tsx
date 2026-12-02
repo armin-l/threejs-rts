@@ -8,20 +8,30 @@ interface IBuildingProps {
   height?: number;
   depth?: number;
   color?: THREE.Color | string;
+  selected?: boolean;
+  onClick?: () => void;
 }
 
-/** BuildingEntity – rendered as a brown box */
+/** BuildingEntity – rendered as a brown box; highlights when selected */
 export const BuildingEntity: React.FC<IBuildingProps & { position: [number, number, number] }> = ({
   position,
   width = 1.5,
   height = 2,
   depth = 1.5,
   color = BUILDING_COLOR,
+  selected = false,
+  onClick,
 }) => {
   return (
-    <mesh position={[position[0], position[1], position[2]]}>
+    <mesh
+      position={[position[0], position[1], position[2]]}
+      onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+    >
       <boxGeometry args={[width, height, depth]} />
-      <meshStandardMaterial color={color} />
+      <meshStandardMaterial
+        color={selected ? '#FFD700' : color}
+        emissive={selected ? '#806000' : '#000000'}
+      />
     </mesh>
   );
 };
