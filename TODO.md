@@ -46,7 +46,7 @@
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time; noch keine Kampfbonus-Differenzierung)
 - [ ] Settings Menu (Grafik + Keybindings)
 - [ ] README mit Installationsanleitung + Controls
-- [x] CI: GitHub Actions (`ci.yml`: lint + test + build, Deploy zu GitHub Pages auf main); Vite `base: './'` für Pages-Subpfad; Pipeline lokal verifiziert ✓
+- [~] CI: GitHub Actions (`ci.yml`: lint + test + build + Pages-Deploy) erstellt und lokal verifiziert ✓; PUSH BLOCKIERT — PAT ohne `workflow`-Scope, GitHub verweigert Workflow-Dateien. File liegt unter `.github/workflows/ci.yml`, muss mit workflow-scoped Token gepusht werden
 - ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
 **RC Gesamtfortschritt:** ░░░░░░░░░░ 0%
