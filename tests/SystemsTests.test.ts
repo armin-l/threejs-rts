@@ -4,11 +4,45 @@ import { PlacementSystem } from '../src/systems/PlacementSystem'
 import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
 import { TerrainGenerator } from '../src/systems/TerrainGenerator'
+import { TechTreeSystem, TECH_TREE, MAX_TIERS } from '../src/systems/TechTreeSystem'
 import { gameStore } from '../src/store/gameStore'
 import type { Building } from '../src/types'
 import type { Unit } from '../src/types'
 
 const pos = (x: number, z: number) => ({ x, y: 0, z })
+
+describe('TechTreeSystem', () => {
+  it('has exactly 3 paths with max 3 tiers each', () => {
+    expect(Object.keys(TECH_TREE)).toEqual(['economy', 'military', 'defense'])
+    for (const tiers of Object.values(TECH_TREE)) {
+      expect(tiers.length).toBe(MAX_TIERS)
+    }
+  })
+
+  it('research completes a tier after enough time when affordable', () => {
+    const t = new TechTreeSystem()
+    const tier = t.nextTier('economy')!
+    let done = false
+    for (let i = 0; i < 1000 && !done; i++) done = t.tickResearch('economy', 1, tier.costGold)
+    expect(done).toBe(true)
+    expect(t.getState().completed.economy).toBe(1)
+    expect(t.bonuses().gatherRateBonus).toBe(1)
+  })
+
+  it('research does not progress without gold', () => {
+    const t = new TechTreeSystem()
+    expect(t.tickResearch('military', 1, 0)).toBe(false)
+    expect(t.getState().completed.military).toBe(0)
+  })
+
+  it('caps at max tiers', () => {
+    const t = new TechTreeSystem()
+    for (let i = 0; i < 1000; i++) t.tickResearch('defense', 1, 1000)
+    expect(t.getState().completed.defense).toBe(MAX_TIERS)
+    expect(t.nextTier('defense')).toBeNull()
+    expect(t.bonuses().buildingHpBonus).toBe(MAX_TIERS)
+  })
+})
 
 describe('Building selection + spawn queue', () => {
   it('selectBuilding sets selection and rejects non-buildings', () => {

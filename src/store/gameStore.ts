@@ -23,6 +23,7 @@ import { WinConditionSystem } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
 import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
+import { TechTreeSystem, TECH_TREE } from '../systems/TechTreeSystem'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -86,6 +87,7 @@ interface GameState {
   /** Pathfinding grid config + obstacles */
   pathGrid: PathfindingGrid
   terrain: TerrainGenerator
+  tech: TechTreeSystem
 
   /** Units that should be rendered (subset of entities) */
   visibleUnitIds: Set<string>
@@ -134,6 +136,7 @@ export function createGameStore() {
   const combatSystem = new CombatSystem()
   const winConditionSystem = new WinConditionSystem()
   const aiSystem = new AISystem('normal')
+  const techSystem = new TechTreeSystem()
 
   return create<GameState>((set, get) => ({
     // ---- State fields -------------------------------------------
@@ -146,6 +149,7 @@ export function createGameStore() {
     phaseConfig: { phase: 'menu' as const },
     pathGrid: basePathfinder.toPublic(),
     terrain,
+    tech: techSystem,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -165,7 +169,7 @@ export function createGameStore() {
         faction,
         position: { ...position },
         hp: opts.hp ?? 100,
-        maxHp: opts.maxHp ?? 100,
+        maxHp: (opts.maxHp ?? 100) + techSystem.bonuses().unitHpBonus,
         action: 'idle',
         inventory: defaultInventory(),
         target: null,
@@ -341,8 +345,8 @@ export function createGameStore() {
         buildingType: opts.buildingType,
         faction: opts.faction ?? ('player_1' as FactionValue),
         position: { ...opts.position },
-        hp: 100,
-        maxHp: 100,
+        hp: 100 + techSystem.bonuses().buildingHpBonus,
+        maxHp: 100 + techSystem.bonuses().buildingHpBonus,
         productionQueue: [],
         researchProgress: {},
       }
@@ -468,7 +472,7 @@ export function createGameStore() {
       const s = get()
       gatheringSystem.tick(s.entitiesById, s.playerResources, (u, res, amt) => {
         const room = u.maxInventoryCapacity - (u.inventory.wood + u.inventory.gold)
-        const take = Math.min(amt, room)
+        const take = Math.min(amt + techSystem.bonuses().gatherRateBonus, room)
         if (take <= 0) return
         if (res === 'gold') u.inventory.gold += take
         else u.inventory.wood += take
@@ -487,6 +491,14 @@ export function createGameStore() {
           }
         }
       })
+
+      // 2b) Tech research: advance the active path toward its next tier
+      for (const path of ['economy', 'military', 'defense'] as const) {
+        if (techSystem.tickResearch(path, dt, get().playerResources.gold)) {
+          const tier = TECH_TREE[path][techSystem.getState().completed[path] - 1]
+          if (tier) get().gatherGold(-tier.costGold)
+        }
+      }
 
       // 3) Combat: resolve attacks/cooldowns
       const c = get()

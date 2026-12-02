@@ -34,7 +34,7 @@
 ## Version P2 — Beta "Playtest Ready" [🔴 0%] (Scope reduziert)
 
 - [x] Kampfsystem: Attack/Cooldown/Range pro Unit-Typ, Tote entfernen (`src/systems/CombatSystem.ts`, in tickTurn verdrahtet); HP-Balken ✓ (`src/components/HPBar.tsx`, grün/orange/rot, nur bei Schaden)
-- [ ] Tech Tree Lite (max 3 Pfade)
+- [x] Tech Tree Lite (`TechTreeSystem.ts`: 3 Pfade economy/military/defense, je 3 Tiers; Boni: Gather-Rate/Unit-HP/Building-HP; Gold-Abzug bei Tier-Fertigstellung; in tickTurn verdrahtet; 4 Tests ✓)
 - [x] Win/Lose: feindliche Gebäude zerstört = Sieg (`src/systems/WinConditionSystem.ts`, per-tick evaluation, HUD banner)
 - [ ] Soundeffekte (WebAudio) + Tooltips + Area Selection
 - ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
