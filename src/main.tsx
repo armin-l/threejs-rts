@@ -6,6 +6,7 @@ import { UnitEntity } from './components/UnitEntity';
 import { BuildingEntity } from './components/BuildingEntity';
 import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
+import { HPBar } from './components/HPBar';
 
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
@@ -55,10 +56,16 @@ const Scene: React.FC = () => {
       </mesh>
 
       {units.map((u) => (
-        <UnitEntity key={u.id} position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
+        <React.Fragment key={u.id}>
+          <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
+          <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />
+        </React.Fragment>
       ))}
       {buildings.map((b) => (
-        <BuildingEntity key={b.id} position={[b.position.x, 1, b.position.z]} width={1.5} depth={1.5} />
+        <React.Fragment key={b.id}>
+          <BuildingEntity position={[b.position.x, 1, b.position.z]} width={1.5} depth={1.5} />
+          <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />
+        </React.Fragment>
       ))}
       {resources.map((r) => (
         <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />

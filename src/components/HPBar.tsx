@@ -1,0 +1,36 @@
+import * as React from 'react';
+import { Html } from '@react-three/drei';
+
+interface IHPBarProps {
+  position: [number, number, number];
+  hp: number;
+  maxHp: number;
+  /** Vertical offset above the entity for the bar */
+  lift?: number;
+}
+
+/** Floating HP bar rendered above an entity (unit or building). */
+export const HPBar: React.FC<IHPBarProps> = ({ position, hp, maxHp, lift = 1.2 }) => {
+  const pct = Math.max(0, Math.min(1, hp / maxHp));
+  if (pct >= 1) return null; // only show when damaged
+  const color = pct > 0.5 ? '#4CAF50' : pct > 0.25 ? '#FFA500' : '#E53935';
+  return (
+    <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]}>
+      <div style={{
+        width: '34px', height: '5px',
+        background: 'rgba(0,0,0,0.55)',
+        borderRadius: '3px',
+        overflow: 'hidden',
+        pointerEvents: 'none',
+      }}>
+        <div style={{
+          width: `${pct * 100}%`, height: '100%',
+          background: color,
+          borderRadius: '3px',
+        }} />
+      </div>
+    </Html>
+  );
+};
+
+export default HPBar;
