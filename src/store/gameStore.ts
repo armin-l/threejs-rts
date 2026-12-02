@@ -480,6 +480,8 @@ export function createGameStore() {
       const c = get()
       combatSystem.tick(c.entitiesById, basePathfinder, Date.now(), {
         onKill: (deadId) => {
+          const dead = get().entitiesById.get(deadId)
+          if (dead && dead.type === 'building') placementSystem.remove(deadId)
           set((state) => {
             state.entitiesById.delete(deadId)
             state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)

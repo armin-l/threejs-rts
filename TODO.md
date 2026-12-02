@@ -23,7 +23,7 @@
 ## Version P1 — Alpha "Vertical Slice" [🟡 60%]
 
 - [x] A* Pathfinding (Grid, Gebäude als Hindernisse) — implemented
-- [ ] Dynamische Pfadanpassung bei neuen Gebäuden (blockCells existiert, nicht verdrahtet)
+- [x] Dynamische Pfadanpassung bei neuen Gebäuden (`PlacementSystem.place` → `blockCells` in `addBuilding` verdrahtet); `unblockCells` row/col-Bug gefixt, Zellen werden beim Gebäudetod befreit
 - [x] Mehrere Einheiten-Typen (worker/lumberjack/warrior/sapper) — Spawn aus Kasernen noch offen
 - [x] Wirtschaftskette: Gather → Inventar → Return-to-base → Deposit verdrahtet (`gameStore.tickTurn`); E2E-Test ✓
 - [x] KI-Gegner rudimentär (`src/systems/AISystem.ts`: Barracks produzieren Krieger, idle Einheiten greifen nächstes Spielerziel an; E2E-Test ✓)

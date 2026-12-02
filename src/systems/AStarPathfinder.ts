@@ -122,8 +122,8 @@ export class AStarPathfinder implements PublicPathGrid {
     const occ = this.obstacles.get(obstacleId)
     if (!occ) return
     for (const p of occ) {
-      const col = Math.floor(p.z / this.config.cellSize - 0.5)
-      const row = Math.floor(p.x / this.config.cellSize - 0.5)
+      const row = Math.floor(p.z / this.config.cellSize - 0.5)
+      const col = Math.floor(p.x / this.config.cellSize - 0.5)
       if (row >= 0 && row < this.grid.length && col >= 0 && col < this.grid[row]?.length) {
         this.grid[row][col] = true
       }
