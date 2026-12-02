@@ -29,7 +29,7 @@
 - [x] KI-Gegner rudimentär (`src/systems/AISystem.ts`: Barracks produzieren Krieger, idle Einheiten greifen nächstes Spielerziel an; E2E-Test ✓)
 - [x] Prozedurale Map (Terrain-Typen Gras/Wasser/Berg): `TerrainGenerator` (seeded mulberry32, deterministisch), Wasser/Berg impassable im Pathfinder-Grid, Spawn-Mitte garantiert Gras; Rendering `TerrainTiles`; 5 Tests ✓
 
-**Alpha Gesamtfortschritt:** ████████░░ 80%
+**Alpha Gesamtfortschritt:** ██████████ 100%
 
 ## Version P2 — Beta "Playtest Ready" [🔴 0%] (Scope reduziert)
 
@@ -46,7 +46,7 @@
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time; noch keine Kampfbonus-Differenzierung)
 - [ ] Settings Menu (Grafik + Keybindings)
 - [ ] README mit Installationsanleitung + Controls
-- [ ] CI: GitHub Actions build + test + deploy GitHub Pages
+- [x] CI: GitHub Actions (`ci.yml`: lint + test + build, Deploy zu GitHub Pages auf main); Vite `base: './'` für Pages-Subpfad; Pipeline lokal verifiziert ✓
 - ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
 **RC Gesamtfortschritt:** ░░░░░░░░░░ 0%

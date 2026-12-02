@@ -5,6 +5,7 @@ import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
 import { TerrainGenerator } from '../src/systems/TerrainGenerator'
 import { gameStore } from '../src/store/gameStore'
+import type { Building } from '../src/types'
 import type { Unit } from '../src/types'
 
 const pos = (x: number, z: number) => ({ x, y: 0, z })
@@ -26,9 +27,9 @@ describe('Building selection + spawn queue', () => {
     const b = s.addBuilding({ buildingType: 'barracks', position: { x: 20, y: 0, z: 20 } })
     const ok = gameStore.getState().queueProduction(b, 'warrior')
     expect(ok).toBe(true)
-    const building = gameStore.getState().entitiesById.get(b)!
-    expect((building as any).productionQueue.length).toBe(1)
-    expect((building as any).productionQueue[0].unitTypeId).toBe('warrior')
+    const building = gameStore.getState().entitiesById.get(b) as Building
+    expect(building.productionQueue.length).toBe(1)
+    expect(building.productionQueue[0].unitTypeId).toBe('warrior')
   })
 
   it('deselectAll clears building selection', () => {

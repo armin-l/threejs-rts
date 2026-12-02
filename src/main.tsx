@@ -9,6 +9,7 @@ import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
 import { SpawnPanel } from './components/SpawnPanel';
+import type { Building } from './types';
 
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
@@ -76,7 +77,7 @@ const Scene: React.FC = () => {
         <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
       ))}
 
-      <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as any) ?? null : null} />
+      <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as Building | undefined) ?? null : null} />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
       <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
     </>
