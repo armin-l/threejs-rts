@@ -44,6 +44,29 @@ describe('TechTreeSystem', () => {
   })
 })
 
+describe('Area selection', () => {
+  it('selects units within a radius and excludes distant ones', () => {
+    const s = gameStore.getState()
+    const near1 = s.addUnit({ unitType: 'warrior', position: { x: 10, y: 0, z: 10 } })
+    const near2 = s.addUnit({ unitType: 'warrior', position: { x: 12, y: 0, z: 11 } })
+    const far = s.addUnit({ unitType: 'warrior', position: { x: 40, y: 0, z: 40 } })
+
+    const ids = gameStore.getState().selectUnitsInArea({ x: 11, z: 10 }, 3)
+    expect(ids.sort()).toEqual([near1, near2].sort())
+    expect(gameStore.getState().selection.selectedUnitIds.sort()).toEqual([near1, near2].sort())
+    expect(ids).not.toContain(far)
+  })
+
+  it('area selection clears building selection', () => {
+    const s = gameStore.getState()
+    const b = s.addBuilding({ buildingType: 'barracks', position: { x: 25, y: 0, z: 25 } })
+    expect(b).not.toBeNull()
+    s.selectBuilding(b!)
+    gameStore.getState().selectUnitsInArea({ x: 25, z: 25 }, 1)
+    expect(gameStore.getState().selection.selectedBuildingId).toBeUndefined()
+  })
+})
+
 describe('Building selection + spawn queue', () => {
   it('selectBuilding sets selection and rejects non-buildings', () => {
     const s = gameStore.getState()

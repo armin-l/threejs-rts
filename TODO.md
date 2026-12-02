@@ -36,7 +36,8 @@
 - [x] Kampfsystem: Attack/Cooldown/Range pro Unit-Typ, Tote entfernen (`src/systems/CombatSystem.ts`, in tickTurn verdrahtet); HP-Balken ✓ (`src/components/HPBar.tsx`, grün/orange/rot, nur bei Schaden)
 - [x] Tech Tree Lite (`TechTreeSystem.ts`: 3 Pfade economy/military/defense, je 3 Tiers; Boni: Gather-Rate/Unit-HP/Building-HP; Gold-Abzug bei Tier-Fertigstellung; in tickTurn verdrahtet; 4 Tests ✓)
 - [x] Win/Lose: feindliche Gebäude zerstört = Sieg (`src/systems/WinConditionSystem.ts`, per-tick evaluation, HUD banner)
-- [ ] Soundeffekte (WebAudio) + Tooltips + Area Selection
+- [x] Area Selection (`selectUnitsInArea` im Store, Ground-Click wählt Einheiten im Radius 4); 2 Tests ✓
+- [ ] Soundeffekte (WebAudio) + Tooltips
 - ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
 
 **Beta Gesamtfortschritt:** ███░░░░░░░ 30%

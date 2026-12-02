@@ -54,6 +54,18 @@ const Scene: React.FC = () => {
   return (
     <>
       <TerrainTiles terrain={state.terrain} />
+      {/* Area selection: click ground selects units within radius */}
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.01, 0]}
+        onClick={(e) => {
+          e.stopPropagation()
+          gameStore.getState().selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4)
+        }}
+      >
+        <planeGeometry args={[50, 50]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
 
       {units.map((u) => (
         <React.Fragment key={u.id}>

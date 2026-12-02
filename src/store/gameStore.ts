@@ -116,6 +116,7 @@ interface GameState {
   spendWood: (amount: number) => boolean
 
   selectUnits: (ids: string[]) => void
+  selectUnitsInArea: (center: { x: number; z: number }, radius: number) => string[]
   selectBuilding: (id: string) => void
   deselectAll: () => void
 
@@ -385,6 +386,17 @@ export function createGameStore() {
 
     selectUnits(ids) {
       set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
+    },
+
+    selectUnitsInArea(center, radius) {
+      const ids: string[] = []
+      for (const e of get().entitiesById.values()) {
+        if (e.type !== 'unit') continue
+        const d = Math.hypot(e.position.x - center.x, e.position.z - center.z)
+        if (d <= radius) ids.push(e.id)
+      }
+      set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
+      return ids
     },
 
     selectBuilding(id) {
