@@ -13,6 +13,14 @@ interface GridPathfinder {
   cellSize: number
 }
 
+/** True if `pos` sits on a cell orthogonally adjacent to `target`'s cell */
+function isAdjacentToCell(pf: GridPathfinder, pos: Vector3, target: Vector3): boolean {
+  const t = pf.toGrid(target)
+  const p = pf.toGrid(pos)
+  if (!t || !p) return false
+  return Math.abs(t[0] - p[0]) + Math.abs(t[1] - p[1]) === 1
+}
+
 /** Nearest passable cell adjacent to a blocked target cell */
 function approachCell(pf: GridPathfinder, from: Vector3, target: Vector3): Vector3 | null {
   const cell = pf.toGrid(target)
@@ -79,7 +87,12 @@ export class CombatSystem {
 
       const dist = Math.hypot(target.position.x - u.position.x, target.position.z - u.position.z)
 
-      if (dist > stats.range) {
+      // A building occupies a whole grid cell, so its position is not always
+      // reachable within a short melee range. Treat standing on a cell adjacent
+      // to the target's cell as "in range".
+      const adjacent = target.type === 'building' && isAdjacentToCell(pathfinder, u.position, target.position)
+
+      if (dist > stats.range && !adjacent) {
         // Walk toward target. The target's own cell is blocked (buildings
         // block their cell), so path to the nearest passable adjacent cell.
         const approach = approachCell(pathfinder, u.position, target.position)

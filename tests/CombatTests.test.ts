@@ -148,12 +148,19 @@ describe('WinConditionSystem', () => {
   })
 
   it('loses when own town center is destroyed but enemy still has buildings', () => {
-    // player has a barracks but no town center -> defeated
+    // player had a town center (now destroyed) and only a barracks remains -> defeated
+    win.markTownCenterOwned('player_1')
     entities.set('p1b', makeBuilding('p1b', { x: 0, y: 0, z: 0 }, 'player_1', 'barracks'))
     entities.set('ai', makeBuilding('ai', { x: 5, y: 0, z: 0 }, 'neutral_ai'))
     expect(win.evaluate(entities)).toEqual({
       winner: 'neutral_ai',
       reason: 'town_center_destroyed',
     })
+  })
+
+  it('a faction that never owned a town center is not defeated by lacking one', () => {
+    entities.set('p1b', makeBuilding('p1b', { x: 0, y: 0, z: 0 }, 'player_1', 'barracks'))
+    entities.set('ai', makeBuilding('ai', { x: 5, y: 0, z: 0 }, 'neutral_ai', 'barracks'))
+    expect(win.evaluate(entities).winner).toBeNull()
   })
 })

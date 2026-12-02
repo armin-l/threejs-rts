@@ -21,6 +21,7 @@ import { PlacementSystem } from '../systems/PlacementSystem'
 import { CombatSystem } from '../systems/CombatSystem'
 import { WinConditionSystem } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
+import { AISystem } from '../systems/AISystem'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -35,6 +36,19 @@ const GATHER_RADIUS = 2            // distance threshold considered "at node"
 
 let nextEntityIndex = 0
 function uid(): string { return `entity_${++nextEntityIndex}_${Date.now().toString(36)}` }
+
+/** Nearest passable cell adjacent to a (blocked) building cell */
+function nearestPassableCell(pf: AStarPathfinder, pos: Vector3): Vector3 | null {
+  const cell = pf.toGrid(pos)
+  if (!cell) return null
+  const [row, col] = cell
+  for (const [r, c] of [[row + 1, col], [row - 1, col], [row, col + 1], [row, col - 1]]) {
+    if (r < 0 || c < 0 || r >= pf.grid.length || c >= pf.grid[0].length) continue
+    if (!pf.grid[r][c]) continue
+    return { x: c * pf.cellSize + pf.cellSize / 2, y: 0, z: r * pf.cellSize + pf.cellSize / 2 }
+  }
+  return null
+}
 
 // ============================================================
 // GAME STORE — Zustand persisting gameplay state
@@ -101,6 +115,7 @@ export function createGameStore() {
   const placementSystem = new PlacementSystem(basePathfinder)
   const combatSystem = new CombatSystem()
   const winConditionSystem = new WinConditionSystem()
+  const aiSystem = new AISystem('normal')
 
   return create<GameState>((set, get) => ({
     // ---- State fields -------------------------------------------
@@ -308,6 +323,9 @@ export function createGameStore() {
       set((state) => {
         state.entitiesById.set(id, building)
         state.visibleBuildingIds.add(id)
+        if (opts.buildingType === 'towncenter') {
+          winConditionSystem.markTownCenterOwned(opts.faction ?? ('player_1' as FactionValue))
+        }
         return state
       })
       return id
@@ -371,6 +389,7 @@ export function createGameStore() {
 
     tickTurn() {
       const prev = get()
+      if (prev.phaseConfig.phase === 'gameover') return
       const dt = Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016)
 
       // 1) Movement: advance every moving unit along its path
@@ -414,7 +433,32 @@ export function createGameStore() {
         },
       })
 
-      // 4) Win condition
+      // 4) AI: enqueue production, then decide targets for idle AI combat units
+      aiSystem.enqueueProduction(prev.entitiesById)
+      aiSystem.tick(prev.entitiesById)
+
+      // 5) Production: advance queues and spawn completed units
+      for (const e of Array.from(get().entitiesById.values())) {
+        if (e.type !== 'building') continue
+        const b = e as Building
+        if (b.productionQueue.length === 0) continue
+        for (const item of b.productionQueue) {
+          item.elapsedSeconds += dt
+          if (item.elapsedSeconds >= item.buildTimeSeconds && !item.completedAt) {
+            item.completedAt = Date.now()
+            const spawnPos = nearestPassableCell(basePathfinder, b.position) ?? { ...b.position }
+            get().addUnit({
+              unitType: (item.unitTypeId ?? 'warrior') as Unit['unitType'],
+              faction: b.faction,
+              position: spawnPos,
+              baseId: b.id,
+            })
+          }
+        }
+        b.productionQueue = b.productionQueue.filter((i) => i.completedAt === undefined)
+      }
+
+      // 6) Win condition
       const result = winConditionSystem.evaluate(get().entitiesById)
       if (result.winner) {
         set((state) => {
