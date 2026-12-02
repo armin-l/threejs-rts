@@ -8,12 +8,14 @@ interface IResourceNodeProps {
   radius?: number;
   widthSegments?: number;
   heightSegments?: number;
+  onHover?: (hovered: boolean) => void;
 }
 
 /** ResourceNode – rendered as a gold sphere */
 export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, number, number] }> = ({
   position,
   color = RESOURCE_COLOR,
+  onHover,
   ...sphereArgs
 }) => {
   // Destructure SphereGeometry params into an array for the Three.js constructor
@@ -22,7 +24,11 @@ export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, nu
   const heightSegments = sphereArgs.heightSegments ?? 16;
 
   return (
-    <mesh position={[position[0], position[1], position[2]]}>
+    <mesh
+      position={[position[0], position[1], position[2]]}
+      onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
+      onPointerOut={() => onHover?.(false)}
+    >
       <sphereGeometry args={[radius, widthSegments, heightSegments]} />
       <meshStandardMaterial color={color} emissive="#FFA500" emissiveIntensity={0.15} />
     </mesh>

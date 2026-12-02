@@ -82,4 +82,23 @@ describe('AISystem', () => {
     new AISystem().tick(entities)
     expect((entities.get('u1') as Unit).targetId).toBe('p1')
   })
+
+  it('difficulty scales AI combat damage', () => {
+    entities.set('u1', makeUnit('u1', 'warrior', 'neutral_ai', { x: 2, y: 0, z: 2 }))
+    entities.set('p1', makeUnit('p1', 'worker', 'player_1', { x: 4, y: 0, z: 2 }))
+    new AISystem('hard').tick(entities)
+    expect((entities.get('u1') as Unit).attackDamage).toBe(16) // 12 * 1.3
+
+    entities.clear()
+    entities.set('u2', makeUnit('u2', 'warrior', 'neutral_ai', { x: 2, y: 0, z: 2 }))
+    entities.set('p2', makeUnit('p2', 'worker', 'player_1', { x: 4, y: 0, z: 2 }))
+    new AISystem('easy').tick(entities)
+    expect((entities.get('u2') as Unit).attackDamage).toBe(8) // 12 * 0.7
+
+    entities.clear()
+    entities.set('u3', makeUnit('u3', 'warrior', 'neutral_ai', { x: 2, y: 0, z: 2 }))
+    entities.set('p3', makeUnit('p3', 'worker', 'player_1', { x: 4, y: 0, z: 2 }))
+    new AISystem('normal').tick(entities)
+    expect((entities.get('u3') as Unit).attackDamage).toBe(12) // unchanged
+  })
 })

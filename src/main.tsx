@@ -9,6 +9,7 @@ import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
 import { SpawnPanel } from './components/SpawnPanel';
+import { Tooltip } from './components/Tooltip';
 import type { Building } from './types';
 
 // ============================================================
@@ -46,10 +47,13 @@ function useStoreState() {
 
 const Scene: React.FC = () => {
   const state = useStoreState()
+  const [hoveredId, setHoveredId] = React.useState<string | null>(null)
 
   const units = [...state.entitiesById.values()].filter((e) => e.type === 'unit')
   const buildings = [...state.entitiesById.values()].filter((e) => e.type === 'building')
   const resources = [...state.entitiesById.values()].filter((e) => e.type === 'resource_node')
+
+  const hovered = hoveredId ? state.entitiesById.get(hoveredId) ?? null : null
 
   return (
     <>
@@ -69,7 +73,7 @@ const Scene: React.FC = () => {
 
       {units.map((u) => (
         <React.Fragment key={u.id}>
-          <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
+          <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} />
           <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />
         </React.Fragment>
       ))}
@@ -81,13 +85,16 @@ const Scene: React.FC = () => {
             depth={1.5}
             selected={state.selection.selectedBuildingId === b.id}
             onClick={() => gameStore.getState().selectBuilding(b.id)}
+            onHover={(h) => setHoveredId(h ? b.id : null)}
           />
           <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />
         </React.Fragment>
       ))}
       {resources.map((r) => (
-        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
+        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} onHover={(h) => setHoveredId(h ? r.id : null)} />
       ))}
+
+      {hovered && <Tooltip entity={hovered} />}
 
       <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as Building | undefined) ?? null : null} />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />

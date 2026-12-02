@@ -14,6 +14,7 @@ interface IUnitProps {
   radiusTop?: number;
   radiusBottom?: number;
   segments?: number;
+  onHover?: (hovered: boolean) => void;
 }
 
 export const UnitEntity: React.FC<IUnitProps & { position: [number, number, number] }> = ({
@@ -23,11 +24,17 @@ export const UnitEntity: React.FC<IUnitProps & { position: [number, number, numb
   radiusTop = UNIT_RADIUS_TOP,
   radiusBottom = UNIT_RADIUS_BOTTOM,
   segments = UNIT_SEGMENTS,
+  onHover,
 }) => {
   const meshRef = useRef<THREE.Mesh>(null);
 
   return (
-    <mesh ref={meshRef} position={[position[0], position[1], position[2]]}>
+    <mesh
+      ref={meshRef}
+      position={[position[0], position[1], position[2]]}
+      onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
+      onPointerOut={() => onHover?.(false)}
+    >
       <cylinderGeometry args={[radiusTop, radiusBottom, height, segments]} />
       <meshStandardMaterial color={color} />
     </mesh>

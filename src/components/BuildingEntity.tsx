@@ -10,6 +10,7 @@ interface IBuildingProps {
   color?: THREE.Color | string;
   selected?: boolean;
   onClick?: () => void;
+  onHover?: (hovered: boolean) => void;
 }
 
 /** BuildingEntity – rendered as a brown box; highlights when selected */
@@ -21,11 +22,14 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
   color = BUILDING_COLOR,
   selected = false,
   onClick,
+  onHover,
 }) => {
   return (
     <mesh
       position={[position[0], position[1], position[2]]}
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+      onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
+      onPointerOut={() => onHover?.(false)}
     >
       <boxGeometry args={[width, height, depth]} />
       <meshStandardMaterial

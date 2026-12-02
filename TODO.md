@@ -37,14 +37,15 @@
 - [x] Tech Tree Lite (`TechTreeSystem.ts`: 3 Pfade economy/military/defense, je 3 Tiers; Boni: Gather-Rate/Unit-HP/Building-HP; Gold-Abzug bei Tier-Fertigstellung; in tickTurn verdrahtet; 4 Tests ✓)
 - [x] Win/Lose: feindliche Gebäude zerstört = Sieg (`src/systems/WinConditionSystem.ts`, per-tick evaluation, HUD banner)
 - [x] Area Selection (`selectUnitsInArea` im Store, Ground-Click wählt Einheiten im Radius 4); 2 Tests ✓
-- [ ] Soundeffekte (WebAudio) + Tooltips
-- ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
+- [x] Soundeffekte (WebAudio) + Tooltips (`SoundSystem.ts`: synthetische Tones pro Event select/move/hit/kill/deposit/production, kein AudioContext-Asset nötig, im Store verdrahtet; `TooltipSystem.ts` + `Tooltip.tsx`: Hover-Info für Einheiten/Gebäude/Ressourcen via onPointerOver; 4+4 Tests ✓)
 
-**Beta Gesamtfortschritt:** ███░░░░░░░ 30%
+~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
+
+**Beta Gesamtfortschritt:** █████████░ 90%
 
 ## Version P3 — Release Candidate v1.0 [🔴 0%] (Scope reduziert)
 
-- [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time; noch keine Kampfbonus-Differenzierung)
+- [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time **und Kampf-Damage-Multiplier 0.7/1.0/1.3** — `DAMAGE_MULT` wird beim Targeting auf `attackDamage` angewandt; Tests ✓)
 - [ ] Settings Menu (Grafik + Keybindings)
 - [ ] README mit Installationsanleitung + Controls
 - [~] CI: GitHub Actions (`ci.yml`: lint + test + build + Pages-Deploy) erstellt und lokal verifiziert ✓; PUSH BLOCKIERT — PAT ohne `workflow`-Scope, GitHub verweigert Workflow-Dateien. File liegt unter `.github/workflows/ci.yml`, muss mit workflow-scoped Token gepusht werden
@@ -62,7 +63,7 @@
 | BUG-004 | GameWorld: Y-Position nutzte z-Koordinate (Einheiten schweben falsch) | High | 🟢 Fixed 2026-12-01 | MVP |
 | BUG-005 | Canvas-Import in GameWorld fehlte | High | 🟢 Fixed 2026-12-01 | MVP |
 | BUG-006 | Duplicate OrbitControls-Dateien (identisch) | Low | 🟢 Fixed 2026-12-01 | MVP |
-| BUG-007 | Tests testen nur Rendering (renderToString), keine Pathfinding-/Store-Tests | Medium | 🔴 Offen | Alpha |
+| BUG-007 | Tests testen nur Rendering (renderToString), keine Pathfinding-/Store-Tests | Medium | 🟢 Fixed 2026-12-02 — `tests/SystemsTests.test.ts` deckt A*, Placement, Movement, Gathering, TechTree, Terrain, Selection ab (29 Tests); zusätzlich CombatTests (10), AISystemTests (8), SoundTests (4), TooltipTests (4) | Alpha |
 
 ## Design Decisions Log
 

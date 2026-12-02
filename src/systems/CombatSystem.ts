@@ -50,6 +50,7 @@ const SAPPER_BUILDING_MULT = 3
 
 export interface CombatEvents {
   onKill?: (entityId: string, attackerId: string) => void
+  onHit?: (targetId: string, attackerId: string, damage: number) => void
 }
 
 export class CombatSystem {
@@ -110,6 +111,7 @@ export class CombatSystem {
       if (u.unitType === 'sapper' && target.type === 'building') dmg *= SAPPER_BUILDING_MULT
 
       target.hp = Math.max(target.hp - dmg, 0)
+      events.onHit?.(target.id, u.id, dmg)
       if (target.hp <= 0) {
         entities.delete(target.id)
         events.onKill?.(target.id, u.id)

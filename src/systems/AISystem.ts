@@ -18,6 +18,13 @@ const BUILD_TIME: Record<Difficulty, number> = {
   hard: 5,
 }
 
+/** Combat damage multiplier per difficulty (applied to AI units' attackDamage) */
+const DAMAGE_MULT: Record<Difficulty, number> = {
+  easy: 0.7,
+  normal: 1.0,
+  hard: 1.3,
+}
+
 export class AISystem {
   readonly faction: FactionValue
   readonly difficulty: Difficulty
@@ -64,6 +71,7 @@ export class AISystem {
       u.targetId = best.id
       u.target = { ...best.position }
       u.action = 'attacking'
+      u.attackDamage = Math.round(UNIT_COMBAT_STATS[u.unitType].damage * DAMAGE_MULT[this.difficulty])
     }
   }
 }

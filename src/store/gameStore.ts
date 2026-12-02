@@ -17,6 +17,7 @@ import type {
 } from '../types'
 import { AStarPathfinder } from '../systems/AStarPathfinder'
 import { GatheringSystem } from '../systems/GatheringSystem'
+import { SoundSystem } from '../systems/SoundSystem'
 import { PlacementSystem } from '../systems/PlacementSystem'
 import { CombatSystem } from '../systems/CombatSystem'
 import { WinConditionSystem } from '../systems/WinConditionSystem'
@@ -88,6 +89,7 @@ interface GameState {
   pathGrid: PathfindingGrid
   terrain: TerrainGenerator
   tech: TechTreeSystem
+  sound: SoundSystem
 
   /** Units that should be rendered (subset of entities) */
   visibleUnitIds: Set<string>
@@ -138,6 +140,7 @@ export function createGameStore() {
   const winConditionSystem = new WinConditionSystem()
   const aiSystem = new AISystem('normal')
   const techSystem = new TechTreeSystem()
+  const soundSystem = new SoundSystem()
 
   return create<GameState>((set, get) => ({
     // ---- State fields -------------------------------------------
@@ -151,6 +154,7 @@ export function createGameStore() {
     pathGrid: basePathfinder.toPublic(),
     terrain,
     tech: techSystem,
+    sound: soundSystem,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -235,6 +239,7 @@ export function createGameStore() {
         u.action = 'moving'
         return state
       })
+      soundSystem.play('move')
     },
 
     attackUnit(unitId, targetId) {
@@ -386,6 +391,7 @@ export function createGameStore() {
 
     selectUnits(ids) {
       set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
+      if (ids.length > 0) soundSystem.play('select')
     },
 
     selectUnitsInArea(center, radius) {
@@ -396,6 +402,7 @@ export function createGameStore() {
         if (d <= radius) ids.push(e.id)
       }
       set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
+      if (ids.length > 0) soundSystem.play('select')
       return ids
     },
 
@@ -403,6 +410,7 @@ export function createGameStore() {
       const e = get().entitiesById.get(id)
       if (!e || e.type !== 'building') return
       set({ selection: { selectedUnitIds: [], selectedBuildingId: id } })
+      soundSystem.play('select')
     },
 
     deselectAll() {
@@ -426,6 +434,7 @@ export function createGameStore() {
           item.elapsedSeconds += dtMs / 1000
           if (item.elapsedSeconds >= item.buildTimeSeconds && !item.completedAt) {
             item.completedAt = Date.now()
+            soundSystem.play('production')
           }
         }
         // Remove completed items from queue head
@@ -454,6 +463,7 @@ export function createGameStore() {
             get().gatherWood(u.inventory.wood)
             get().gatherGold(u.inventory.gold)
             u.inventory = { wood: 0, gold: 0 }
+            soundSystem.play('deposit')
           }
           const node = prev.entitiesById.get(u.targetNodeId ?? '')
           if (node && node.type === 'resource_node') {
@@ -515,6 +525,9 @@ export function createGameStore() {
       // 3) Combat: resolve attacks/cooldowns
       const c = get()
       combatSystem.tick(c.entitiesById, basePathfinder, Date.now(), {
+        onHit: (targetId, attackerId, damage) => {
+          soundSystem.play(damage >= 15 ? 'kill' : 'hit')
+        },
         onKill: (deadId) => {
           const dead = get().entitiesById.get(deadId)
           if (dead && dead.type === 'building') placementSystem.remove(deadId)
