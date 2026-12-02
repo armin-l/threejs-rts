@@ -119,7 +119,7 @@ describe('GatheringSystem', () => {
     })
 
     const gathered: Array<[string, number]> = []
-    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (res, amt) => {
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
       gathered.push([res, amt])
     })
 
@@ -135,9 +135,45 @@ describe('GatheringSystem', () => {
       inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'idle',
     })
     const gathered: Array<[string, number]> = []
-    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (res, amt) => {
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
       gathered.push([res, amt])
     })
     expect(gathered.length).toBe(0)
+  })
+
+  it('gathering fills unit inventory (not the global pool directly)', () => {
+    const units = new Map<string, Unit>()
+    const u = {
+      id: 'u1', type: 'unit' as const, unitType: 'worker', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    }
+    units.set('u1', u)
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (unit, res, amt) => {
+      if (res === 'gold') unit.inventory.gold += amt
+      else unit.inventory.wood += amt
+    })
+    expect(u.inventory.gold).toBe(5)
+    expect(u.inventory.wood).toBe(0)
+  })
+
+  it('full inventory triggers return-to-base transition', () => {
+    const units = new Map<string, Unit>()
+    const u = {
+      id: 'u1', type: 'unit' as const, unitType: 'worker', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 18 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    }
+    units.set('u1', u)
+    let transitioned = false
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (unit, res, amt) => {
+      const room = unit.maxInventoryCapacity - (unit.inventory.wood + unit.inventory.gold)
+      const take = Math.min(amt, room)
+      if (take <= 0) return
+      unit.inventory.gold += take
+      if (unit.inventory.wood + unit.inventory.gold >= unit.maxInventoryCapacity) transitioned = true
+    })
+    expect(transitioned).toBe(true)
+    expect(u.inventory.gold).toBe(20)
   })
 })

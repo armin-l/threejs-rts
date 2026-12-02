@@ -37,6 +37,18 @@ const GATHER_RADIUS = 2            // distance threshold considered "at node"
 let nextEntityIndex = 0
 function uid(): string { return `entity_${++nextEntityIndex}_${Date.now().toString(36)}` }
 
+/** Find a home base (town center preferred) for a faction */
+function findBaseFor(faction: FactionValue, entities: Map<string, BaseEntity>): Building | null {
+  let fallback: Building | null = null
+  for (const e of entities.values()) {
+    if (e.type !== 'building' || e.faction !== faction) continue
+    const b = e as Building
+    if (b.buildingType === 'towncenter') return b
+    fallback = fallback ?? b
+  }
+  return fallback
+}
+
 /** Nearest passable cell adjacent to a (blocked) building cell */
 function nearestPassableCell(pf: AStarPathfinder, pos: Vector3): Vector3 | null {
   const cell = pf.toGrid(pos)
@@ -95,6 +107,7 @@ interface GameState {
 
   gatherGold: (amount: number) => void
   gatherWood: (amount: number) => void
+  queueProduction: (buildingId: string, unitTypeId: string, buildTimeSeconds?: number) => boolean
   spendGold: (amount: number) => boolean
   spendWood: (amount: number) => boolean
 
@@ -276,6 +289,14 @@ export function createGameStore() {
       set((s) => ({ playerResources: { ...s.playerResources, gold: s.playerResources.gold + amount } }))
     },
 
+    queueProduction(buildingId, unitTypeId, buildTimeSeconds = 10) {
+      const b = get().entitiesById.get(buildingId)
+      if (!b || b.type !== 'building') return false
+      const building = b as Building
+      building.productionQueue.push({ unitTypeId, buildTimeSeconds, elapsedSeconds: 0 })
+      return true
+    },
+
     gatherWood(amount) {
       set((s) => ({ playerResources: { ...s.playerResources, wood: s.playerResources.wood + amount } }))
     },
@@ -398,6 +419,25 @@ export function createGameStore() {
         const u = e as Unit
         advanceUnit(u, dt)
 
+        // Arrived at base carrying inventory → deposit and head back to the node
+        if (u.action === 'returning' && u.path.length === 0) {
+          const carried = u.inventory.wood + u.inventory.gold
+          if (carried > 0) {
+            get().gatherWood(u.inventory.wood)
+            get().gatherGold(u.inventory.gold)
+            u.inventory = { wood: 0, gold: 0 }
+          }
+          const node = prev.entitiesById.get(u.targetNodeId ?? '')
+          if (node && node.type === 'resource_node') {
+            u.target = { ...node.position }
+            u.path = basePathfinder.findPath(u.position, node.position)
+            u.action = 'moving'
+          } else {
+            u.action = 'idle'
+          }
+          continue
+        }
+
         // Arrived at target → start gathering if it's a resource node within radius
         if (u.action === 'moving' && u.path.length === 0 && u.target) {
           if (u.targetId) { u.action = 'attacking'; continue }
@@ -412,11 +452,28 @@ export function createGameStore() {
         }
       }
 
-      // 2) Gathering: per-tick resource accumulation
+      // 2) Gathering: accumulate into the unit's inventory; when full, return to base
       const s = get()
-      gatheringSystem.tick(s.entitiesById, s.playerResources, (res, amt) => {
-        if (res === 'gold') get().gatherGold(amt)
-        else get().gatherWood(amt)
+      gatheringSystem.tick(s.entitiesById, s.playerResources, (u, res, amt) => {
+        const room = u.maxInventoryCapacity - (u.inventory.wood + u.inventory.gold)
+        const take = Math.min(amt, room)
+        if (take <= 0) return
+        if (res === 'gold') u.inventory.gold += take
+        else u.inventory.wood += take
+        if (u.inventory.wood + u.inventory.gold >= u.maxInventoryCapacity) {
+          const base = (u.baseId ? (s.entitiesById.get(u.baseId) as Building | undefined) : undefined) ?? findBaseFor(u.faction, s.entitiesById)
+          if (base) {
+            const approach = nearestPassableCell(basePathfinder, base.position) ?? base.position
+            u.target = { ...approach }
+            u.targetId = base.id
+            u.path = basePathfinder.findPath(u.position, approach)
+            u.action = 'returning'
+          } else {
+            // No base to return to — credit resources directly
+            if (res === 'gold') get().gatherGold(take)
+            else get().gatherWood(take)
+          }
+        }
       })
 
       // 3) Combat: resolve attacks/cooldowns

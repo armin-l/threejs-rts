@@ -7,7 +7,7 @@
 import type { BaseEntity, Unit, Resources } from '../types'
 
 export type GatherResource = 'wood' | 'gold'
-export type GatherCallback = (resource: GatherResource, amount: number) => void
+export type GatherCallback = (unit: Unit, resource: GatherResource, amount: number) => void
 
 /** Gather rate per unit type (units per tick) */
 const GATHER_RATE: Record<string, number> = {
@@ -32,7 +32,7 @@ export class GatheringSystem {
 
       const resource: GatherResource = u.unitType === 'lumberjack' ? 'wood' : 'gold'
       const rate = u.gatherRate ?? GATHER_RATE[u.unitType] ?? 1
-      cb(resource, rate)
+      cb(u, resource, rate)
     }
   }
 }
