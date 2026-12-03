@@ -48,7 +48,7 @@
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time **und Kampf-Damage-Multiplier 0.7/1.0/1.3** — `DAMAGE_MULT` wird beim Targeting auf `attackDamage` angewandt; Tests ✓)
 - [x] Settings Menu (Grafik + Keybindings) — `src/systems/SettingsSystem.ts` (pure logic + mockable `StorageLike` seam: quality presets, graphics flags antialias/shadows/showGrid/showHPBars, keybindings, sound volume/mute, `normalizeKey`/`clampVolume`/`effectiveGraphics`/`sanitizeSettings`/`resolveBinding`/`keybindingConflicts`); thin React panel `src/components/SettingsPanel.tsx`; wired into `gameStore` (settings actions + `handleKey` + paused-phase guard in `tickTurn`); `main.tsx` keydown listener + graphics flags applied to Canvas/GridMap/HPBar. 21 Tests ✓ (`tests/SettingsTests.test.tsx`)
 - [x] README mit Installationsanleitung + Controls ✓ (committed + pushed 2026-12-02, commit 724aa96b)
-- [~] CI: GitHub Actions (`ci.yml`: lint + typecheck + test + build + Pages-Deploy) am 2026-12-02 neu erstellt (Datei fehlte im Working Copy — alter Stand-Eintrag war stale), mit js-yaml validiert, lokal committed ✓; PUSH BLOCKIERT — PAT ohne `workflow`-Scope, GitHub verweigert Workflow-Dateien. Commit liegt lokal (HEAD), muss mit workflow-scoped Token gepusht werden; alle späteren Pushes bleiben blockiert, bis dieser Commit durch ist
+- [x] CI: GitHub Actions (`ci.yml`: lint + typecheck + test + build + Pages-Deploy) am 2026-12-03 recreated und gepusht ✓ (commit 9e39a635). Der alte PAT-Block war stale: der Git-Remote nutzt SSH, das Workflow-Datei-Verbot gilt nur für Token-Pushes. `vite.config.ts` nutzt `base: './'` (relativ), passt für Pages-Deploy aus `dist/`
 - ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
 **RC Gesamtfortschritt:** ███░░░░░░░ 30%
