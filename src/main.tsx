@@ -12,7 +12,9 @@ import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
 import { Tooltip } from './components/Tooltip';
 import { SettingsPanel } from './components/SettingsPanel';
-import type { Building } from './types';
+import { BuildMenu } from './components/BuildMenu';
+import { ProgressBar } from './components/ProgressBar';
+import type { Building, Unit } from './types';
 
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
@@ -51,7 +53,7 @@ const Scene: React.FC = () => {
   const state = useStoreState()
   const [hoveredId, setHoveredId] = React.useState<string | null>(null)
 
-  const units = [...state.entitiesById.values()].filter((e) => e.type === 'unit')
+  const units = [...state.entitiesById.values()].filter((e): e is Unit => e.type === 'unit')
   const buildings = [...state.entitiesById.values()].filter((e) => e.type === 'building')
   const resources = [...state.entitiesById.values()].filter((e) => e.type === 'resource_node')
 
@@ -67,7 +69,13 @@ const Scene: React.FC = () => {
         position={[0, 0.01, 0]}
         onClick={(e) => {
           e.stopPropagation()
-          gameStore.getState().selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4)
+          const store = gameStore.getState()
+          if (store.buildMode) {
+            store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
+            store.setBuildMode(null)
+            return
+          }
+          store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4)
         }}
       >
         <planeGeometry args={[50, 50]} />
@@ -78,6 +86,7 @@ const Scene: React.FC = () => {
         <React.Fragment key={u.id}>
           <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} />
           {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
+          {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0.4, u.position.z]} unit={u} lift={1.4} />}
         </React.Fragment>
       ))}
       {buildings.map((b) => (
@@ -126,6 +135,7 @@ const App: React.FC = () => {
         <Scene />
       </Canvas>
       <SettingsPanel />
+      <BuildMenu />
     </div>
   )
 }

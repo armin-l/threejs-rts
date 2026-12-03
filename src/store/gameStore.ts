@@ -26,6 +26,7 @@ import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE } from '../systems/TechTreeSystem'
 import { SettingsSystem, resolveBinding, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
+import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -139,6 +140,12 @@ interface GameState {
   toggleSettings: () => void
   handleKey: (pressedKey: string) => BindableAction | null
 
+  /* ===== BUILD MENU ================================================ */
+
+  buildMode: BuildingTypeValue | null
+  setBuildMode: (type: BuildingTypeValue | null) => void
+  placeBuilding: (type: BuildingTypeValue, position: Vector3) => string | null
+
   tickTurn: () => void          // called every game-tick (~60fps or 1s)
 }
 
@@ -174,6 +181,7 @@ export function createGameStore(storage?: StorageLike) {
     sound: soundSystem,
     settings: settingsSystem,
     settingsOpen: false,
+    buildMode: null,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -511,6 +519,28 @@ export function createGameStore(storage?: StorageLike) {
         get().saveSettings()
       }
       return action
+    },
+
+    setBuildMode(type) {
+      set(() => ({ buildMode: type }))
+    },
+
+    placeBuilding(type, position) {
+      if (!isBuildable(type)) return null
+      if (!canAfford(get().playerResources, type)) return null
+
+      const cost = BUILD_COST[type]
+      get().spendWood(cost.wood)
+      get().spendGold(cost.gold)
+
+      const id = get().addBuilding({ buildingType: type, position })
+      if (id === null) {
+        // Placement failed (occupied/out of bounds) — refund the spend
+        get().gatherWood(cost.wood)
+        get().gatherGold(cost.gold)
+        return null
+      }
+      return id
     },
 
     tickTurn() {

@@ -1,0 +1,42 @@
+// ============================================================
+// Three.js RTS Game — Build Menu Logic
+// Pure, store-independent helpers for the build menu:
+// which building types are buildable, their costs, and an
+// affordability check. Rendering lives in components/BuildMenu.tsx.
+// ============================================================
+
+import type { BuildingTypeValue, Resources } from '../types'
+
+/** Building types the player can place from scratch.
+ *  Towncenter is the starting HQ and is NOT buildable. */
+export const BUILDABLE_TYPES: BuildingTypeValue[] = [
+  'barracks',
+  'bow_caserne',
+  'mine_fortress',
+  'watchtower',
+  'fortress',
+  'mill',
+]
+
+/** Resource cost to place each buildable building. */
+export const BUILD_COST: Record<BuildingTypeValue, { wood: number; gold: number }> = {
+  barracks:      { wood: 50, gold: 20 },
+  bow_caserne:   { wood: 40, gold: 30 },
+  mine_fortress: { wood: 30, gold: 40 },
+  watchtower:    { wood: 20, gold: 20 },
+  fortress:      { wood: 60, gold: 60 },
+  mill:          { wood: 25, gold: 15 },
+  towncenter:    { wood: 0, gold: 0 }, // not buildable, kept for completeness
+}
+
+/** True if the player can afford `type` with the given resources. */
+export function canAfford(resources: Resources, type: BuildingTypeValue): boolean {
+  const cost = BUILD_COST[type]
+  if (!cost) return false
+  return resources.wood >= cost.wood && resources.gold >= cost.gold
+}
+
+/** True if `type` is placeable from the build menu. */
+export function isBuildable(type: BuildingTypeValue): boolean {
+  return BUILDABLE_TYPES.includes(type)
+}

@@ -1,0 +1,84 @@
+// ============================================================
+// Three.js RTS Game — Build Menu Component
+// Thin rendering layer over BuildMenuLogic (pure logic).
+// Lists buildable building types with costs; clicking a button
+// arms build mode, then a ground click places the building.
+// ============================================================
+
+import * as React from 'react'
+import { gameStore } from '../store/gameStore'
+import { BUILDABLE_TYPES, BUILD_COST, canAfford } from '../systems/BuildMenuLogic'
+
+const PANEL_STYLE: React.CSSProperties = {
+  position: 'absolute', top: 12, left: 12, width: 220,
+  padding: '12px 14px',
+  backgroundColor: 'rgba(15,15,25,0.92)',
+  borderRadius: '10px',
+  color: '#e0e0e0',
+  fontFamily: 'monospace',
+  fontSize: 12,
+  boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+  userSelect: 'none',
+}
+
+const BTN_STYLE: React.CSSProperties = {
+  display: 'block',
+  width: '100%',
+  padding: '6px 8px',
+  margin: '4px 0',
+  border: '1px solid rgba(255,255,255,0.25)',
+  borderRadius: '6px',
+  background: 'rgba(46,139,87,0.7)',
+  color: '#fff',
+  fontFamily: 'monospace',
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+  textAlign: 'left',
+}
+
+const BTN_DISABLED: React.CSSProperties = {
+  ...BTN_STYLE,
+  background: 'rgba(60,60,70,0.6)',
+  color: '#888',
+  cursor: 'not-allowed',
+}
+
+export const BuildMenu: React.FC = () => {
+  const state = gameStore.getState()
+  const resources = state.playerResources
+  const buildMode = state.buildMode
+
+  const select = (type: string) => {
+    if (!canAfford(resources, type as never)) return
+    gameStore.getState().setBuildMode(type as never)
+  }
+
+  return (
+    <div style={PANEL_STYLE} className="rts-build-menu">
+      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Build</div>
+      {BUILDABLE_TYPES.map((type) => {
+        const cost = BUILD_COST[type]
+        const affordable = canAfford(resources, type)
+        const active = buildMode === type
+        return (
+          <button
+            key={type}
+            style={affordable ? { ...BTN_STYLE, ...(active ? { border: '1px solid #fff' } : {}) } : BTN_DISABLED}
+            disabled={!affordable}
+            onClick={() => select(type)}
+          >
+            {type} — {cost.wood}w / {cost.gold}g
+          </button>
+        )
+      })}
+      {buildMode && (
+        <div style={{ marginTop: 8, fontSize: 11, opacity: 0.8 }}>
+          Placing: <strong>{buildMode}</strong> — click the ground.
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default BuildMenu

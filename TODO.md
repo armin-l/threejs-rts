@@ -15,8 +15,8 @@
 - [x] Zustand gameStore: entities, inventory, economy rates, production queue
 - [x] HUD Overlay: Wood/Gold Counter + Unit-Status
 - [x] PlacementSystem: Kollisionserkennung + blockCells in gameStore verdrahtet
-- [x] GatheringSystem: läuft im tickTurn-Loop (worker→gold, lumberjack→wood); Fortschritts-Balken fehlt noch
-- [ ] Build-Menü rechts klickbar
+- [x] GatheringSystem: läuft im tickTurn-Loop (worker→gold, lumberjack→wood); Fortschritts-Balken ✓ (ProgressLogic pure + ProgressBar-Komponente über drei Html; 11 Tests)
+- [x] Build-Menü rechts klickbar ✓ (BuildMenu-Komponente + buildMode im Store; Ground-Click platziert Gebäude, Kosten werden abgebucht, Refund bei Kollision; 12 Tests)
 
 **P0 Gesamtfortschritt:** █████████░ 90%
 
