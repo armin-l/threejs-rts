@@ -54,4 +54,22 @@ describe('SoundSystem', () => {
     s.volume = 0.5
     expect(s.volume).toBe(0.5)
   })
+
+  it('resumes a suspended context on first play (post user gesture)', () => {
+    const { ctx, played } = makeMockCtx()
+    let resumed = false
+    ctx.state = 'suspended'
+    ctx.resume = () => { resumed = true }
+    const s = new SoundSystem(ctx)
+    s.play('select')
+    expect(resumed).toBe(true)
+    expect(played).toHaveLength(1)
+  })
+
+  it('does not create a real AudioContext at construction time', () => {
+    // No injected ctx and no global AudioContext -> lazy path returns null,
+    // construction must not throw and play must be a safe no-op.
+    const s = new SoundSystem(undefined)
+    expect(() => s.play('move')).not.toThrow()
+  })
 })

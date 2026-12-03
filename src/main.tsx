@@ -109,14 +109,14 @@ const Scene: React.FC = () => {
       {hovered && <Tooltip entity={hovered} />}
 
       <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as Building | undefined) ?? null : null} />
-      <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
       <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
     </>
   )
 }
 
 const App: React.FC = () => {
-  const settings = gameStore.getState().settings.settings
+  const state = useStoreState()
+  const settings = state.settings.settings
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -136,6 +136,7 @@ const App: React.FC = () => {
       </Canvas>
       <SettingsPanel />
       <BuildMenu />
+      <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
     </div>
   )
 }

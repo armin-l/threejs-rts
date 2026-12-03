@@ -23,6 +23,9 @@ export interface AudioContextLike {
   }
   destination: unknown
   currentTime: number
+  /** Optional: real AudioContexts start suspended until a user gesture. */
+  state?: string
+  resume?(): void
 }
 
 /** Frequency/duration/shape per event */
@@ -37,30 +40,49 @@ const SOUND_PROFILES: Record<SoundEvent, { freq: number; duration: number; type:
 
 export class SoundSystem {
   private ctx: AudioContextLike | null
+  private injected: AudioContextLike | null
   muted = false
   volume = 0.2
 
   constructor(ctx?: AudioContextLike) {
-    if (ctx) {
-      this.ctx = ctx
-    } else {
-      const g = globalThis as { AudioContext?: new () => AudioContextLike }
-      this.ctx = typeof g.AudioContext === 'function' ? new g.AudioContext() : null
+    // Keep injected contexts (tests) eagerly; real contexts are created
+    // lazily on first play() so they are born after a user gesture.
+    this.injected = ctx ?? null
+    this.ctx = ctx ?? null
+  }
+
+  /** Lazily create the AudioContext on first use (post user gesture). */
+  private ensureContext(): AudioContextLike | null {
+    if (!this.ctx) {
+      if (this.injected) {
+        this.ctx = this.injected
+      } else {
+        const g = globalThis as { AudioContext?: new () => AudioContextLike }
+        if (typeof g.AudioContext !== 'function') return null
+        this.ctx = new g.AudioContext()
+      }
     }
+    // Browsers start the context suspended until a user gesture; resume it.
+    if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      this.ctx.resume()
+    }
+    return this.ctx
   }
 
   /** Play one synthesized tone for a game event. No-op when muted or no context. */
   play(event: SoundEvent): void {
-    if (!this.ctx || this.muted) return
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
     const profile = SOUND_PROFILES[event]
-    const t0 = this.ctx.currentTime
-    const osc = this.ctx.createOscillator()
-    const gain = this.ctx.createGain()
+    const t0 = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
     osc.type = profile.type
     osc.frequency.value = profile.freq
     gain.gain.value = this.volume
     osc.connect(gain)
-    gain.connect(this.ctx.destination)
+    gain.connect(ctx.destination)
     osc.start(t0)
     osc.stop(t0 + profile.duration)
   }
