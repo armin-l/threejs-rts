@@ -8,7 +8,7 @@ Browserbasiertes RTS-Spiel in Three.js – von MVP bis v1.0. Solo gegen die KI: 
 - **KI-Gegner**: 3 Schwierigkeitsgrade (easy/normal/hard) über Build-Time und Kampf-Damage-Multiplier
 - **Prozedurale Map**: Terrain-Typen Gras/Wasser/Berg (seeded, deterministisch), Wasser/Berg impassable
 - **Settings Menu**: Grafik-Optionen (Quality-Presets, Antialias, Shadows, Grid, HP-Balken), Keybindings, Sound (Volume/Mute), persistiert via `localStorage`
-- **UI**: HUD (Wood/Gold), Spawn-Panel, Tooltips per Hover, HP-Balken
+- **UI**: HUD (Wood/Gold), Spawn-Panel, Build-Menü (klickbare Gebäudeplatzierung), Tooltips per Hover, HP-Balken, Fortschritts-Balken (Gather + Produktion)
 
 ## Voraussetzungen
 
@@ -80,7 +80,7 @@ Tasten sind case-insensitive; Konflikte (doppelte Belegung) werden im Settings M
 npm run test
 ```
 
-Aktuell 93 Tests (Vitest): Rendering, Combat, AISystem, Sound, Tooltips, Settings (inkl. Store-Wiring mit mockbarer Storage-Seam). Baseline: `npm run lint`, `npx tsc --noEmit` und `npm run test` müssen grün sein.
+Aktuell 114 Tests (Vitest): Rendering, Combat, AISystem, Sound, Tooltips, Settings (inkl. Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik. Baseline: `npm run lint`, `npx tsc --noEmit` und `npm run test` müssen grün sein.
 
 ## CI
 
