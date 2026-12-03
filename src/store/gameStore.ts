@@ -26,6 +26,7 @@ import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE } from '../systems/TechTreeSystem'
 import { SettingsSystem, resolveBinding, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
+import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 
 /** Default inventory template */
@@ -131,6 +132,7 @@ interface GameState {
   /* ===== SETTINGS ================================================ */
 
   settings: SettingsSystem
+  matchLog: MatchLogSystem
   settingsOpen: boolean
   setGraphics: (patch: Partial<GraphicsSettings>) => void
   setKeybinding: (action: BindableAction, key: string) => void
@@ -162,6 +164,7 @@ export function createGameStore(storage?: StorageLike) {
   const techSystem = new TechTreeSystem()
   const soundSystem = new SoundSystem()
   const settingsSystem = new SettingsSystem(storage)
+  const matchLogSystem = new MatchLogSystem(storage)
   // Keep the sound system in sync with loaded settings
   soundSystem.muted = settingsSystem.settings.sound.muted
   soundSystem.volume = settingsSystem.settings.sound.volume
@@ -180,6 +183,7 @@ export function createGameStore(storage?: StorageLike) {
     tech: techSystem,
     sound: soundSystem,
     settings: settingsSystem,
+    matchLog: matchLogSystem,
     settingsOpen: false,
     buildMode: null,
     visibleUnitIds: new Set(),
@@ -390,6 +394,7 @@ export function createGameStore(storage?: StorageLike) {
         if (opts.buildingType === 'towncenter') {
           winConditionSystem.markTownCenterOwned(opts.faction ?? ('player_1' as FactionValue))
         }
+        matchLogSystem.addEntityEvent('building_placed', building, opts.buildingType)
         return state
       })
       return id
@@ -563,6 +568,7 @@ export function createGameStore(storage?: StorageLike) {
             get().gatherGold(u.inventory.gold)
             u.inventory = { wood: 0, gold: 0 }
             soundSystem.play('deposit')
+            matchLogSystem.addEntityEvent('deposit', u, `deposited ${carried} resources`)
           }
           const node = prev.entitiesById.get(u.targetNodeId ?? '')
           if (node && node.type === 'resource_node') {
@@ -617,7 +623,10 @@ export function createGameStore(storage?: StorageLike) {
       for (const path of ['economy', 'military', 'defense'] as const) {
         if (techSystem.tickResearch(path, dt, get().playerResources.gold)) {
           const tier = TECH_TREE[path][techSystem.getState().completed[path] - 1]
-          if (tier) get().gatherGold(-tier.costGold)
+          if (tier) {
+            get().gatherGold(-tier.costGold)
+            matchLogSystem.add('tech_researched', 'player_1', `${path} tier ${techSystem.getState().completed[path]}`)
+          }
         }
       }
 
@@ -629,6 +638,7 @@ export function createGameStore(storage?: StorageLike) {
         },
         onKill: (deadId) => {
           const dead = get().entitiesById.get(deadId)
+          if (dead) matchLogSystem.addEntityEvent('kill', dead, `${dead.type} destroyed`)
           if (dead && dead.type === 'building') placementSystem.remove(deadId)
           set((state) => {
             state.entitiesById.delete(deadId)
@@ -660,6 +670,7 @@ export function createGameStore(storage?: StorageLike) {
               position: spawnPos,
               baseId: b.id,
             })
+            matchLogSystem.addEntityEvent('unit_spawned', b, item.unitTypeId ?? 'warrior')
           }
         }
         b.productionQueue = b.productionQueue.filter((i) => i.completedAt === undefined)
@@ -668,6 +679,8 @@ export function createGameStore(storage?: StorageLike) {
       // 6) Win condition
       const result = winConditionSystem.evaluate(get().entitiesById)
       if (result.winner) {
+        matchLogSystem.add('match_end', result.winner, result.reason ?? 'match ended')
+        matchLogSystem.save()
         set((state) => {
           state.phaseConfig = { phase: 'gameover', winner: result.winner, reason: result.reason }
           return state

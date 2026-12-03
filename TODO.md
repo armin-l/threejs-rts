@@ -37,7 +37,7 @@
 - [x] 7+ Gebäudetypen — 6 buildable ✓ (`BuildMenuLogic.ts`: barracks, bow_caserne, mine_fortress, watchtower, fortress, mill) + towncenter als Start-HQ (nicht buildbar) = 7 Typen im Typsystem
 - [x] Tech Tree (Light) ✓ — Tier-Fertigstellung via Research-Ticks; "Forschungs-Gebäude als Prerequisite" bewusst nicht umgesetzt (Lite-Scope, DEC-007-Geist)
 - [x] Win/Lose ✓ (Town-Center-Defeat-Regel via `everHadTownCenter`-Historie implementiert)
-- [ ] **Spiel-Log & Replay:** Letzter Matchverlauf gespeichert im LocalStorage — OFFEN (kein Code im Repo; nur Settings nutzen localStorage)
+- [x] **Spiel-Log & Replay:** Letzter Matchverlauf gespeichert im LocalStorage ✓ — `MatchLogSystem.ts` (StorageLike-Seam wie Settings, 200-Events-Cap) + `MatchLogPanel.tsx`; verdrahtet in gameStore (building/unit/deposit/kill/tech/gameover); 5 Tests ✓
 - [x] Soundeffekte ✓, Tooltips ✓, Area Selection ✓
 - [ ] **Zoom-Bounds Limitierung** — OFFEN (OrbitControls ohne min/max-Distanz)
 - [ ] **Performance:** Stabil 60 FPS (>40 Einheiten) — OFFEN, nicht gebenchmarkt (InstancedMesh laut DEC-008 erst ab >100 Einheiten nötig)

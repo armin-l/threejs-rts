@@ -14,6 +14,7 @@ import { Tooltip } from './components/Tooltip';
 import { SettingsPanel } from './components/SettingsPanel';
 import { BuildMenu } from './components/BuildMenu';
 import { ProgressBar } from './components/ProgressBar';
+import { MatchLogPanel } from './components/MatchLogPanel';
 import type { Building, Unit } from './types';
 
 // ============================================================
@@ -143,6 +144,7 @@ const App: React.FC = () => {
       </Canvas>
       <SettingsPanel />
       <BuildMenu />
+      <MatchLogPanel />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
     </div>
   )
