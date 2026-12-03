@@ -120,13 +120,20 @@ const App: React.FC = () => {
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // First genuine user gesture unlocks WebAudio (Chrome autoplay policy).
+      gameStore.getState().sound.unlock()
       // Don't hijack keystrokes while typing in the settings panel inputs
       const target = e.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return
       gameStore.getState().handleKey(e.key)
     }
+    const onPointer = () => gameStore.getState().sound.unlock()
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('pointerdown', onPointer, { once: true })
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('pointerdown', onPointer)
+    }
   }, [])
 
   return (

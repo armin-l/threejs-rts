@@ -41,38 +41,44 @@ const SOUND_PROFILES: Record<SoundEvent, { freq: number; duration: number; type:
 export class SoundSystem {
   private ctx: AudioContextLike | null
   private injected: AudioContextLike | null
+  /** True once a real user gesture has occurred (or a context was injected). */
+  private unlocked = false
   muted = false
   volume = 0.2
 
   constructor(ctx?: AudioContextLike) {
-    // Keep injected contexts (tests) eagerly; real contexts are created
-    // lazily on first play() so they are born after a user gesture.
+    // Injected contexts (tests) are trusted immediately; real contexts must
+    // be created only after a user gesture, otherwise Chrome logs the
+    // autoplay warning and the context stays suspended.
     this.injected = ctx ?? null
     this.ctx = ctx ?? null
+    if (ctx) this.unlocked = true
   }
 
-  /** Lazily create the AudioContext on first use (post user gesture). */
-  private ensureContext(): AudioContextLike | null {
+  /**
+   * Unlock audio from a genuine user gesture (first click/keydown). This is
+   * the ONLY place a real AudioContext is created, so it is born after the
+   * gesture and Chrome does not block it.
+   */
+  unlock(): void {
+    this.unlocked = true
     if (!this.ctx) {
-      if (this.injected) {
-        this.ctx = this.injected
-      } else {
-        const g = globalThis as { AudioContext?: new () => AudioContextLike }
-        if (typeof g.AudioContext !== 'function') return null
-        this.ctx = new g.AudioContext()
-      }
+      const g = globalThis as { AudioContext?: new () => AudioContextLike }
+      if (typeof g.AudioContext !== 'function') return
+      this.ctx = new g.AudioContext()
     }
-    // Browsers start the context suspended until a user gesture; resume it.
     if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
       this.ctx.resume()
     }
-    return this.ctx
   }
 
-  /** Play one synthesized tone for a game event. No-op when muted or no context. */
+  /** Play one synthesized tone for a game event. No-op when muted or not unlocked. */
   play(event: SoundEvent): void {
     if (this.muted) return
-    const ctx = this.ensureContext()
+    // Game logic (turn ticks, production, deposit) can call play() before any
+    // user gesture; without an unlock we must not create the context here.
+    if (!this.unlocked) return
+    const ctx = this.ctx
     if (!ctx) return
     const profile = SOUND_PROFILES[event]
     const t0 = ctx.currentTime
