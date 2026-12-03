@@ -15,6 +15,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { BuildMenu } from './components/BuildMenu';
 import { ProgressBar } from './components/ProgressBar';
 import { MatchLogPanel } from './components/MatchLogPanel';
+import { OrbitCameraControl } from './components/OrbitCameraControl';
 import type { Building, Unit } from './types';
 
 // ============================================================
@@ -141,6 +142,7 @@ const App: React.FC = () => {
     <div style={{ width: 960, height: 540, position: 'relative' }}>
       <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
         <Scene />
+        <OrbitCameraControl />
       </Canvas>
       <SettingsPanel />
       <BuildMenu />
