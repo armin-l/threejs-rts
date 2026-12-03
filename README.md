@@ -19,21 +19,28 @@ Browserbasiertes RTS-Spiel in Three.js – von MVP bis v1.0. Solo gegen die KI: 
 ```bash
 git clone https://github.com/armin-l/threejs-rts.git
 cd threejs-rts
-npm install
 ```
 
-Starten (Dev-Server mit HMR):
+**One-command start** (installs dependencies if missing, then starts the dev server):
 
 ```bash
-npm run dev
+./start.sh
 ```
 
-Öffne die angezeigte URL (Standard: `http://localhost:5173`).
+Öffne die angezeigte URL (Standard: `http://localhost:5173`). Alternativ per npm:
+
+```bash
+npm start
+```
+
+Details: `./start.sh --check` zeigt, was das Script tun würde (Node-Version, Installationsbedarf), ohne den Server zu starten. Manuell: `npm install` + `npm run dev`.
 
 ## Scripts
 
 | Script | Aktion |
 |--------|--------|
+| `./start.sh` | One-Command-Start: installiert ggf. Dependencies und startet den Dev-Server (`--check` = nur anzeigen) |
+| `npm start` | Alias für `./start.sh` |
 | `npm run dev` | Vite-Dev-Server |
 | `npm run build` | `tsc` + `vite build` (Production-Bundle) |
 | `npm run preview` | Production-Bundle lokal serven |
