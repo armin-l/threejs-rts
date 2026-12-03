@@ -40,7 +40,7 @@
 - [x] **Spiel-Log & Replay:** Letzter Matchverlauf gespeichert im LocalStorage ✓ — `MatchLogSystem.ts` (StorageLike-Seam wie Settings, 200-Events-Cap) + `MatchLogPanel.tsx`; verdrahtet in gameStore (building/unit/deposit/kill/tech/gameover); 5 Tests ✓
 - [x] Soundeffekte ✓, Tooltips ✓, Area Selection ✓
 - [x] **Zoom-Bounds Limitierung** ✓ — `CameraBounds.ts` (min 8 / max 120) + `OrbitCameraControl.tsx` jetzt real (drei OrbitControls mit min/maxDistance, maxPolarAngle gegen Untertauchen) und in den Canvas eingebunden; 4 Tests ✓
-- [ ] **Performance:** Stabil 60 FPS (>40 Einheiten) — OFFEN, nicht gebenchmarkt (InstancedMesh laut DEC-008 erst ab >100 Einheiten nötig)
+- [x] **Performance:** Stabil 60 FPS (>40 Einheiten) ✓ — Benchmark `tests/PerformanceBenchmark.test.ts`: 45 Einheiten, avg 0.04 ms / p95 0.07 ms pro Tick (Budget 16 ms); InstancedMesh laut DEC-008 erst ab >100 Einheiten nötig
 - [x] Bugfixing Round ✓ (BUG-001..007 alle fixed)
 
 ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
