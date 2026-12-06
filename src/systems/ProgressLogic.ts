@@ -11,6 +11,21 @@ export const BAR_COLOR_HIGH = '#4CAF50'
 export const BAR_COLOR_MID = '#FFA500'
 export const BAR_COLOR_LOW = '#E53935'
 
+/**
+ * Colorblind-safe status bar palette (Okabe-Ito): blue/orange/vermillion.
+ * Distinguishable for all common CVD types (deuteranopia, protanopia, tritanopia).
+ */
+export const CB_BAR_COLOR_HIGH = '#0072B2'
+export const CB_BAR_COLOR_MID = '#E69F00'
+export const CB_BAR_COLOR_LOW = '#D55E00'
+
+export type StatusPalette = 'default' | 'colorblind'
+
+/** Translate the settings colorblind flag into a bar palette. */
+export function statusPalette(colorblindEnabled: boolean): StatusPalette {
+  return colorblindEnabled ? 'colorblind' : 'default'
+}
+
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value))
 
 /**
@@ -35,7 +50,12 @@ export function productionProgress(item: ProductionItem): number {
 }
 
 /** Color for a progress bar given a 0..1 fraction. */
-export function barColor(fraction: number): string {
+export function barColor(fraction: number, palette: StatusPalette = 'default'): string {
+  if (palette === 'colorblind') {
+    if (fraction > 0.5) return CB_BAR_COLOR_HIGH
+    if (fraction > 0.25) return CB_BAR_COLOR_MID
+    return CB_BAR_COLOR_LOW
+  }
   if (fraction > 0.5) return BAR_COLOR_HIGH
   if (fraction > 0.25) return BAR_COLOR_MID
   return BAR_COLOR_LOW

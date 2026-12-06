@@ -8,12 +8,21 @@
 
 export type QualityValue = 'low' | 'medium' | 'high'
 
+/** Colorblind-safe status bar palette (Okabe-Ito, distinguishable across all CVD types) */
+export type ColorblindPalette = 'default' | 'okabe-ito'
+
 export interface GraphicsSettings {
   quality: QualityValue
   antialias: boolean
   shadows: boolean
   showGrid: boolean
   showHPBars: boolean
+}
+
+export interface AccessibilitySettings {
+  /** UI scale factor (1.0 = 100%, max 2.0 = 200%) */
+  uiScale: number
+  colorblindPalette: ColorblindPalette
 }
 
 /** Actions that can be bound to a key */
@@ -25,6 +34,7 @@ export interface Settings {
   graphics: GraphicsSettings
   keybindings: Keybindings
   sound: { muted: boolean; volume: number }
+  accessibility: AccessibilitySettings
 }
 
 /** Minimal storage surface used by SettingsSystem (mockable in tests) */
@@ -34,6 +44,10 @@ export interface StorageLike {
 }
 
 export const SETTINGS_STORAGE_KEY = 'rts-settings'
+
+/** UI scale bounds (fractional): 1.0 = 100%, 2.0 = 200%. */
+export const UI_SCALE_MIN = 1.0
+export const UI_SCALE_MAX = 2.0
 
 export const DEFAULT_SETTINGS: Settings = {
   graphics: {
@@ -50,6 +64,10 @@ export const DEFAULT_SETTINGS: Settings = {
     save: 's',
   },
   sound: { muted: false, volume: 0.2 },
+  accessibility: {
+    uiScale: 1.0,
+    colorblindPalette: 'default',
+  },
 }
 
 /** Quality presets: base flags that explicit overrides can change */
@@ -57,6 +75,25 @@ export const QUALITY_PRESETS: Record<QualityValue, { antialias: boolean; shadows
   low:    { antialias: false, shadows: false, dpr: 1 },
   medium: { antialias: true,  shadows: true,  dpr: 1.5 },
   high:   { antialias: true,  shadows: true,  dpr: 2 },
+}
+
+/** Clamp UI scale to [UI_SCALE_MIN, UI_SCALE_MAX]; non-finite values fall back to default. */
+export function clampUiScale(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_SETTINGS.accessibility.uiScale
+  return Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, value))
+}
+
+/** Normalize colorblind palette to 'default' or 'okabe-ito'. */
+export function normalizePalette(value: unknown): ColorblindPalette {
+  return value === 'okabe-ito' ? 'okabe-ito' : 'default'
+}
+
+/**
+ * CSS zoom style for a DOM overlay given the current UI scale.
+ * Zoom (not transform) keeps layout and pointer hit-testing consistent.
+ */
+export function uiScaleStyle(uiScale: number): { zoom: number } {
+  return { zoom: clampUiScale(uiScale) }
 }
 
 /** Normalize a key string to canonical form: lowercase, '+' separators. */
@@ -87,6 +124,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     graphics: { ...DEFAULT_SETTINGS.graphics },
     keybindings: { ...DEFAULT_SETTINGS.keybindings },
     sound: { ...DEFAULT_SETTINGS.sound },
+    accessibility: { ...DEFAULT_SETTINGS.accessibility },
   }
   if (!raw || typeof raw !== 'object') return out
 
@@ -115,6 +153,12 @@ export function sanitizeSettings(raw: unknown): Settings {
     const s = r.sound as Record<string, unknown>
     if (typeof s.muted === 'boolean') out.sound.muted = s.muted
     out.sound.volume = clampVolume(s.volume)
+  }
+
+  if (r.accessibility && typeof r.accessibility === 'object') {
+    const a = r.accessibility as Record<string, unknown>
+    out.accessibility.uiScale = clampUiScale(a.uiScale)
+    out.accessibility.colorblindPalette = normalizePalette(a.colorblindPalette)
   }
 
   return out
@@ -190,11 +234,23 @@ export class SettingsSystem {
     this.settings = { ...this.settings, sound: { muted: next.muted, volume: clampVolume(next.volume) } }
   }
 
+  setAccessibility(patch: Partial<AccessibilitySettings>): void {
+    const next = { ...this.settings.accessibility, ...patch }
+    this.settings = {
+      ...this.settings,
+      accessibility: {
+        uiScale: clampUiScale(next.uiScale),
+        colorblindPalette: normalizePalette(next.colorblindPalette),
+      },
+    }
+  }
+
   resetDefaults(): void {
     this.settings = {
       graphics: { ...DEFAULT_SETTINGS.graphics },
       keybindings: { ...DEFAULT_SETTINGS.keybindings },
       sound: { ...DEFAULT_SETTINGS.sound },
+      accessibility: { ...DEFAULT_SETTINGS.accessibility },
     }
   }
 }

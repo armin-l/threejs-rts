@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { Html } from '@react-three/drei';
+import { gameStore } from '../store/gameStore';
+import { barColor, statusPalette } from '../systems/ProgressLogic';
 
 interface IHPBarProps {
   position: [number, number, number];
@@ -11,9 +13,10 @@ interface IHPBarProps {
 
 /** Floating HP bar rendered above an entity (unit or building). */
 export const HPBar: React.FC<IHPBarProps> = ({ position, hp, maxHp, lift = 1.2 }) => {
+  const colorblind = gameStore.getState().settings.settings.accessibility.colorblindPalette === 'okabe-ito';
   const pct = Math.max(0, Math.min(1, hp / maxHp));
   if (pct >= 1) return null; // only show when damaged
-  const color = pct > 0.5 ? '#4CAF50' : pct > 0.25 ? '#FFA500' : '#E53935';
+  const color = barColor(pct, statusPalette(colorblind));
   return (
     <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]}>
       <div style={{

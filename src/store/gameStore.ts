@@ -25,7 +25,7 @@ import { advanceUnit } from '../systems/MovementSystem'
 import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE } from '../systems/TechTreeSystem'
-import { SettingsSystem, resolveBinding, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
+import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 
@@ -135,6 +135,7 @@ interface GameState {
   matchLog: MatchLogSystem
   settingsOpen: boolean
   setGraphics: (patch: Partial<GraphicsSettings>) => void
+  setAccessibility: (patch: Partial<AccessibilitySettings>) => void
   setKeybinding: (action: BindableAction, key: string) => void
   setSound: (patch: Partial<{ muted: boolean; volume: number }>) => void
   resetSettings: () => void
@@ -481,6 +482,10 @@ export function createGameStore(storage?: StorageLike) {
 
     setGraphics(patch) {
       get().settings.setGraphics(patch)
+    },
+
+    setAccessibility(patch) {
+      get().settings.setAccessibility(patch)
     },
 
     setKeybinding(action, key) {

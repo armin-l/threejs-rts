@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { gameStore } from '../store/gameStore'
 import { MATCHLOG_STORAGE_KEY } from '../systems/MatchLogSystem'
+import { uiScaleStyle } from '../systems/SettingsSystem'
 
 const PANEL_STYLE: React.CSSProperties = {
   position: 'absolute',
@@ -39,9 +40,10 @@ export const MatchLogPanel: React.FC = () => {
   const current = state.matchLog.getRecord()
   const last = state.phaseConfig.phase === 'gameover' ? state.matchLog.loadLastMatch() : null
   const events = last && last.events.length > 0 ? last.events : current.events
+  const uiScale = state.settings.settings.accessibility.uiScale
 
   return (
-    <div style={PANEL_STYLE} data-testid="match-log">
+    <div style={{ ...PANEL_STYLE, ...uiScaleStyle(uiScale) }} data-testid="match-log">
       <p style={TITLE_STYLE}>{last ? 'Last match' : 'Match log'}</p>
       {events.length === 0 && <div style={{ opacity: 0.6 }}>No events yet.</div>}
       {events.map((e, i) => (

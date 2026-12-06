@@ -6,6 +6,8 @@
 
 import React from 'react';
 import { Html } from '@react-three/drei';
+import { gameStore } from '../store/gameStore';
+import { uiScaleStyle } from '../systems/SettingsSystem';
 
 interface IHUDOverlayProps {
   wood: number;
@@ -94,8 +96,11 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
   )
 }
 
-export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ wood, gold }) => (
+export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ wood, gold }) => {
+  const uiScale = gameStore.getState().settings.settings.accessibility.uiScale;
+  return (
   <div id="rts-hud-overlay" style={{
+    ...uiScaleStyle(uiScale),
     position: 'absolute', top: 12, left: 12,
     display: 'flex', gap: '16px', alignItems: 'center',
     padding: '8px 16px',
@@ -109,4 +114,5 @@ export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ woo
     <span>🪵 {Math.floor(wood)}</span>
     <span>💰 {Math.floor(gold)}</span>
   </div>
-);
+  );
+};

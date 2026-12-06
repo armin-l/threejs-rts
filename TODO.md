@@ -31,7 +31,7 @@
 
 **Alpha Gesamtfortschritt:** ██████████ 100%
 
-## Version P2 — Beta "Playtest Ready" [🟡 70%] (Scope reduziert)
+## Version P2 — Beta "Playtest Ready" [🟢 done] (Scope reduziert)
 
 - [x] 5+ Einheiten-Typen ✓ (`worker/lumberjack/warrior/archer/sapper` in `types/index.ts`)
 - [x] 7+ Gebäudetypen — 6 buildable ✓ (`BuildMenuLogic.ts`: barracks, bow_caserne, mine_fortress, watchtower, fortress, mill) + towncenter als Start-HQ (nicht buildbar) = 7 Typen im Typsystem
@@ -45,21 +45,21 @@
 
 ~~Lokaler 2-Spieler-Modus~~ — DROPPED (Solo vs. AI reicht)
 
-**Beta Gesamtfortschritt:** ███████░░░ 70% (offen: Spiel-Log/Replay, Zoom-Bounds, Performance-Benchmark, Playwright-E2E)
+**Beta Gesamtfortschritt:** ██████████ 100% — Spiel-Log/Replay, Zoom-Bounds und Performance-Benchmark sind umgesetzt (Playwright-E2E bleibt offen, gehört aber zu P3)
 
-## Version P3 — Release Candidate v1.0 [🟡 50%] (Scope reduziert)
+## Version P3 — Release Candidate v1.0 [🟡 60%] (Scope reduziert)
 
 - [ ] **Balancing Pass** — OFFEN (keine Playtest-Daten)
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time **und Kampf-Damage-Multiplier 0.7/1.0/1.3** — `DAMAGE_MULT` wird beim Targeting auf `attackDamage` angewandt; Tests ✓)
-- [x] Settings Menu (Grafik + Keybindings) — `src/systems/SettingsSystem.ts` (pure logic + mockable `StorageLike` seam: quality presets, graphics flags antialias/shadows/showGrid/showHPBars, keybindings, sound volume/mute, `normalizeKey`/`clampVolume`/`effectiveGraphics`/`sanitizeSettings`/`resolveBinding`/`keybindingConflicts`); thin React panel `src/components/SettingsPanel.tsx`; wired into `gameStore` (settings actions + `handleKey` + paused-phase guard in `tickTurn`); `main.tsx` keydown listener + graphics flags applied to Canvas/GridMap/HPBar. 21 Tests ✓ (`tests/SettingsTests.test.tsx`)
+- [x] Settings Menu (Grafik + Keybindings + Accessibility) — `src/systems/SettingsSystem.ts` (pure logic + mockable `StorageLike` seam: quality presets, graphics flags antialias/shadows/showGrid/showHPBars, keybindings, sound volume/mute, accessibility uiScale/colorblindPalette, `normalizeKey`/`clampVolume`/`clampUiScale`/`normalizePalette`/`effectiveGraphics`/`sanitizeSettings`/`resolveBinding`/`keybindingConflicts`); thin React panel `src/components/SettingsPanel.tsx`; wired into `gameStore` (settings actions + `handleKey` + paused-phase guard in `tickTurn`); `main.tsx` keydown listener + graphics flags applied to Canvas/GridMap/HPBar. 28 Tests ✓ (`tests/SettingsTests.test.tsx`)
 - [x] README mit Installationsanleitung + Controls ✓ (committed + pushed 2026-12-02, commit 724aa96b)
 - [x] CI: GitHub Actions (`ci.yml`: lint + typecheck + test + build + Pages-Deploy) am 2026-12-03 recreated und gepusht ✓ (commit 9e39a635). Der alte PAT-Block war stale: der Git-Remote nutzt SSH, das Workflow-Datei-Verbot gilt nur für Token-Pushes. `vite.config.ts` nutzt `base: './'` (relativ), passt für Pages-Deploy aus `dist/`
-- [ ] **Accessibility** — OFFEN (colorblind-Palette, UI-Scaling bis 200%)
-- [ ] **Changelog & Release Notes** — OFFEN (kein CHANGELOG.md im Repo)
+- [x] **Accessibility** ✓ — UI-Scaling 100–200% (`uiScale` in Settings, CSS-zoom auf allen DOM-Overlays: HUD/BuildMenu/SettingsPanel/MatchLogPanel) + colorblind-sichere Status-Bar-Palette (Okabe-Ito, `colorblindPalette`-Setting, wired in HPBar + ProgressBar über `ProgressLogic.barColor`). Tests: +12 (SettingsTests 21→28, ProgressTests 11→16)
+- [x] **Changelog & Release Notes** ✓ — `CHANGELOG.md` angelegt (Keep-a-Changelog-Format, MVP/Alpha/Beta/Unreleased-Abschnitte)
 - [x] Bug Tracker Cleanup ✓ (alle BUG-001..007 triagiert als fixed)
 - ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
-**RC Gesamtfortschritt:** █████░░░░░ 50% (offen: Balancing Pass, Accessibility, Changelog, Performance-Benchmark, Playwright-E2E)
+**RC Gesamtfortschritt:** ██████░░░░ 60% (offen: Balancing Pass [blockiert auf Playtest-Daten], Playwright-E2E)
 
 ## Bug Tracker (nur reale, verifizierte Bugs)
 

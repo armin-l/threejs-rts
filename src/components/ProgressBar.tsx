@@ -6,7 +6,8 @@
 
 import * as React from 'react'
 import { Html } from '@react-three/drei'
-import { gatherProgress, barColor } from '../systems/ProgressLogic'
+import { gatherProgress, barColor, statusPalette } from '../systems/ProgressLogic'
+import { gameStore } from '../store/gameStore'
 import type { Unit } from '../types'
 
 interface IProgressBarProps {
@@ -18,9 +19,10 @@ interface IProgressBarProps {
 
 /** Floating inventory-fill bar rendered above a gathering unit. */
 export const ProgressBar: React.FC<IProgressBarProps> = ({ position, unit, lift = 1.2 }) => {
+  const colorblind = gameStore.getState().settings.settings.accessibility.colorblindPalette === 'okabe-ito';
   const pct = gatherProgress(unit)
   if (pct <= 0) return null // only show when carrying something
-  const color = barColor(pct)
+  const color = barColor(pct, statusPalette(colorblind))
   return (
     <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]}>
       <div style={{

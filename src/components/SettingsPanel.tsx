@@ -6,7 +6,7 @@
 
 import * as React from 'react'
 import { gameStore } from '../store/gameStore'
-import { keybindingConflicts, type BindableAction, type QualityValue } from '../systems/SettingsSystem'
+import { keybindingConflicts, uiScaleStyle, type BindableAction, type QualityValue } from '../systems/SettingsSystem'
 
 const PANEL_STYLE: React.CSSProperties = {
   position: 'absolute', top: 12, right: 12, width: 260,
@@ -51,6 +51,7 @@ const BUTTON_STYLE: React.CSSProperties = {
 
 const QUALITIES: QualityValue[] = ['low', 'medium', 'high']
 const ACTIONS: BindableAction[] = ['pause', 'deselect', 'settings', 'save']
+const UI_SCALE_STEPS = [1.0, 1.25, 1.5, 2.0]
 
 export const SettingsPanel: React.FC = () => {
   const state = gameStore.getState()
@@ -60,7 +61,7 @@ export const SettingsPanel: React.FC = () => {
   const conflicts = new Set(keybindingConflicts(settings.keybindings))
 
   return (
-    <div id="rts-settings-panel" style={PANEL_STYLE}>
+    <div id="rts-settings-panel" style={{ ...PANEL_STYLE, ...uiScaleStyle(settings.accessibility.uiScale) }}>
       <div style={{ fontWeight: 700, fontSize: 14 }}>⚙ Settings</div>
 
       {/* ---- Graphics ---- */}
@@ -115,6 +116,27 @@ export const SettingsPanel: React.FC = () => {
         <input
           type="range" min={0} max={1} step={0.05} value={settings.sound.volume}
           onChange={(e) => gameStore.getState().setSound({ volume: Number(e.target.value) })}
+        />
+      </div>
+
+      {/* ---- Accessibility ---- */}
+      <div style={SECTION_STYLE}>Accessibility</div>
+      <div style={ROW_STYLE}>
+        <span>UI Scale</span>
+        <select
+          value={settings.accessibility.uiScale}
+          onChange={(e) => gameStore.getState().setAccessibility({ uiScale: Number(e.target.value) })}
+          style={INPUT_STYLE}
+        >
+          {UI_SCALE_STEPS.map((s) => <option key={s} value={s}>{Math.round(s * 100)}%</option>)}
+        </select>
+      </div>
+      <div style={ROW_STYLE}>
+        <span title="Colorblind-safe status bar palette (Okabe-Ito)">Colorblind palette</span>
+        <input
+          type="checkbox"
+          checked={settings.accessibility.colorblindPalette === 'okabe-ito'}
+          onChange={(e) => gameStore.getState().setAccessibility({ colorblindPalette: e.target.checked ? 'okabe-ito' : 'default' })}
         />
       </div>
 

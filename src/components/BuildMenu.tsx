@@ -8,6 +8,7 @@
 import * as React from 'react'
 import { gameStore } from '../store/gameStore'
 import { BUILDABLE_TYPES, BUILD_COST, canAfford } from '../systems/BuildMenuLogic'
+import { uiScaleStyle } from '../systems/SettingsSystem'
 
 const PANEL_STYLE: React.CSSProperties = {
   position: 'absolute', top: 12, left: 12, width: 220,
@@ -48,6 +49,7 @@ export const BuildMenu: React.FC = () => {
   const state = gameStore.getState()
   const resources = state.playerResources
   const buildMode = state.buildMode
+  const uiScale = state.settings.settings.accessibility.uiScale
 
   const select = (type: string) => {
     if (!canAfford(resources, type as never)) return
@@ -55,7 +57,7 @@ export const BuildMenu: React.FC = () => {
   }
 
   return (
-    <div style={PANEL_STYLE} className="rts-build-menu">
+    <div style={{ ...PANEL_STYLE, ...uiScaleStyle(uiScale) }} className="rts-build-menu">
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Build</div>
       {BUILDABLE_TYPES.map((type) => {
         const cost = BUILD_COST[type]

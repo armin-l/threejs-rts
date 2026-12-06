@@ -6,8 +6,12 @@ import {
   DEFAULT_SETTINGS,
   QUALITY_PRESETS,
   SETTINGS_STORAGE_KEY,
+  UI_SCALE_MIN,
+  UI_SCALE_MAX,
   normalizeKey,
   clampVolume,
+  clampUiScale,
+  normalizePalette,
   effectiveGraphics,
   sanitizeSettings,
   resolveBinding,
@@ -81,6 +85,31 @@ describe('SettingsSystem pure logic', () => {
     const dup = { ...DEFAULT_SETTINGS.keybindings, save: 'p' }
     expect(keybindingConflicts(dup)).toEqual(['save'])
   })
+
+  it('clampUiScale clamps to [1, 2] and falls back on non-finite input', () => {
+    expect(clampUiScale(1.5)).toBe(1.5)
+    expect(clampUiScale(0.5)).toBe(UI_SCALE_MIN)
+    expect(clampUiScale(3)).toBe(UI_SCALE_MAX)
+    expect(clampUiScale(NaN)).toBe(DEFAULT_SETTINGS.accessibility.uiScale)
+  })
+
+  it('normalizePalette accepts only "okabe-ito"', () => {
+    expect(normalizePalette('okabe-ito')).toBe('okabe-ito')
+    expect(normalizePalette('deuteranope')).toBe('default')
+    expect(normalizePalette(undefined)).toBe('default')
+  })
+
+  it('sanitizeSettings keeps valid accessibility fields, drops invalid ones', () => {
+    const s = sanitizeSettings({
+      accessibility: { uiScale: 2.5, colorblindPalette: 'okabe-ito', bogus: true },
+    })
+    expect(s.accessibility.uiScale).toBe(UI_SCALE_MAX) // clamped
+    expect(s.accessibility.colorblindPalette).toBe('okabe-ito')
+  })
+
+  it('defaults expose accessibility defaults', () => {
+    expect(DEFAULT_SETTINGS.accessibility).toEqual({ uiScale: 1, colorblindPalette: 'default' })
+  })
 })
 
 describe('SettingsSystem persistence via storage seam', () => {
@@ -106,6 +135,17 @@ describe('SettingsSystem persistence via storage seam', () => {
     expect(reloaded.settings.graphics.quality).toBe('low')
     expect(reloaded.settings.keybindings.pause).toBe('ctrl+p')
     expect(reloaded.settings.sound).toEqual({ muted: true, volume: 0.8 })
+  })
+
+  it('setAccessibility persists uiScale and colorblindPalette through save/reload', () => {
+    const storage = makeMockStorage()
+    const s = new SettingsSystem(storage)
+    s.setAccessibility({ uiScale: 1.5, colorblindPalette: 'okabe-ito' })
+    s.save()
+
+    const reloaded = new SettingsSystem(storage)
+    expect(reloaded.settings.accessibility.uiScale).toBe(1.5)
+    expect(reloaded.settings.accessibility.colorblindPalette).toBe('okabe-ito')
   })
 
   it('save is a no-op without storage; mutations still work in memory', () => {
@@ -197,9 +237,28 @@ describe('SettingsPanel rendering', () => {
     expect(html).toContain('Keybindings')
     expect(html).toContain('Sound')
     expect(html).toContain('pause')
+    gameStore.setState({ settingsOpen: false })
+  })
+
+  it('renders the Accessibility section with UI scale and colorblind options', () => {
+    gameStore.setState({ settingsOpen: true })
+    const html = renderToString(<SettingsPanel />)
+    expect(html).toContain('Accessibility')
+    expect(html).toContain('UI Scale')
+    expect(html).toContain('Colorblind palette')
+    gameStore.setState({ settingsOpen: false })
+  })
+
+  it('setAccessibility in the store updates settings and clamps scale', () => {
+    const store = createGameStore(makeMockStorage())
+    store.getState().setAccessibility({ uiScale: 99 })
+    expect(store.getState().settings.settings.accessibility.uiScale).toBe(2)
+    store.getState().setAccessibility({ colorblindPalette: 'okabe-ito' })
+    expect(store.getState().settings.settings.accessibility.colorblindPalette).toBe('okabe-ito')
   })
 
   it('flags duplicate keybindings with the conflict style', () => {
+    gameStore.setState({ settingsOpen: true })
     gameStore.getState().setKeybinding('save', 'p') // conflicts with pause
     const html = renderToString(<SettingsPanel />)
     expect(html).toContain('#b22222')
