@@ -17,6 +17,7 @@ interface IUnitProps {
   segments?: number;
   onHover?: (hovered: boolean) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
+  onContextMenu?: (e: ThreeEvent<MouseEvent>) => void;
 }
 
 export const UnitEntity: React.FC<IUnitProps & { position: [number, number, number] }> = ({
@@ -28,6 +29,7 @@ export const UnitEntity: React.FC<IUnitProps & { position: [number, number, numb
   segments = UNIT_SEGMENTS,
   onHover,
   onClick,
+  onContextMenu,
 }) => {
   const meshRef = useRef<THREE.Mesh>(null);
 
@@ -39,6 +41,7 @@ export const UnitEntity: React.FC<IUnitProps & { position: [number, number, numb
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
       onClick={(e) => { e.stopPropagation(); onClick?.(e); }}
+      onContextMenu={(e) => { e.stopPropagation(); onContextMenu?.(e); }}
     >
       <cylinderGeometry args={[radiusTop, radiusBottom, height, segments]} />
       <meshStandardMaterial color={color} />

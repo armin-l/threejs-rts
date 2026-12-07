@@ -8,6 +8,7 @@ interface IResourceNodeProps {
   radius?: number;
   widthSegments?: number;
   heightSegments?: number;
+  onContextMenu?: () => void;
   onHover?: (hovered: boolean) => void;
 }
 
@@ -15,6 +16,7 @@ interface IResourceNodeProps {
 export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, number, number] }> = ({
   position,
   color = RESOURCE_COLOR,
+  onContextMenu,
   onHover,
   ...sphereArgs
 }) => {
@@ -27,6 +29,7 @@ export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, nu
     <mesh
       castShadow
       position={[position[0], position[1], position[2]]}
+      onContextMenu={(e) => { e.stopPropagation(); onContextMenu?.(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
     >

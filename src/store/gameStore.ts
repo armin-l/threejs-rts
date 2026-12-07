@@ -28,6 +28,7 @@ import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
+import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
 import { canAffordUnit, canProduce, unitCost, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
 
 /** Default inventory template */
@@ -113,6 +114,9 @@ interface GameState {
   moveUnit: (unitId: string, target: Vector3, targetNodeId?: string) => void
   clearTargets: () => void
   attackUnit: (unitId: string, targetId: string) => void
+  /** #8: apply a right-click smart command to the current selection.
+   *  Returns the number of units that received an order. */
+  rightClickCommand: (target: CommandTarget) => number
   evaluateWin: () => { winner: FactionValue | null; reason: string | null }
   takeDamage: (id: string, amount: number) => boolean   // returns dead?
   heal: (id: string, amount: number) => void
@@ -276,6 +280,9 @@ export function createGameStore(storage?: StorageLike) {
         const u = e as Unit
         u.target = { ...target }
         u.targetNodeId = targetNodeId
+        // #8: an explicit ground move (no node) must not be undone by the
+        // #5 auto-gather pass once the unit arrives and goes idle.
+        u.noAutoGather = targetNodeId === undefined
         u.path = basePathfinder.findPath(u.position, target)
         u.action = 'moving'
         return state
@@ -296,6 +303,16 @@ export function createGameStore(storage?: StorageLike) {
         u.action = 'attacking'
         return state
       })
+    },
+
+    rightClickCommand(target) {
+      const orders = resolveOrders(get().selection.selectedUnitIds, get().entitiesById, target)
+      for (const o of orders) {
+        if (o.kind === 'attack') get().attackUnit(o.unitId, o.targetId)
+        else if (o.kind === 'gather') get().moveUnit(o.unitId, o.position, o.nodeId)
+        else get().moveUnit(o.unitId, o.position)
+      }
+      return orders.length
     },
 
     evaluateWin() {
@@ -657,7 +674,7 @@ export function createGameStore(storage?: StorageLike) {
       for (const e of Array.from(get().entitiesById.values())) {
         if (e.type !== 'unit') continue
         const u = e as Unit
-        if (u.action !== 'idle' || u.targetNodeId) continue
+        if (u.action !== 'idle' || u.targetNodeId || u.noAutoGather) continue
         const want = GATHERER_PREFERRED_NODE[u.unitType]
         if (!want) continue
         let bestId: string | null = null

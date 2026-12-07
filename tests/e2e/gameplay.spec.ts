@@ -13,6 +13,7 @@ interface EntityLike {
   buildingType?: string
   unitType?: string
   faction?: string
+  resourceType?: string
   position?: { x: number; y: number; z: number }
 }
 
@@ -25,6 +26,8 @@ interface StateLike {
   selection?: { selectedUnitIds: string[] }
   settings: { settings: { graphics: { showGrid: boolean } } }
   pathGrid: { grid: boolean[][]; cellSize: number; gridSize: number }
+  addUnit?: (u: { unitType: string; position: { x: number; y: number; z: number }; faction?: string }) => string
+  selectUnits?: (ids: string[], additive?: boolean) => void
 }
 
 interface Snapshot {
@@ -97,6 +100,14 @@ async function clickWorld(page: Page, x: number, y: number, z: number) {
   const box = await page.locator('canvas').boundingBox()
   if (!box) throw new Error('canvas not found')
   await page.mouse.click(box.x + pt.x, box.y + pt.y)
+}
+
+/** Right-click a world position on the 3D canvas (#8 commands). */
+async function clickWorldRight(page: Page, x: number, y: number, z: number) {
+  const pt = await project(page, x, y, z)
+  const box = await page.locator('canvas').boundingBox()
+  if (!box) throw new Error('canvas not found')
+  await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: 'right' })
 }
 
 /** Find a free (passable, unoccupied) pathfinding cell near map center. */
@@ -293,6 +304,98 @@ test('clicking a unit selects it; shift-click adds; ground click deselects (#7)'
   // far from the AI base in the far corner) -> deselected.
   await clickWorld(page, 25, 0, 25)
   expect(await getSelection()).toEqual([])
+
+  // Resume so later tests are not affected by the pause.
+  await page.keyboard.press('p')
+})
+
+test('right-click issues gather and attack orders; browser menu suppressed (#8)', async ({ page }) => {
+  await page.goto('/')
+  await snapshot(page)
+  await page.keyboard.press('p') // pause: frozen positions make clicks deterministic
+  expect((await snapshot(page)).phase).toBe('paused')
+
+  // --- Gather order: select the worker, right-click the wood node ---
+  const setup = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const worker = [...s.entitiesById.entries()].find(
+      ([, e]) => e.type === 'unit' && e.unitType === 'worker' && e.faction === 'player_1',
+    )
+    const wood = [...s.entitiesById.entries()].find(
+      ([, e]) => e.type === 'resource_node' && e.resourceType === 'wood',
+    )
+    const workerId = worker?.[0] ?? ''
+    s.selectUnits!([workerId])
+    return {
+      workerId,
+      woodNodeId: wood?.[0] ?? '',
+      woodPos: wood?.[1].position ?? null,
+    }
+  })
+  expect(setup.workerId).toBeTruthy()
+  expect(setup.woodPos).toBeTruthy()
+
+  await clickWorldRight(page, setup.woodPos!.x, 0.4, setup.woodPos!.z)
+
+  const gatherOrder = await page.evaluate((id) => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as {
+      action: string
+      targetNodeId?: string
+    }
+    return { action: u.action, targetNodeId: u.targetNodeId }
+  }, setup.workerId)
+  expect(gatherOrder.targetNodeId).toBe(setup.woodNodeId)
+  expect(gatherOrder.action).toBe('moving')
+
+  // Resume: the worker walks over and starts gathering at the wood node.
+  await page.keyboard.press('p')
+  await expect
+    .poll(
+      async () =>
+        page.evaluate((id) => {
+          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+          const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as { action: string }
+          return u.action
+        }, setup.workerId),
+      { timeout: 30_000 },
+    )
+    .toBe('gathering')
+
+  // --- Attack order: player warrior vs. an enemy warrior next to the base ---
+  await page.keyboard.press('p') // pause again for deterministic assertions
+  const combat = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const mine = s.addUnit!({ unitType: 'warrior', position: { x: 30, y: 0, z: 22 } })
+    const enemy = s.addUnit!({
+      unitType: 'warrior',
+      position: { x: 34, y: 0, z: 20 },
+      faction: 'neutral_ai',
+    })
+    s.selectUnits!([mine])
+    return { mine, enemy }
+  })
+  await clickWorldRight(page, 34, 0.4, 20)
+  const attackOrder = await page.evaluate((id) => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as {
+      action: string
+      targetId?: string
+    }
+    return { action: u.action, targetId: u.targetId }
+  }, combat.mine)
+  expect(attackOrder.action).toBe('attacking')
+  expect(attackOrder.targetId).toBe(combat.enemy)
+
+  // --- Browser context menu is suppressed ---
+  const prevented = await page.evaluate(() => {
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    return ev.defaultPrevented
+  })
+  expect(prevented).toBe(true)
 
   // Resume so later tests are not affected by the pause.
   await page.keyboard.press('p')

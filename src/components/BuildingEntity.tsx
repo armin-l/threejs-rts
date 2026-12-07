@@ -10,6 +10,7 @@ interface IBuildingProps {
   color?: THREE.Color | string;
   selected?: boolean;
   onClick?: () => void;
+  onContextMenu?: () => void;
   onHover?: (hovered: boolean) => void;
 }
 
@@ -22,6 +23,7 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
   color = BUILDING_COLOR,
   selected = false,
   onClick,
+  onContextMenu,
   onHover,
 }) => {
   return (
@@ -29,6 +31,7 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
       castShadow
       position={[position[0], position[1], position[2]]}
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+      onContextMenu={(e) => { e.stopPropagation(); onContextMenu?.(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
     >

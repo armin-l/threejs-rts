@@ -177,6 +177,16 @@ const Scene: React.FC = () => {
           }
           store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4, e.nativeEvent.shiftKey, 'player_1')
         }}
+        onContextMenu={(e) => {
+          // #8: right-click = smart command on the ground; cancels build mode.
+          e.stopPropagation()
+          const store = gameStore.getState()
+          if (store.buildMode) {
+            store.setBuildMode(null)
+            return
+          }
+          store.rightClickCommand({ kind: 'ground', position: { x: e.point.x, z: e.point.z } })
+        }}
       >
         <planeGeometry args={[50, 50]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -189,6 +199,10 @@ const Scene: React.FC = () => {
             // cannot be selected (no commanding the enemy army).
             if (u.faction !== 'player_1') return
             gameStore.getState().selectUnits([u.id], e.nativeEvent.shiftKey)
+          }} onContextMenu={() => {
+            // #8: right-click on a unit — enemies are attacked by combat
+            // units, friends/neighbors are moved (resolveOrders decides).
+            gameStore.getState().rightClickCommand({ kind: 'entity', id: u.id })
           }} />
           {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
           {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0.4, u.position.z]} unit={u} lift={1.4} />}
@@ -202,13 +216,14 @@ const Scene: React.FC = () => {
             depth={1.5}
             selected={state.selection.selectedBuildingId === b.id}
             onClick={() => gameStore.getState().selectBuilding(b.id)}
+            onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: b.id })}
             onHover={(h) => setHoveredId(h ? b.id : null)}
           />
           {state.settings.settings.graphics.showHPBars && <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />}
         </React.Fragment>
       ))}
       {resources.map((r) => (
-        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} onHover={(h) => setHoveredId(h ? r.id : null)} />
+        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} onHover={(h) => setHoveredId(h ? r.id : null)} onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: r.id })} />
       ))}
 
       {hovered && <Tooltip entity={hovered} />}
@@ -341,11 +356,15 @@ const App: React.FC = () => {
       gameStore.getState().handleKey(e.key)
     }
     const onPointer = () => gameStore.getState().sound.unlock()
+    // #8: right-click is a game command — never show the browser menu.
+    const onContextMenu = (e: MouseEvent) => e.preventDefault()
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('pointerdown', onPointer, { once: true })
+    window.addEventListener('contextmenu', onContextMenu)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('contextmenu', onContextMenu)
     }
   }, [])
 

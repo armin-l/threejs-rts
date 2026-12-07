@@ -26,6 +26,9 @@ export interface Unit extends BaseEntity {
   target: Vector3 | null
   targetNodeId?: string
   targetId?: string
+  /** Set when the player moved this unit explicitly; suppresses the
+   *  #5 auto-gather pass so the worker stays put until re-ordered. */
+  noAutoGather?: boolean
   path: Vector3[]
   moveSpeed: number
   attackDamage?: number
