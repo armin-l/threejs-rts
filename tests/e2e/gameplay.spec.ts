@@ -28,6 +28,8 @@ interface StateLike {
   pathGrid: { grid: boolean[][]; cellSize: number; gridSize: number }
   addUnit?: (u: { unitType: string; position: { x: number; y: number; z: number }; faction?: string }) => string
   selectUnits?: (ids: string[], additive?: boolean) => void
+  selectBuilding?: (id: string) => void
+  rallyPoints?: Record<string, { x: number; y: number; z: number }>
 }
 
 interface Snapshot {
@@ -247,8 +249,8 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
   await expect(warriorBtn).toBeVisible({ timeout: 10_000 })
   await warriorBtn.click()
 
-  // Queue shows the pending item …
-  await expect(page.getByText(/Queue: warrior/)).toBeVisible()
+  // Queue shows the pending item with a cancel button (#10) …
+  await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
 
   // … and after the build time the unit actually spawns.
   await expect
@@ -486,6 +488,97 @@ test('box-select drag selects player units in the rectangle; shift adds (#9)', a
   await page.keyboard.press('p')
 })
 
+test('rally point routes spawned units; queue cancel refunds (#10)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await snapshot(page) // waits for the test bridge
+
+  // Pause: deterministic economy for the refund assertions below.
+  await page.keyboard.press('p')
+  await expect
+    .poll(async () => (await snapshot(page)).phase, { timeout: 5_000 })
+    .toBe('paused')
+
+  // Find the player's town center and select it via the store.
+  const tcId = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    let found: string | null = null
+    s.entitiesById.forEach((e, id) => {
+      if (e.type === 'building' && e.faction === 'player_1' && e.buildingType === 'towncenter') found = id
+    })
+    return found
+  })
+  if (!tcId) throw new Error('no player town center found')
+  await page.evaluate((id) => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    w.__rts!.store.getState().selectBuilding?.(id)
+  }, tcId)
+
+  const rallyBtn = page.getByTestId('rally-button')
+  await expect(rallyBtn).toBeVisible({ timeout: 10_000 })
+
+  // Grant gold, queue a worker (50g) through the panel …
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { setState(p: { playerResources: { wood: number; gold: number } }): void } }
+    }
+    w.__rts!.store.setState({ playerResources: { wood: 100, gold: 500 } })
+  })
+  const goldBefore = (await snapshot(page)).gold
+  await page.getByRole('button', { name: /\+worker/ }).click()
+
+  // … the queue item appears even while paused and costs 50g …
+  const cancelBtn = page.getByTestId('queue-cancel-0')
+  await expect(cancelBtn).toBeVisible({ timeout: 5_000 })
+  expect((await snapshot(page)).gold).toBe(goldBefore - 50)
+
+  // … cancelling removes it and refunds 50% (worker: 50g -> +25g).
+  await cancelBtn.click()
+  await expect(cancelBtn).toBeHidden()
+  expect((await snapshot(page)).gold).toBe(goldBefore - 25)
+
+  // Rally mode: Rally button, then a ground click at (35, 0, 15).
+  await rallyBtn.click()
+  await expect(rallyBtn).toContainText('Rally…')
+  await clickWorld(page, 35, 0, 15)
+  const rally = await page.evaluate((id) => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    return w.__rts!.store.getState().rallyPoints?.[id] ?? null
+  }, tcId)
+  expect(rally).not.toBeNull()
+  expect(Math.abs(rally!.x - 35)).toBeLessThan(1.5)
+  expect(Math.abs(rally!.z - 15)).toBeLessThan(1.5)
+
+  // Queue another worker and resume: the fresh unit must head to the rally.
+  await page.getByRole('button', { name: /\+worker/ }).click()
+  await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
+  await page.keyboard.press('p') // resume
+
+  await expect
+    .poll(
+      async () =>
+        page.evaluate((id) => {
+          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+          const s = w.__rts!.store.getState()
+          let ok = false
+          s.entitiesById.forEach((e) => {
+            const u = e as unknown as {
+              baseId?: string
+              action?: string
+              target?: { x: number; z: number } | null
+            }
+            if (e.type === 'unit' && u.baseId === id && u.action === 'moving' && u.target) {
+              ok = Math.abs(u.target.x - 35) < 1.5 && Math.abs(u.target.z - 15) < 1.5
+            }
+          })
+          return ok
+        }, tcId),
+      { timeout: 30_000, message: 'spawned worker should walk to the rally point' },
+    )
+    .toBe(true)
+})
+
 test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('canvas')).toBeVisible()
@@ -523,7 +616,7 @@ test('workers respawn at the town center and restart the economy (#5)', async ({
   await expect(workerBtn).toBeVisible({ timeout: 10_000 })
   await expect(workerBtn).toBeEnabled()
   await workerBtn.click()
-  await expect(page.getByText(/Queue: worker/)).toBeVisible()
+  await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
 
   // The worker spawns, gets auto-assigned to a gold node and deposits ->
   // income resumes above the post-cost balance (200 - 50 + deposit).

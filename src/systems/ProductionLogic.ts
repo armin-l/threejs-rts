@@ -51,3 +51,15 @@ export function canAffordUnit(
 export function canProduce(buildingType: string, unitTypeId: string): boolean {
   return (PRODUCIBLE_UNITS[buildingType] ?? []).includes(unitTypeId)
 }
+
+/** #10: cancelling a queue item refunds part of the unit's cost. */
+export const QUEUE_CANCEL_REFUND_RATE = 0.5
+
+export function refundForUnit(unitTypeId: string): ResourceCost {
+  const c = UNIT_COSTS[unitTypeId]
+  if (!c) return { wood: 0, gold: 0 }
+  return {
+    wood: Math.floor(c.wood * QUEUE_CANCEL_REFUND_RATE),
+    gold: Math.floor(c.gold * QUEUE_CANCEL_REFUND_RATE),
+  }
+}

@@ -175,6 +175,13 @@ const Scene: React.FC = () => {
           // selection already applied on pointerup.
           if (consumeClickSuppression()) return
           const store = gameStore.getState()
+          // #10: rally mode — the next ground click sets the rally point
+          // of the building entered into rally mode.
+          if (store.rallyMode) {
+            store.setRallyPoint(store.rallyMode, { x: e.point.x, y: 0, z: e.point.z })
+            store.setRallyMode(null)
+            return
+          }
           if (store.buildMode) {
             store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
             store.setBuildMode(null)
@@ -188,6 +195,11 @@ const Scene: React.FC = () => {
           const store = gameStore.getState()
           if (store.buildMode) {
             store.setBuildMode(null)
+            return
+          }
+          // #10: right-click also cancels rally placement.
+          if (store.rallyMode) {
+            store.setRallyMode(null)
             return
           }
           store.rightClickCommand({ kind: 'ground', position: { x: e.point.x, z: e.point.z } })
@@ -230,6 +242,13 @@ const Scene: React.FC = () => {
             onHover={(h) => setHoveredId(h ? b.id : null)}
           />
           {state.settings.settings.graphics.showHPBars && <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />}
+          {/* #10: rally point marker of the selected building */}
+          {state.selection.selectedBuildingId === b.id && state.rallyPoints[b.id] && (
+            <SelectionRing
+              position={[state.rallyPoints[b.id].x, 0, state.rallyPoints[b.id].z]}
+              color="#7ec8ff"
+            />
+          )}
         </React.Fragment>
       ))}
       {resources.map((r) => (

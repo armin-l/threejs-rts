@@ -39,6 +39,7 @@ function costLabel(unitType: string): string {
  *  in ProductionLogic (#5: town center produces worker/lumberjack). */
 export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }) => {
   const resources = gameStore((s) => s.playerResources);
+  const rallyMode = gameStore((s) => s.rallyMode);
   if (!building) return null;
   const options = PRODUCIBLE_UNITS[building.buildingType];
   if (!options || options.length === 0) return null;
@@ -80,10 +81,45 @@ export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }
           })}
         </div>
         {queue.length > 0 && (
-          <div style={{ marginTop: '6px', fontSize: '10px', opacity: 0.75 }}>
-            Queue: {queue.map((q) => q.unitTypeId).join(', ')}
+          <div style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
+            {queue.map((q, i) => (
+              <span
+                key={`${q.unitTypeId}-${i}`}
+                style={{ fontSize: '10px', opacity: 0.85, display: 'inline-flex', alignItems: 'center', marginRight: '6px' }}
+              >
+                +{q.unitTypeId}
+                <button
+                  data-testid={`queue-cancel-${i}`}
+                  title="Cancel (50% refund)"
+                  style={{
+                    marginLeft: '3px',
+                    padding: '0 4px',
+                    border: '1px solid rgba(255,120,120,0.5)',
+                    borderRadius: '4px',
+                    background: 'rgba(120,30,30,0.6)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    fontSize: '10px',
+                    lineHeight: '14px',
+                  }}
+                  onClick={() => gameStore.getState().cancelQueueItem(building.id, i)}
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
           </div>
         )}
+        {/* #10: rally point — click, then click the ground */}
+        <button
+          data-testid="rally-button"
+          style={rallyMode === building.id ? { ...BTN_STYLE, background: 'rgba(70,130,220,0.85)' } : BTN_STYLE}
+          onClick={() =>
+            gameStore.getState().setRallyMode(rallyMode === building.id ? null : building.id)
+          }
+        >
+          {rallyMode === building.id ? 'Rally…' : 'Rally'}
+        </button>
       </div>
     </Html>
   );

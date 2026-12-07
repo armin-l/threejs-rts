@@ -29,7 +29,7 @@ import { SettingsSystem, resolveBinding, type AccessibilitySettings, type Bindab
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
-import { canAffordUnit, canProduce, unitCost, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
+import { canAffordUnit, canProduce, unitCost, refundForUnit, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -124,6 +124,12 @@ interface GameState {
   gatherGold: (amount: number) => void
   gatherWood: (amount: number) => void
   queueProduction: (buildingId: string, unitTypeId: string, buildTimeSeconds?: number) => boolean
+  /** #10: set/replace the rally point of a building */
+  setRallyPoint: (buildingId: string, position: Vector3) => void
+  /** #10: enter/leave rally-placement mode for a building */
+  setRallyMode: (buildingId: string | null) => void
+  /** #10: cancel a queue item; partial refund for the player's buildings */
+  cancelQueueItem: (buildingId: string, index: number) => boolean
   spendGold: (amount: number) => boolean
   spendWood: (amount: number) => boolean
   /** Start researching the next tier of a path; reserves the cost now (#2) */
@@ -155,6 +161,10 @@ interface GameState {
   /* ===== BUILD MENU ================================================ */
 
   buildMode: BuildingTypeValue | null
+  /** #10: rally points per building — spawned units head here */
+  rallyPoints: Record<string, Vector3>
+  /** #10: building whose rally point the next ground click will set */
+  rallyMode: string | null
   setBuildMode: (type: BuildingTypeValue | null) => void
   placeBuilding: (type: BuildingTypeValue, position: Vector3) => string | null
 
@@ -200,6 +210,8 @@ export function createGameStore(storage?: StorageLike) {
     matchLog: matchLogSystem,
     settingsOpen: false,
     buildMode: null,
+    rallyPoints: {},
+    rallyMode: null,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -312,6 +324,14 @@ export function createGameStore(storage?: StorageLike) {
         else if (o.kind === 'gather') get().moveUnit(o.unitId, o.position, o.nodeId)
         else get().moveUnit(o.unitId, o.position)
       }
+      if (orders.length === 0 && target.kind === 'ground') {
+        // #10: right-clicking the ground with a building selected (and no
+        // units ordered) sets that building's rally point — classic RTS.
+        const selB = get().selection.selectedBuildingId
+        if (selB) {
+          get().setRallyPoint(selB, { x: target.position.x, y: 0, z: target.position.z })
+        }
+      }
       return orders.length
     },
 
@@ -376,6 +396,37 @@ export function createGameStore(storage?: StorageLike) {
       if (cost.gold > 0 && !get().spendGold(cost.gold)) return false
       if (cost.wood > 0 && !get().spendWood(cost.wood)) return false
       building.productionQueue.push({ unitTypeId, buildTimeSeconds, elapsedSeconds: 0 })
+      // Refresh subscribers (queue UI) even while the sim is paused —
+      // tickTurn() early-returns when paused, so nothing else re-renders.
+      set(() => ({}))
+      return true
+    },
+
+    setRallyPoint(buildingId, position) {
+      set((state) => ({ rallyPoints: { ...state.rallyPoints, [buildingId]: { ...position } } }))
+    },
+
+    setRallyMode(buildingId) {
+      // Rally placement and build mode are mutually exclusive (#10).
+      set(() => ({ rallyMode: buildingId, buildMode: null }))
+    },
+
+    cancelQueueItem(buildingId, index) {
+      const b = get().entitiesById.get(buildingId)
+      if (!b || b.type !== 'building') return false
+      const building = b as Building
+      const item = building.productionQueue[index]
+      // Already-completed items are about to be filtered out — no refund.
+      if (!item || item.completedAt !== undefined) return false
+      building.productionQueue.splice(index, 1)
+      // Partial refund (#10) — only for the player's own buildings; the
+      // AI's queues are free and must not mint resources.
+      if (building.faction === 'player_1') {
+        const refund = refundForUnit(item.unitTypeId ?? 'warrior')
+        if (refund.gold > 0) get().gatherGold(refund.gold)
+        if (refund.wood > 0) get().gatherWood(refund.wood)
+      }
+      set(() => ({})) // refresh the queue UI even while paused
       return true
     },
 
@@ -508,7 +559,7 @@ export function createGameStore(storage?: StorageLike) {
     },
 
     deselectAll() {
-      set({ selection: { selectedUnitIds: [], selectedBuildingId: undefined } })
+      set({ selection: { selectedUnitIds: [], selectedBuildingId: undefined }, rallyMode: null })
     },
 
     startProduction(buildingId, item) {
@@ -593,7 +644,8 @@ export function createGameStore(storage?: StorageLike) {
     },
 
     setBuildMode(type) {
-      set(() => ({ buildMode: type }))
+      // Rally placement and build mode are mutually exclusive (#10).
+      set(() => ({ buildMode: type, rallyMode: null }))
     },
 
     placeBuilding(type, position) {
@@ -760,12 +812,15 @@ export function createGameStore(storage?: StorageLike) {
           if (item.elapsedSeconds >= item.buildTimeSeconds && !item.completedAt) {
             item.completedAt = Date.now()
             const spawnPos = nearestPassableCell(basePathfinder, b.position) ?? { ...b.position }
-            get().addUnit({
+            const newUnitId = get().addUnit({
               unitType: (item.unitTypeId ?? 'warrior') as Unit['unitType'],
               faction: b.faction,
               position: spawnPos,
               baseId: b.id,
             })
+            // #10: a building with a rally point sends its fresh units there.
+            const rally = get().rallyPoints[b.id]
+            if (rally) get().moveUnit(newUnitId, rally)
             matchLogSystem.addEntityEvent('unit_spawned', b, item.unitTypeId ?? 'warrior')
           }
         }
