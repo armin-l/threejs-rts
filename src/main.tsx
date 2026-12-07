@@ -14,6 +14,7 @@ import { SpawnPanel } from './components/SpawnPanel';
 import { Tooltip } from './components/Tooltip';
 import { SettingsPanel } from './components/SettingsPanel';
 import { BuildMenu } from './components/BuildMenu';
+import { TechPanel } from './components/TechPanel';
 import { ProgressBar } from './components/ProgressBar';
 import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
@@ -356,6 +357,7 @@ const App: React.FC = () => {
       </CanvasErrorBoundary>
       <SettingsPanel />
       <BuildMenu />
+      <TechPanel />
       <MatchLogPanel />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
     </div>
