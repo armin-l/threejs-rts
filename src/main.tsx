@@ -208,6 +208,77 @@ const TestBridge: React.FC = () => {
   return null
 }
 
+// ============================================================
+// WebGL availability: graceful fallback instead of a white screen
+// ============================================================
+
+/** One-shot WebGL support probe. Browsers without a working WebGL context
+ *  (disabled GPU, blocklisted drivers) would otherwise crash the Three.js
+ *  renderer and leave a blank page. */
+const WEBGL_SUPPORTED = (() => {
+  try {
+    const probe = document.createElement('canvas')
+    return Boolean(probe.getContext('webgl2') ?? probe.getContext('webgl'))
+  } catch {
+    return false
+  }
+})()
+
+/** Shown instead of the game when WebGL is unavailable or the renderer
+ *  fails to initialise. */
+const WebGLOffFallback: React.FC = () => (
+  <div
+    data-testid="webgl-fallback"
+    style={{
+      width: '100vw',
+      height: '100vh',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: '#1a1d23',
+      color: '#e8e8e8',
+      fontFamily: 'system-ui, sans-serif',
+      padding: 24,
+      boxSizing: 'border-box',
+    }}
+  >
+    <div style={{ maxWidth: 540, lineHeight: 1.6 }}>
+      <h1 style={{ fontSize: 22, marginTop: 0 }}>WebGL is not available</h1>
+      <p>Your browser could not create a WebGL context, so the 3D game world cannot be displayed.</p>
+      <ul style={{ paddingLeft: 20 }}>
+        <li>
+          Enable hardware acceleration: Chrome/Brave → Settings → System → “Use graphics
+          acceleration when available”, then restart the browser.
+        </li>
+        <li>
+          Check <code>chrome://gpu</code> (Brave: <code>brave://gpu</code>) for blocked or
+          disabled features.
+        </li>
+        <li>Update your graphics driver, or try a different browser (Firefox, Edge).</li>
+      </ul>
+    </div>
+  </div>
+)
+
+/** Catches renderer-creation errors that slip past the probe (late context
+ *  creation failure, lost GPU context) and shows the fallback instead of
+ *  crashing the whole React tree. */
+class CanvasErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error: unknown) {
+    console.error('[rts] WebGL renderer failed to initialise:', error)
+  }
+  render() {
+    return this.state.failed ? <WebGLOffFallback /> : this.props.children
+  }
+}
+
 const App: React.FC = () => {
   const state = useStoreState()
   const settings = state.settings.settings
@@ -240,13 +311,17 @@ const App: React.FC = () => {
     }
   }, [])
 
+  if (!WEBGL_SUPPORTED) return <WebGLOffFallback />
+
   return (
     <div style={{ width: 960, height: 540, position: 'relative' }}>
-      <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
-        <Scene />
-        <OrbitCameraControl />
-        <TestBridge />
-      </Canvas>
+      <CanvasErrorBoundary>
+        <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
+          <Scene />
+          <OrbitCameraControl />
+          <TestBridge />
+        </Canvas>
+      </CanvasErrorBoundary>
       <SettingsPanel />
       <BuildMenu />
       <MatchLogPanel />

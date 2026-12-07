@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Playwright E2E suite: `tests/e2e/gameplay.spec.ts` (5 tests — economy, settings panel, build-menu placement, spawn panel, pause) with a `window.__rts` test bridge (store access + world→screen projection). Run locally with `npm run test:e2e`; CI runs it in the `e2e` job.
+- Playwright E2E suite: `tests/e2e/gameplay.spec.ts` (6 tests — economy, settings panel, build-menu placement, spawn panel, pause, WebGL fallback) with a `window.__rts` test bridge (store access + world→screen projection). Run locally with `npm run test:e2e`; CI runs it in the `e2e` job.
 - Accessibility: UI scaling up to 200% (Settings → Accessibility → UI Scale: 100/125/150/200%), applied to all DOM overlays (HUD, Build menu, Settings panel, Match log panel) via CSS zoom so layout and pointer hit-testing stay correct.
 - Accessibility: colorblind-safe status bar palette (Okabe-Ito: blue/orange/vermillion) for HP bars and gathering progress bars, toggleable in Settings → Accessibility.
 - Settings persistence for the new accessibility options (clamped/normalized through the existing `sanitizeSettings` storage seam).
@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Repo hygiene: `node_modules` removed from git tracking (17k files committed before `.gitignore` existed).
 
 ### Fixed
+- White screen on WebGL-less browsers: a failed WebGL context creation crashed the React tree (blank page). The app now probes WebGL support and renders a fallback screen with actionable hints (enable hardware acceleration, check `chrome://gpu`, update driver / try another browser), plus an error boundary around the canvas for late failures. Covered by a new E2E test that stubs `getContext`.
 - Instant game-over on match start: the AI faction spawned with no buildings, so the win condition ("all enemy buildings destroyed") triggered on tick 1. Win condition now tracks factions that ever had a building, and the AI gets a deterministic starting base (towncenter + barracks) in the seeded terrain.
 - Ground click plane was centered at the world origin but only half-covered the 0..50 map — clicks on the far half (building placement, area selection) did nothing. Plane re-centered on the map.
 - `AStarPathfinder.toPublic()` returned an object whose `grid` getter lost `this`, so `pathGrid.grid` was always `undefined`.

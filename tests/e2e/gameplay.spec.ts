@@ -256,3 +256,22 @@ test('pause key freezes the simulation and resumes it', async ({ page }) => {
     }, { timeout: 30_000 })
     .toBeGreaterThan(frozen)
 })
+
+test('shows a friendly fallback when WebGL is unavailable', async ({ browser }) => {
+  // Simulate a browser without WebGL (disabled GPU / blocklisted driver):
+  // getContext returns null for webgl*, everything else keeps working.
+  const context = await browser.newContext()
+  await context.addInitScript(() => {
+    const proto = HTMLCanvasElement.prototype
+    const original = proto.getContext
+    proto.getContext = function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
+      if (contextId === 'webgl' || contextId === 'webgl2') return null
+      return Reflect.apply(original, this, [contextId, ...rest])
+    } as unknown as typeof proto.getContext
+  })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.getByTestId('webgl-fallback')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'WebGL is not available' })).toBeVisible()
+  await context.close()
+})
