@@ -11,6 +11,7 @@ import { test, expect, type Page } from '@playwright/test'
 interface EntityLike {
   type: string
   buildingType?: string
+  unitType?: string
 }
 
 interface StateLike {
@@ -211,13 +212,24 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
   await page.goto('/')
   await expect(page.locator('canvas')).toBeVisible()
 
+  // Production costs resources (#3): grant gold through the test bridge so
+  // the test is deterministic regardless of economy pacing (a fresh match
+  // starts with 0 gold, which would leave the button disabled).
+  await snapshot(page) // waits for the test bridge to attach
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { setState(p: { playerResources: { wood: number; gold: number } }): void } }
+    }
+    w.__rts!.store.setState({ playerResources: { wood: 100, gold: 200 } })
+  })
+
   const unitsBefore = (await snapshot(page)).unitCount
 
   // Seeded barracks sits at (32, 0, 24); click its mesh to select it.
   await clickWorld(page, 32, 1, 24)
 
-  // SpawnPanel (drei <Html>) appears with the warrior button.
-  const warriorBtn = page.getByRole('button', { name: '+warrior' })
+  // SpawnPanel (drei <Html>) appears with the warrior button (cost shown).
+  const warriorBtn = page.getByRole('button', { name: /\+warrior/ })
   await expect(warriorBtn).toBeVisible({ timeout: 10_000 })
   await warriorBtn.click()
 
@@ -231,6 +243,55 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
       message: 'warrior should spawn after production completes',
     })
     .toBeGreaterThan(unitsBefore)
+})
+
+test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await snapshot(page) // waits for the test bridge to attach
+
+  // Kill every gatherer through the bridge -> the economy is fully dead.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { getState(): StateLike & { removeUnit(id: string): void } } }
+    }
+    const s = w.__rts!.store.getState()
+    for (const [id, e] of Array.from(s.entitiesById.entries())) {
+      if (e.type === 'unit' && (e.unitType === 'worker' || e.unitType === 'lumberjack')) {
+        s.removeUnit(id)
+      }
+    }
+  })
+
+  // Income must be frozen now (no gatherers left).
+  const frozenGold = (await snapshot(page)).gold
+  await page.waitForTimeout(1500)
+  expect((await snapshot(page)).gold).toBe(frozenGold)
+
+  // Grant production gold and select the town center (seeded at 16, 16).
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { setState(p: { playerResources: { wood: number; gold: number } }): void } }
+    }
+    w.__rts!.store.setState({ playerResources: { wood: 50, gold: 200 } })
+  })
+  await clickWorld(page, 16, 1, 16)
+
+  // The town center's spawn panel lists gatherers with their costs (#5).
+  const workerBtn = page.getByRole('button', { name: /\+worker/ })
+  await expect(workerBtn).toBeVisible({ timeout: 10_000 })
+  await expect(workerBtn).toBeEnabled()
+  await workerBtn.click()
+  await expect(page.getByText(/Queue: worker/)).toBeVisible()
+
+  // The worker spawns, gets auto-assigned to a gold node and deposits ->
+  // income resumes above the post-cost balance (200 - 50 + deposit).
+  await expect
+    .poll(async () => (await snapshot(page)).gold, {
+      timeout: 60_000,
+      message: 'income should resume after the worker respawns (#5)',
+    })
+    .toBeGreaterThan(150)
 })
 
 test('pause key freezes the simulation and resumes it', async ({ page }) => {

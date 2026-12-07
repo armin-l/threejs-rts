@@ -5,6 +5,7 @@ import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
 import { TerrainGenerator } from '../src/systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE, MAX_TIERS } from '../src/systems/TechTreeSystem'
+import { UNIT_COSTS } from '../src/systems/ProductionLogic'
 import { gameStore } from '../src/store/gameStore'
 import type { Building } from '../src/types'
 import type { Unit } from '../src/types'
@@ -92,11 +93,13 @@ describe('Building selection + spawn queue', () => {
     expect(gameStore.getState().selection.selectedBuildingId).toBe(b)
   })
 
-  it('queueProduction adds to the building queue', () => {
+  it('queueProduction adds to the building queue (cost charged, #3)', () => {
     const s = gameStore.getState()
+    gameStore.setState({ playerResources: { wood: 100, gold: 200 } })
     const b = s.addBuilding({ buildingType: 'barracks', position: { x: 20, y: 0, z: 20 } })
     const ok = gameStore.getState().queueProduction(b, 'warrior')
     expect(ok).toBe(true)
+    expect(gameStore.getState().playerResources.gold).toBe(200 - UNIT_COSTS.warrior.gold)
     const building = gameStore.getState().entitiesById.get(b) as Building
     expect(building.productionQueue.length).toBe(1)
     expect(building.productionQueue[0].unitTypeId).toBe('warrior')

@@ -28,6 +28,7 @@ import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
+import { canAffordUnit, canProduce, unitCost, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -349,6 +350,14 @@ export function createGameStore(storage?: StorageLike) {
       const b = get().entitiesById.get(buildingId)
       if (!b || b.type !== 'building') return false
       const building = b as Building
+      // #3: production costs resources — charged when queued, refused
+      // (with no side effects) when the building cannot make the unit
+      // or the player cannot afford it.
+      if (!canProduce(building.buildingType, unitTypeId)) return false
+      if (!canAffordUnit(get().playerResources, unitTypeId)) return false
+      const cost = unitCost(unitTypeId)!
+      if (cost.gold > 0 && !get().spendGold(cost.gold)) return false
+      if (cost.wood > 0 && !get().spendWood(cost.wood)) return false
       building.productionQueue.push({ unitTypeId, buildTimeSeconds, elapsedSeconds: 0 })
       return true
     },
@@ -628,6 +637,31 @@ export function createGameStore(storage?: StorageLike) {
           } else {
             u.action = 'idle'
           }
+        }
+      }
+
+      // 1b) Auto-assign idle gatherers (#5): respawned workers/lumberjacks
+      // must resume the economy without a command layer (which does not
+      // exist yet). When commands land (Epic 2), an explicit stop order
+      // will clear targetNodeId so this pass skips such units.
+      for (const e of Array.from(get().entitiesById.values())) {
+        if (e.type !== 'unit') continue
+        const u = e as Unit
+        if (u.action !== 'idle' || u.targetNodeId) continue
+        const want = GATHERER_PREFERRED_NODE[u.unitType]
+        if (!want) continue
+        let bestId: string | null = null
+        let bestD = Infinity
+        for (const n of get().entitiesById.values()) {
+          if (n.type !== 'resource_node') continue
+          const node = n as ResourceNode
+          if (node.resourceType !== want) continue
+          const d = Math.hypot(node.position.x - u.position.x, node.position.z - u.position.z)
+          if (d < bestD) { bestD = d; bestId = n.id }
+        }
+        if (bestId) {
+          const node = get().entitiesById.get(bestId) as ResourceNode
+          get().moveUnit(u.id, node.position, bestId)
         }
       }
 
