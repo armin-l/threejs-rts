@@ -189,15 +189,22 @@ interface GameState {
 }
 
 /** Initial empty store factory */
-export function createGameStore(storage?: StorageLike) {
+/** Optional store configuration (#41): terrain seed + custom AI roster. */
+export interface StoreOptions {
+  terrainSeed?: number
+  /** Replace the default single normal AI (e.g. two bots for balancing sims). */
+  aiSystems?: AISystem[]
+}
+
+export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
   const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
-  const terrain = new TerrainGenerator(50, 1, 1337)
+  const terrain = new TerrainGenerator(50, 1, options?.terrainSeed ?? 1337)
   terrain.applyToPathfinder(basePathfinder)
   const gatheringSystem = new GatheringSystem()
   const placementSystem = new PlacementSystem(basePathfinder)
   const combatSystem = new CombatSystem()
   const winConditionSystem = new WinConditionSystem()
-  const aiSystem = new AISystem('normal')
+  const aiSystems = options?.aiSystems ?? [new AISystem('normal')]
   const techSystem = new TechTreeSystem()
   const soundSystem = new SoundSystem()
   const settingsSystem = new SettingsSystem(storage)
@@ -893,15 +900,16 @@ export function createGameStore(storage?: StorageLike) {
         },
       })
 
-      // 4) AI: enqueue production, then decide targets for idle AI combat units
-      aiSystem.enqueueProduction(prev.entitiesById)
-      aiSystem.tick(prev.entitiesById)
+      // 4) AI: per system — enqueue production, decide targets for idle
+      // combat units, then run the expansion cycle (#14). addBuilding runs
+      // the placement guard, so water/mountain cells are rejected; the
+      // timer only resets on a successful build.
+      for (const aiSystem of aiSystems) {
+        aiSystem.enqueueProduction(prev.entitiesById)
+        aiSystem.tick(prev.entitiesById)
 
-      // 4b) AI expansion (#14): occasionally place a building near its TC.
-      // addBuilding runs the placement guard, so water/mountain cells are
-      // rejected; the timer only resets on a successful build.
-      const plannedType = aiSystem.planNextBuilding(prev.entitiesById, dt)
-      if (plannedType) {
+        const plannedType = aiSystem.planNextBuilding(prev.entitiesById, dt)
+        if (!plannedType) continue
         const aiTc = [...get().entitiesById.values()].find(
           (e) =>
             e.type === 'building' &&
@@ -910,15 +918,15 @@ export function createGameStore(storage?: StorageLike) {
         )
         if (!aiTc) {
           aiSystem.confirmBuild() // no TC to expand from — don't stall the timer
-        } else {
-          const spot = placementSystem.nearestFreeSpot(aiTc.position)
-          const builtId = spot
-            ? get().addBuilding({ buildingType: plannedType, position: spot, faction: aiSystem.faction })
-            : null
-          if (builtId) {
-            aiSystem.confirmBuild()
-            // addBuilding already logs 'building_placed' for the entity.
-          }
+          continue
+        }
+        const spot = placementSystem.nearestFreeSpot(aiTc.position)
+        const builtId = spot
+          ? get().addBuilding({ buildingType: plannedType, position: spot, faction: aiSystem.faction })
+          : null
+        if (builtId) {
+          aiSystem.confirmBuild()
+          // addBuilding already logs 'building_placed' for the entity.
         }
       }
 

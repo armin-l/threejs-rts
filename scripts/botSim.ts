@@ -1,0 +1,216 @@
+// ============================================================
+// Bot-vs-Bot balancing harness (#41).
+//
+// Runs two AISystem bots (hard 'player_1' vs normal 'neutral_ai')
+// against a headless store with a fake clock, over several terrain
+// seeds, and writes a JSON report to docs/balancing/ for the
+// balancing pass (#15).
+//
+// Usage: npm run sim
+//
+// Note: AI production is resource-free by design (real AI economy
+// with worker logic is #14b, deferred), so resource curves stay
+// flat — the meaningful metrics here are unit/building counts,
+// survival time and match length.
+// ============================================================
+
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { createGameStore } from '../src/store/gameStore'
+import { AISystem } from '../src/systems/AISystem'
+import type { FactionValue, Vector3, BuildingTypeValue, Unit } from '../src/types'
+
+const SEEDS = [1337, 424242, 777777, 31337, 900113]
+const MAX_SECONDS = 900 // matches should land in 5–15 min; beyond = timeout
+const SAMPLE_EVERY_SECONDS = 10
+const TICK_MS = 100
+const FACTIONS: FactionValue[] = ['player_1', 'neutral_ai']
+
+/** Minimal Date.now fake (same pattern as tests/helpers/simClock.ts). */
+class FakeClock {
+  private now: number
+  private original = Date.now
+  private patched = (): number => this.now
+  constructor(startMs: number) { this.now = startMs }
+  start(): void { Date.now = this.patched }
+  stop(): void { Date.now = this.original }
+  advance(ms: number): void { this.now += ms }
+}
+
+type Store = ReturnType<typeof createGameStore>
+
+/** Place a building near (cx, cz); addBuilding's placement guard
+ *  rejects impassable/occupied cells, so just try ring candidates. */
+function placeBuilding(store: Store, buildingType: BuildingTypeValue, faction: FactionValue, cx: number, cz: number): string | null {
+  const snap = store.getState().terrain.snapshot()
+  for (let r = 0; r < 20; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
+        const pos: Vector3 = { x: cx + dx, y: 0, z: cz + dz }
+        if (!snap[pos.z]?.[pos.x]?.passable) continue
+        const id = store.getState().addBuilding({
+          buildingType,
+          position: pos,
+          faction,
+        })
+        if (id) return id
+      }
+    }
+  }
+  return null
+}
+
+function setupWorld(store: Store): void {
+  const s = () => store.getState()
+  // Player base (mirrors seedSimWorld): TC + barracks + gatherers.
+  const tc = placeBuilding(store, 'towncenter', 'player_1', 16, 16)
+  placeBuilding(store, 'barracks', 'player_1', 20, 16)
+  // AI base: TC only — it must build its first barracks via expansion.
+  placeBuilding(store, 'towncenter', 'neutral_ai', 36, 36)
+  // A few resource nodes near each base (static for now, #14b).
+  for (const [x, z, type] of [[12, 28, 'gold'], [28, 12, 'wood'], [40, 24, 'gold'], [24, 40, 'wood']] as const) {
+    s().addResourceNode({ position: { x, y: 0, z }, resourceType: type })
+  }
+  if (!tc) throw new Error(`setupWorld: could not place player TC`)
+}
+
+interface FactionSample {
+  units: number
+  unitsByType: Record<string, number>
+  buildings: number
+  buildingHp: number
+}
+
+interface Sample {
+  t: number
+  factions: Record<string, FactionSample>
+  playerResources: { wood: number; gold: number }
+}
+
+function sample(store: Store, t: number): Sample {
+  const st = store.getState()
+  const factions: Record<string, FactionSample> = {}
+  for (const f of FACTIONS) {
+    factions[f] = { units: 0, unitsByType: {}, buildings: 0, buildingHp: 0 }
+  }
+  for (const e of st.entitiesById.values()) {
+    const bucket = factions[e.faction]
+    if (!bucket) continue
+    if (e.type === 'unit') {
+      const u = e as Unit
+      bucket.units++
+      bucket.unitsByType[u.unitType] = (bucket.unitsByType[u.unitType] ?? 0) + 1
+    } else if (e.type === 'building') {
+      bucket.buildings++
+      bucket.buildingHp += e.hp
+    }
+  }
+  return {
+    t,
+    factions,
+    playerResources: { ...st.playerResources },
+  }
+}
+
+interface MatchReport {
+  seed: number
+  result: 'decisive' | 'timeout'
+  winner: FactionValue | null
+  reason: string | null
+  durationSeconds: number
+  samples: Sample[]
+}
+
+function runMatch(seed: number): MatchReport {
+  const store = createGameStore(undefined, {
+    terrainSeed: seed,
+    aiSystems: [new AISystem('hard', 'player_1'), new AISystem('normal', 'neutral_ai')],
+  })
+  setupWorld(store)
+
+  const clock = new FakeClock(store.getState().turnState.tickTimestampMs)
+  clock.start()
+  const samples: Sample[] = []
+  const sampleEveryTicks = (SAMPLE_EVERY_SECONDS * 1000) / TICK_MS
+  const ticks = Math.round((MAX_SECONDS * 1000) / TICK_MS)
+  let elapsed = 0
+  try {
+    for (let i = 0; i < ticks; i++) {
+      clock.advance(TICK_MS)
+      store.getState().tickTurn()
+      elapsed += TICK_MS / 1000
+      if (i % sampleEveryTicks === 0) samples.push(sample(store, elapsed))
+      const st = store.getState()
+      if (st.phaseConfig.phase === 'gameover') {
+        return {
+          seed,
+          result: 'decisive',
+          winner: st.phaseConfig.winner ?? null,
+          reason: st.phaseConfig.reason ?? null,
+          durationSeconds: Math.round(elapsed),
+          samples,
+        }
+      }
+    }
+    return { seed, result: 'timeout', winner: null, reason: null, durationSeconds: Math.round(elapsed), samples }
+  } finally {
+    clock.stop()
+  }
+}
+
+function main(): void {
+  const started = Date.now()
+  const matches = SEEDS.map((seed) => {
+    const report = runMatch(seed)
+    const last = report.samples[report.samples.length - 1]
+    console.log(
+      `seed ${seed}: ${report.result} in ${report.durationSeconds}s` +
+        ` winner=${report.winner ?? '-'} reason=${report.reason ?? '-'}` +
+        ` | final units p1=${last?.factions.player_1.units} ai=${last?.factions.neutral_ai.units}` +
+        ` buildings p1=${last?.factions.player_1.buildings} ai=${last?.factions.neutral_ai.buildings}`,
+    )
+    return report
+  })
+
+  const wins: Record<string, number> = {}
+  for (const m of matches) {
+    if (m.winner) wins[m.winner] = (wins[m.winner] ?? 0) + 1
+  }
+  const decisive = matches.filter((m) => m.result === 'decisive')
+  const avgDuration = decisive.length
+    ? Math.round(decisive.reduce((sum, m) => sum + m.durationSeconds, 0) / decisive.length)
+    : null
+
+  const report = {
+    generatedAt: new Date().toISOString(),
+    harness: {
+      seeds: SEEDS,
+      maxSeconds: MAX_SECONDS,
+      sampleEverySeconds: SAMPLE_EVERY_SECONDS,
+      tickMs: TICK_MS,
+      bots: { player_1: 'AISystem(hard)', neutral_ai: 'AISystem(normal)' },
+      note: 'AI production is resource-free (#14b deferred) — resource curves are flat by design.',
+      wallClockMs: Date.now() - started,
+    },
+    summary: {
+      matches: matches.length,
+      decisive: decisive.length,
+      timeouts: matches.length - decisive.length,
+      wins,
+      avgDurationSeconds: avgDuration,
+    },
+    matches,
+  }
+
+  const outDir = path.join(__dirname, '..', '..', 'docs', 'balancing')
+  fs.mkdirSync(outDir, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+  const outFile = path.join(outDir, `balancing-report-${stamp}.json`)
+  fs.writeFileSync(outFile, JSON.stringify(report, null, 2))
+  // Stable pointer for tooling / the balancing pass (#15).
+  fs.writeFileSync(path.join(outDir, 'latest.json'), JSON.stringify(report, null, 2))
+  console.log(`\nreport: ${path.relative(process.cwd(), outFile)}`)
+}
+
+main()
