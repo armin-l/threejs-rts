@@ -31,6 +31,7 @@ export const UnitEntity: React.FC<IUnitProps & { position: [number, number, numb
   return (
     <mesh
       ref={meshRef}
+      castShadow
       position={[position[0], position[1], position[2]]}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}

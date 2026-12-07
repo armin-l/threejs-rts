@@ -17,6 +17,7 @@ import { BuildMenu } from './components/BuildMenu';
 import { ProgressBar } from './components/ProgressBar';
 import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
+import './index.css';
 import type { Building, Unit } from './types';
 
 // ============================================================
@@ -118,6 +119,14 @@ const Scene: React.FC = () => {
   const state = useStoreState()
   const [hoveredId, setHoveredId] = React.useState<string | null>(null)
 
+  // Sun target at the map centre so the shadow camera frames the
+  // whole 50×50 board instead of the world origin.
+  const sunTarget = React.useMemo(() => {
+    const o = new THREE.Object3D()
+    o.position.set(25, 0, 25)
+    return o
+  }, [])
+
   const units = [...state.entitiesById.values()].filter((e): e is Unit => e.type === 'unit')
   const buildings = [...state.entitiesById.values()].filter((e) => e.type === 'building')
   const resources = [...state.entitiesById.values()].filter((e) => e.type === 'resource_node')
@@ -126,6 +135,29 @@ const Scene: React.FC = () => {
 
   return (
     <>
+      {/* Lighting: PBR (meshStandardMaterial) renders pure black without
+          lights — hemisphere ambient + warm directional sun with shadows. */}
+      <hemisphereLight args={['#cfe0ff', '#26332a', 0.55]} />
+      <directionalLight
+        position={[65, 85, 65]}
+        intensity={2.0}
+        color="#fff1d6"
+        castShadow
+        target={sunTarget}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-left={-45}
+        shadow-camera-right={45}
+        shadow-camera-top={45}
+        shadow-camera-bottom={-45}
+        shadow-camera-near={20}
+        shadow-camera-far={220}
+        shadow-bias={-0.0004}
+      />
+      <primitive object={sunTarget} />
+      {/* Sky + subtle depth fog so the board doesn't float on the page */}
+      <color attach="background" args={['#16233a']} />
+      <fog attach="fog" args={['#16233a', 90, 200]} />
       <TerrainTiles terrain={state.terrain} />
       {state.settings.settings.graphics.showGrid && <GridMap />}
       {/* Area selection: click ground selects units within radius.
@@ -314,7 +346,7 @@ const App: React.FC = () => {
   if (!WEBGL_SUPPORTED) return <WebGLOffFallback />
 
   return (
-    <div style={{ width: 960, height: 540, position: 'relative' }}>
+    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <CanvasErrorBoundary>
         <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
           <Scene />

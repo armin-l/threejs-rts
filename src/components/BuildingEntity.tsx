@@ -26,6 +26,7 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
 }) => {
   return (
     <mesh
+      castShadow
       position={[position[0], position[1], position[2]]}
       onClick={(e) => { e.stopPropagation(); onClick?.(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}

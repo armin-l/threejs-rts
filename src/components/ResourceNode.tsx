@@ -25,6 +25,7 @@ export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, nu
 
   return (
     <mesh
+      castShadow
       position={[position[0], position[1], position[2]]}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}

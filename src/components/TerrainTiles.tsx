@@ -1,31 +1,27 @@
 import * as React from 'react';
-import type { TerrainGenerator, TerrainCell } from '../systems/TerrainGenerator';
+import type { TerrainGenerator } from '../systems/TerrainGenerator';
+import { bakeTerrainTexture } from '../textures';
 
-const COLOR: Record<TerrainCell['type'], string> = {
-  grass: '#2E8B57',
-  water: '#3A6EA5',
-  mountain: '#8A8A8A',
-};
-
-/** Renders the procedural terrain grid as colored ground tiles. */
+/**
+ * Renders the procedural terrain as a single textured plane.
+ * The whole grid is baked into one CanvasTexture (see textures.ts):
+ * one draw call instead of gridSize² tile meshes, with per-pixel
+ * noise instead of flat colours.
+ */
 export const TerrainTiles: React.FC<{ terrain: TerrainGenerator }> = ({ terrain }) => {
-  const cells = terrain.snapshot();
-  const size = terrain.cellSize;
+  const texture = React.useMemo(() => bakeTerrainTexture(terrain), [terrain]);
+  React.useEffect(() => () => texture.dispose(), [texture]);
+
+  const span = terrain.gridSize * terrain.cellSize;
   return (
-    <group>
-      {cells.map((row, r) =>
-        row.map((cell, c) => (
-          <mesh
-            key={`${r}_${c}`}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[c * size + size / 2, -0.01, r * size + size / 2]}
-          >
-            <planeGeometry args={[size, size]} />
-            <meshStandardMaterial color={COLOR[cell.type]} side={2} />
-          </mesh>
-        ))
-      )}
-    </group>
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[span / 2, -0.01, span / 2]}
+      receiveShadow
+    >
+      <planeGeometry args={[span, span]} />
+      <meshStandardMaterial map={texture} side={2} roughness={0.95} metalness={0} />
+    </mesh>
   );
 };
 
