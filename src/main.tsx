@@ -382,7 +382,9 @@ const App: React.FC = () => {
           (tag === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'submit', 'color', 'file'].includes(inputType))
         if (isTextEntry) return
       }
-      gameStore.getState().handleKey(e.key)
+      const action = gameStore.getState().handleKey(e.key, { ctrl: e.ctrlKey })
+      // #11: Ctrl+1..9 would switch browser tabs — swallow handled keys.
+      if (action) e.preventDefault()
     }
     const onPointer = () => gameStore.getState().sound.unlock()
     // #8: right-click is a game command — never show the browser menu.

@@ -50,7 +50,35 @@ const BUTTON_STYLE: React.CSSProperties = {
 }
 
 const QUALITIES: QualityValue[] = ['low', 'medium', 'high']
-const ACTIONS: BindableAction[] = ['pause', 'deselect', 'settings', 'save']
+const ACTIONS: BindableAction[] = [
+  'pause',
+  'deselect',
+  'settings',
+  'save',
+  // #11: goto base + build-menu hotkeys
+  'goto_base',
+  'build_barracks',
+  'build_mill',
+  'build_bow_caserne',
+  'build_watchtower',
+  'build_fortress',
+  'build_mine_fortress',
+  // #11: control groups (recall = digit, assign = Ctrl+digit)
+  'group_1',
+  'group_2',
+  'group_3',
+  'group_4',
+  'group_5',
+  'group_6',
+  'group_7',
+  'group_8',
+  'group_9',
+  // #11: spawn hotkeys (nth producible unit of the selected building)
+  'spawn_1',
+  'spawn_2',
+  'spawn_3',
+  'spawn_4',
+]
 const UI_SCALE_STEPS = [1.0, 1.25, 1.5, 2.0]
 
 export const SettingsPanel: React.FC = () => {

@@ -23,13 +23,14 @@ interface StateLike {
   buildMode: string | null
   settingsOpen: boolean
   entitiesById: Map<string, EntityLike>
-  selection?: { selectedUnitIds: string[] }
+  selection?: { selectedUnitIds: string[]; selectedBuildingId?: string }
   settings: { settings: { graphics: { showGrid: boolean } } }
   pathGrid: { grid: boolean[][]; cellSize: number; gridSize: number }
   addUnit?: (u: { unitType: string; position: { x: number; y: number; z: number }; faction?: string }) => string
   selectUnits?: (ids: string[], additive?: boolean) => void
   selectBuilding?: (id: string) => void
   rallyPoints?: Record<string, { x: number; y: number; z: number }>
+  controlGroups?: Record<string, string[]>
 }
 
 interface Snapshot {
@@ -577,6 +578,98 @@ test('rally point routes spawned units; queue cancel refunds (#10)', async ({ pa
       { timeout: 30_000, message: 'spawned worker should walk to the rally point' },
     )
     .toBe(true)
+})
+
+test('control groups and build/goto hotkeys work end to end (#11)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await snapshot(page) // waits for the test bridge
+
+  // Pause for determinism — hotkeys still work while paused.
+  await page.keyboard.press('p')
+  await expect
+    .poll(async () => (await snapshot(page)).phase, { timeout: 5_000 })
+    .toBe('paused')
+
+  // Create two player warriors and select them via the bridge.
+  const ids = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const a = s.addUnit!({ unitType: 'warrior', position: { x: 12, y: 0, z: 12 } })
+    const b = s.addUnit!({ unitType: 'warrior', position: { x: 14, y: 0, z: 12 } })
+    s.selectUnits!([a, b])
+    return [a, b]
+  })
+
+  // Ctrl+1 assigns the selection to control group 1.
+  await page.keyboard.press('Control+1')
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+          return w.__rts!.store.getState().controlGroups?.['1']
+        }),
+      { timeout: 5_000 },
+    )
+    .toEqual(ids)
+
+  // Deselect, then press 1: the group is recalled.
+  await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    w.__rts!.store.getState().selectUnits!([])
+  })
+  await page.keyboard.press('1')
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+          return [...(w.__rts!.store.getState().selection?.selectedUnitIds ?? [])].sort()
+        }),
+      { timeout: 5_000 },
+    )
+    .toEqual([...ids].sort())
+
+  // Build hotkey: q toggles the barracks build mode on and off.
+  await page.keyboard.press('q')
+  expect((await snapshot(page)).buildMode).toBe('barracks')
+  await page.keyboard.press('q')
+  expect((await snapshot(page)).buildMode).toBeNull()
+
+  // goto base: b selects the player's town center.
+  await page.keyboard.press('b')
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+          return w.__rts!.store.getState().selection?.selectedBuildingId
+        }),
+      { timeout: 5_000 },
+    )
+    .toBeTruthy()
+})
+
+test('keys typed into text inputs do not trigger hotkeys (BUG-012 guard, #11)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await snapshot(page)
+
+  // Open the settings panel and focus the pause keybinding input.
+  await page.keyboard.press(',')
+  await expect(page.locator('#rts-settings-panel')).toBeVisible()
+  const input = page.getByLabel('pause keybinding')
+  await input.click()
+  await input.fill('') // clear the default binding so the value assertion is exact
+
+  // Typing 'p' into the input must NOT pause the game: the text-entry
+  // guard swallows hotkeys while a text field has focus (BUG-012).
+  await input.press('p')
+  expect((await snapshot(page)).phase).toBe('playing')
+
+  // The character still reaches the input (binding captured, not eaten).
+  await expect(input).toHaveValue('p')
 })
 
 test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {

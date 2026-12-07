@@ -77,7 +77,7 @@ describe('SettingsSystem pure logic', () => {
   it('resolveBinding maps pressed keys to actions, case-insensitive', () => {
     expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'P')).toBe('pause')
     expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'Escape')).toBe('deselect')
-    expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'x')).toBeNull()
+    expect(resolveBinding(DEFAULT_SETTINGS.keybindings, 'k')).toBeNull()
   })
 
   it('keybindingConflicts reports actions sharing a key', () => {
@@ -217,7 +217,7 @@ describe('Settings wiring in gameStore', () => {
 
   it('unbound key returns null and changes nothing', () => {
     const store = createGameStore(makeMockStorage())
-    expect(store.getState().handleKey('x')).toBeNull()
+    expect(store.getState().handleKey('k')).toBeNull()
     expect(store.getState().settingsOpen).toBe(false)
   })
 })

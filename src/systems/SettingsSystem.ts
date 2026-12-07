@@ -25,8 +25,34 @@ export interface AccessibilitySettings {
   colorblindPalette: ColorblindPalette
 }
 
-/** Actions that can be bound to a key */
-export type BindableAction = 'pause' | 'deselect' | 'settings' | 'save'
+/** Actions that can be bound to a key (#11: build/spawn hotkeys,
+ *  control groups, goto-base). Ctrl+<digit> is the fixed assign
+ *  modifier for groups; modifiers are not part of the binding table. */
+export type BindableAction =
+  | 'pause'
+  | 'deselect'
+  | 'settings'
+  | 'save'
+  | 'goto_base'
+  | 'build_barracks'
+  | 'build_mill'
+  | 'build_bow_caserne'
+  | 'build_watchtower'
+  | 'build_fortress'
+  | 'build_mine_fortress'
+  | 'group_1'
+  | 'group_2'
+  | 'group_3'
+  | 'group_4'
+  | 'group_5'
+  | 'group_6'
+  | 'group_7'
+  | 'group_8'
+  | 'group_9'
+  | 'spawn_1'
+  | 'spawn_2'
+  | 'spawn_3'
+  | 'spawn_4'
 
 export type Keybindings = Record<BindableAction, string>
 
@@ -62,6 +88,30 @@ export const DEFAULT_SETTINGS: Settings = {
     deselect: 'escape',
     settings: ',',
     save: 's',
+    // #11: goto base + build-menu hotkeys
+    goto_base: 'b',
+    build_barracks: 'q',
+    build_mill: 'w',
+    build_bow_caserne: 'e',
+    build_watchtower: 'r',
+    build_fortress: 't',
+    build_mine_fortress: 'y',
+    // #11: control groups (recall = digit, assign = Ctrl+digit)
+    group_1: '1',
+    group_2: '2',
+    group_3: '3',
+    group_4: '4',
+    group_5: '5',
+    group_6: '6',
+    group_7: '7',
+    group_8: '8',
+    group_9: '9',
+    // #11: spawn hotkeys — queue the nth producible unit of the
+    // selected building (contextual, but rebindable like everything).
+    spawn_1: 'a',
+    spawn_2: 'z',
+    spawn_3: 'x',
+    spawn_4: 'c',
   },
   sound: { muted: false, volume: 0.2 },
   accessibility: {

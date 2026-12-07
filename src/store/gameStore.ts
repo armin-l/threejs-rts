@@ -29,10 +29,20 @@ import { SettingsSystem, resolveBinding, type AccessibilitySettings, type Bindab
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
-import { canAffordUnit, canProduce, unitCost, refundForUnit, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
+import { canAffordUnit, canProduce, unitCost, refundForUnit, PRODUCIBLE_UNITS, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
+
+/** #11: build-menu hotkey action -> building type */
+const BUILD_ACTION_TYPES: Record<string, BuildingTypeValue> = {
+  build_barracks: 'barracks',
+  build_mill: 'mill',
+  build_bow_caserne: 'bow_caserne',
+  build_watchtower: 'watchtower',
+  build_fortress: 'fortress',
+  build_mine_fortress: 'mine_fortress',
+}
 
 // ---- Constants ---------------------------------------------------
 
@@ -156,7 +166,19 @@ interface GameState {
   resetSettings: () => void
   saveSettings: () => void
   toggleSettings: () => void
-  handleKey: (pressedKey: string) => BindableAction | null
+  handleKey: (pressedKey: string, mods?: { ctrl?: boolean }) => BindableAction | null
+  /** #11: control groups — Ctrl+digit assigns, digit recalls (+ camera jump) */
+  controlGroups: Record<number, string[]>
+  assignControlGroup: (n: number) => void
+  recallControlGroup: (n: number) => string[]
+  /** #11: select the player's town center and jump the camera to it */
+  gotoBase: () => void
+  /** #11: one-shot camera focus target consumed by OrbitCameraControl */
+  cameraFocus: { x: number; z: number } | null
+  setCameraFocus: (pos: { x: number; z: number }) => void
+  clearCameraFocus: () => void
+  /** #11: queue the nth producible unit of the selected building */
+  spawnSelected: (index: number) => string | null
 
   /* ===== BUILD MENU ================================================ */
 
@@ -212,6 +234,8 @@ export function createGameStore(storage?: StorageLike) {
     buildMode: null,
     rallyPoints: {},
     rallyMode: null,
+    controlGroups: {},
+    cameraFocus: null,
     visibleUnitIds: new Set(),
     visibleBuildingIds: new Set(),
     visibleResourceNodes: new Set(),
@@ -624,7 +648,7 @@ export function createGameStore(storage?: StorageLike) {
       set((state) => ({ settingsOpen: !state.settingsOpen }))
     },
 
-    handleKey(pressedKey) {
+    handleKey(pressedKey, mods) {
       const action = resolveBinding(get().settings.settings.keybindings, pressedKey)
       if (action === 'pause') {
         set((state) => {
@@ -639,8 +663,85 @@ export function createGameStore(storage?: StorageLike) {
         get().toggleSettings()
       } else if (action === 'save') {
         get().saveSettings()
+      } else if (action === 'goto_base') {
+        get().gotoBase()
+      } else if (action && action.startsWith('build_')) {
+        // #11: build hotkeys — pressing the same key again cancels.
+        const type = BUILD_ACTION_TYPES[action]
+        if (type) get().setBuildMode(get().buildMode === type ? null : type)
+      } else if (action && action.startsWith('spawn_')) {
+        get().spawnSelected(Number(action.slice('spawn_'.length)) - 1)
+      } else if (action && action.startsWith('group_')) {
+        // #11: Ctrl+digit assigns the selection, digit recalls the group.
+        const n = Number(action.slice('group_'.length))
+        if (mods?.ctrl) get().assignControlGroup(n)
+        else get().recallControlGroup(n)
       }
       return action
+    },
+
+    assignControlGroup(n) {
+      // Only the player's own units can be grouped.
+      const ids = get().selection.selectedUnitIds.filter((id) => {
+        const e = get().entitiesById.get(id)
+        return e !== undefined && e.type === 'unit' && e.faction === 'player_1'
+      })
+      set((state) => ({ controlGroups: { ...state.controlGroups, [n]: ids } }))
+    },
+
+    recallControlGroup(n) {
+      const ids = (get().controlGroups[n] ?? []).filter((id) => {
+        const e = get().entitiesById.get(id)
+        return (
+          e !== undefined && e.type === 'unit' && e.faction === 'player_1' && e.hp > 0
+        )
+      })
+      if (ids.length > 0) {
+        get().selectUnits(ids)
+        // Camera jumps to the group centroid.
+        let sx = 0
+        let sz = 0
+        for (const id of ids) {
+          const e = get().entitiesById.get(id)
+          if (e) {
+            sx += e.position.x
+            sz += e.position.z
+          }
+        }
+        get().setCameraFocus({ x: sx / ids.length, z: sz / ids.length })
+      }
+      return ids
+    },
+
+    gotoBase() {
+      const tc = [...get().entitiesById.values()].find(
+        (e) =>
+          e.type === 'building' &&
+          e.faction === 'player_1' &&
+          (e as Building).buildingType === 'towncenter',
+      )
+      if (!tc) return
+      get().selectBuilding(tc.id)
+      get().setCameraFocus({ x: tc.position.x, z: tc.position.z })
+    },
+
+    setCameraFocus(pos) {
+      set(() => ({ cameraFocus: { ...pos } }))
+    },
+
+    clearCameraFocus() {
+      set(() => ({ cameraFocus: null }))
+    },
+
+    spawnSelected(index) {
+      const bId = get().selection.selectedBuildingId
+      if (!bId) return null
+      const b = get().entitiesById.get(bId)
+      if (!b || b.type !== 'building') return null
+      const options = PRODUCIBLE_UNITS[(b as Building).buildingType]
+      if (!options || index < 0 || index >= options.length) return null
+      const unitType = options[index]
+      return get().queueProduction(bId, unitType) ? unitType : null
     },
 
     setBuildMode(type) {
