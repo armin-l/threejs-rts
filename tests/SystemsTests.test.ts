@@ -19,27 +19,40 @@ describe('TechTreeSystem', () => {
     }
   })
 
-  it('research completes a tier after enough time when affordable', () => {
+  it('research completes a tier after enough time once started', () => {
     const t = new TechTreeSystem()
-    const tier = t.nextTier('economy')!
-    let done = false
-    for (let i = 0; i < 1000 && !done; i++) done = t.tickResearch('economy', 1, tier.costGold)
-    expect(done).toBe(true)
+    expect(t.startResearch('economy')).toBe(true)
+    let done: { path: string; tier: number } | null = null
+    for (let i = 0; i < 1000 && !done; i++) done = t.tickResearch(1)
+    expect(done?.path).toBe('economy')
     expect(t.getState().completed.economy).toBe(1)
     expect(t.bonuses().gatherRateBonus).toBe(1)
   })
 
-  it('research does not progress without gold', () => {
+  it('does not progress without an active research', () => {
     const t = new TechTreeSystem()
-    expect(t.tickResearch('military', 1, 0)).toBe(false)
+    expect(t.tickResearch(1)).toBeNull()
     expect(t.getState().completed.military).toBe(0)
+  })
+
+  it('allows only one active path at a time (#2)', () => {
+    const t = new TechTreeSystem()
+    expect(t.startResearch('economy')).toBe(true)
+    expect(t.startResearch('military')).toBe(false)
+    expect(t.getState().activePath).toBe('economy')
   })
 
   it('caps at max tiers', () => {
     const t = new TechTreeSystem()
-    for (let i = 0; i < 1000; i++) t.tickResearch('defense', 1, 1000)
+    for (let tier = 0; tier < MAX_TIERS; tier++) {
+      expect(t.startResearch('defense')).toBe(true)
+      for (let i = 0; i < 1000; i++) {
+        if (t.tickResearch(1)) break
+      }
+    }
     expect(t.getState().completed.defense).toBe(MAX_TIERS)
     expect(t.nextTier('defense')).toBeNull()
+    expect(t.startResearch('defense')).toBe(false)
     expect(t.bonuses().buildingHpBonus).toBe(MAX_TIERS)
   })
 })

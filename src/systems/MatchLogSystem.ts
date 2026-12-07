@@ -15,6 +15,7 @@ export type MatchEventType =
   | 'unit_spawned'
   | 'deposit'
   | 'kill'
+  | 'tech_started'
   | 'tech_researched'
   | 'match_end'
 

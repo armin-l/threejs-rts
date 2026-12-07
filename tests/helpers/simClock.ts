@@ -13,6 +13,8 @@ export type GameState = ReturnType<GameStore['getState']>
 export class SimClock {
   private now: number
   private originalNow: typeof Date.now
+  /** Arrow property so `this` is captured lexically (no-this-alias) */
+  private patchedNow = (): number => this.now
 
   constructor(startMs = 1_000_000) {
     this.now = startMs
@@ -20,8 +22,7 @@ export class SimClock {
   }
 
   start(): void {
-    const self = this
-    Date.now = function () { return self.now }
+    Date.now = this.patchedNow
   }
 
   stop(): void {

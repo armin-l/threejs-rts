@@ -24,7 +24,7 @@ import { WinConditionSystem } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
 import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
-import { TechTreeSystem, TECH_TREE } from '../systems/TechTreeSystem'
+import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '../systems/TechTreeSystem'
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
@@ -92,6 +92,8 @@ interface GameState {
   pathGrid: PathfindingGrid
   terrain: TerrainGenerator
   tech: TechTreeSystem
+  /** Reactive plain-object mirror of tech state for UI (progress bar) */
+  techUi: TechUiView
   sound: SoundSystem
 
   /** Units that should be rendered (subset of entities) */
@@ -119,6 +121,8 @@ interface GameState {
   queueProduction: (buildingId: string, unitTypeId: string, buildTimeSeconds?: number) => boolean
   spendGold: (amount: number) => boolean
   spendWood: (amount: number) => boolean
+  /** Start researching the next tier of a path; reserves the cost now (#2) */
+  startResearch: (path: TechPath) => boolean
 
   selectUnits: (ids: string[]) => void
   selectUnitsInArea: (center: { x: number; z: number }, radius: number) => string[]
@@ -185,6 +189,7 @@ export function createGameStore(storage?: StorageLike) {
     pathGrid: basePathfinder.toPublic(),
     terrain,
     tech: techSystem,
+    techUi: techUiSnapshot(techSystem.getState()),
     sound: soundSystem,
     settings: settingsSystem,
     matchLog: matchLogSystem,
@@ -374,6 +379,23 @@ export function createGameStore(storage?: StorageLike) {
         return s
       })
       return ok
+    },
+
+    startResearch(path) {
+      const s = get()
+      // Exactly one active path at a time (#2, decision (a))
+      if (s.tech.getState().activePath !== null) return false
+      const tier = s.tech.nextTier(path)
+      if (!tier) return false
+      // Cost is reserved at start (#2) — no silent drain later
+      if (!s.spendGold(tier.costGold)) return false
+      if (!s.tech.startResearch(path)) {
+        get().gatherGold(tier.costGold) // refund on unexpected failure
+        return false
+      }
+      set((state) => ({ techUi: techUiSnapshot(state.tech.getState()) }))
+      matchLogSystem.add('tech_started', 'player_1', `${path} tier ${tier.tier} started`)
+      return true
     },
 
     addBuilding(opts) {
@@ -633,15 +655,14 @@ export function createGameStore(storage?: StorageLike) {
         }
       }, dt)
 
-      // 2b) Tech research: advance the active path toward its next tier
-      for (const path of ['economy', 'military', 'defense'] as const) {
-        if (techSystem.tickResearch(path, dt, get().playerResources.gold)) {
-          const tier = TECH_TREE[path][techSystem.getState().completed[path] - 1]
-          if (tier) {
-            get().gatherGold(-tier.costGold)
-            matchLogSystem.add('tech_researched', 'player_1', `${path} tier ${techSystem.getState().completed[path]}`)
-          }
-        }
+      // 2b) Tech research: advance the single active path (#2 — cost was
+      // reserved at start, so no gold check or deduction happens here)
+      const completedTier = techSystem.tickResearch(dt)
+      if (completedTier || techSystem.getState().activePath !== null) {
+        set((state) => ({ techUi: techUiSnapshot(state.tech.getState()) }))
+      }
+      if (completedTier) {
+        matchLogSystem.add('tech_researched', 'player_1', `${completedTier.path} tier ${completedTier.tier}`)
       }
 
       // 3) Combat: resolve attacks/cooldowns

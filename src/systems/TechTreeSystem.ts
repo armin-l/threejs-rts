@@ -41,8 +41,21 @@ export const TECH_TREE: Record<TechPath, TechTier[]> = {
 export interface TechState {
   /** path -> completed tier count (0..MAX_TIERS) */
   completed: Record<TechPath, number>
-  /** path -> elapsed research seconds toward the next tier */
-  progress: Record<TechPath, number>
+  /** The single path currently being researched (decision (a): one at a time) */
+  activePath: TechPath | null
+  /** Elapsed research seconds toward the active tier */
+  activeProgress: number
+}
+
+/** Plain-object snapshot for UI reactivity (zustand mirrors this in techUi). */
+export interface TechUiView {
+  completed: Record<TechPath, number>
+  activePath: TechPath | null
+  activeProgress: number
+}
+
+export function techUiSnapshot(ts: TechState): TechUiView {
+  return { completed: { ...ts.completed }, activePath: ts.activePath, activeProgress: ts.activeProgress }
 }
 
 export class TechTreeSystem {
@@ -51,7 +64,8 @@ export class TechTreeSystem {
   constructor() {
     this.state = {
       completed: { economy: 0, military: 0, defense: 0 },
-      progress: { economy: 0, military: 0, defense: 0 },
+      activePath: null,
+      activeProgress: 0,
     }
   }
 
@@ -64,27 +78,42 @@ export class TechTreeSystem {
     return TECH_TREE[path][done]
   }
 
-  /** Start research on a path's next tier. Returns true if affordable & not maxed. */
-  startResearch(path: TechPath, availableGold: number): boolean {
-    const tier = this.nextTier(path)
-    if (!tier) return false
-    if (availableGold < tier.costGold) return false
-    // progress already started for this tier
+  /**
+   * Start research on a path's next tier (#2: exactly one active path,
+   * manually startable). The CALLER reserves the cost (store spends gold
+   * before this call and refunds if this returns false).
+   */
+  startResearch(path: TechPath): boolean {
+    if (this.state.activePath !== null) return false
+    if (!this.nextTier(path)) return false
+    this.state.activePath = path
+    this.state.activeProgress = 0
     return true
   }
 
-  /** Advance research by dt seconds for a path; returns true when a tier completes */
-  tickResearch(path: TechPath, dtSeconds: number, availableGold: number): boolean {
+  /**
+   * Advance the active research by dt seconds. Returns the completed tier
+   * (so the store can log/mirror), or null while research is running or
+   * idle. Cost is NOT deducted here — it was reserved at start.
+   */
+  tickResearch(dtSeconds: number): TechTier | null {
+    const path = this.state.activePath
+    if (path === null) return null
     const tier = this.nextTier(path)
-    if (!tier) return false
-    if (availableGold < tier.costGold) return false
-    this.state.progress[path] += dtSeconds
-    if (this.state.progress[path] >= tier.researchSeconds) {
-      this.state.completed[path] += 1
-      this.state.progress[path] = 0
-      return true
+    if (!tier) {
+      // Defensive: active path got maxed out from under us
+      this.state.activePath = null
+      this.state.activeProgress = 0
+      return null
     }
-    return false
+    this.state.activeProgress += dtSeconds
+    if (this.state.activeProgress >= tier.researchSeconds) {
+      this.state.completed[path] += 1
+      this.state.activePath = null
+      this.state.activeProgress = 0
+      return tier
+    }
+    return null
   }
 
   /** Passive bonuses derived from completed tiers */
