@@ -108,11 +108,6 @@ interface GameState {
   techUi: TechUiView
   sound: SoundSystem
 
-  /** Units that should be rendered (subset of entities) */
-  visibleUnitIds: Set<string>
-  visibleBuildingIds: Set<string>
-  visibleResourceNodes: Set<string>
-
   /* ===== MUTATORS (actions) ====================================== */
 
   addUnit: (opts?: Partial<Unit>) => string
@@ -236,9 +231,6 @@ export function createGameStore(storage?: StorageLike) {
     rallyMode: null,
     controlGroups: {},
     cameraFocus: null,
-    visibleUnitIds: new Set(),
-    visibleBuildingIds: new Set(),
-    visibleResourceNodes: new Set(),
 
     // ---- Mutators ------------------------------------------------
 
@@ -271,7 +263,6 @@ export function createGameStore(storage?: StorageLike) {
       set((state) => {
         const next = { ...state }
         next.entitiesById.set(id, unit)
-        if (!next.visibleUnitIds.has(id)) next.visibleUnitIds.add(id)
         return next
       })
       return id
@@ -281,7 +272,6 @@ export function createGameStore(storage?: StorageLike) {
       set((state) => {
         state.entitiesById.delete(id)
         state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
-        state.visibleUnitIds.delete(id)
         return state
       })
     },
@@ -387,7 +377,6 @@ export function createGameStore(storage?: StorageLike) {
         if (dead) {
           state.entitiesById.delete(id)
           state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
-          state.visibleUnitIds.delete(id)
         }
         return state
       })
@@ -517,7 +506,6 @@ export function createGameStore(storage?: StorageLike) {
 
       set((state) => {
         state.entitiesById.set(id, building)
-        state.visibleBuildingIds.add(id)
         if (opts.buildingType === 'towncenter') {
           winConditionSystem.markTownCenterOwned(opts.faction ?? ('player_1' as FactionValue))
         }
@@ -542,7 +530,6 @@ export function createGameStore(storage?: StorageLike) {
       }
       set((state) => {
         state.entitiesById.set(id, node)
-        state.visibleResourceNodes.add(id)
         return state
       })
       return id
@@ -892,8 +879,6 @@ export function createGameStore(storage?: StorageLike) {
           set((state) => {
             state.entitiesById.delete(deadId)
             state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
-            state.visibleUnitIds.delete(deadId)
-            state.visibleBuildingIds.delete(deadId)
             return state
           })
         },
