@@ -401,6 +401,91 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
   await page.keyboard.press('p')
 })
 
+test('box-select drag selects player units in the rectangle; shift adds (#9)', async ({ page }) => {
+  await page.goto('/')
+  await snapshot(page)
+  await page.keyboard.press('p') // pause: frozen unit positions
+  expect((await snapshot(page)).phase).toBe('paused')
+
+  // Two player units and their screen positions.
+  const pts = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const out: { id: string; x: number; z: number }[] = []
+    s.entitiesById.forEach((e, id) => {
+      if (e.type === 'unit' && e.faction === 'player_1' && e.position) {
+        out.push({ id, x: e.position.x, z: e.position.z })
+      }
+    })
+    return out
+  })
+  expect(pts.length).toBeGreaterThanOrEqual(2)
+
+  const getSelection = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+      return w.__rts!.store.getState().selection!.selectedUnitIds
+    })
+  const clearSelection = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+      w.__rts!.store.getState().selectUnits?.([])
+    })
+  const overlay = page.locator('[data-testid="box-select-overlay"]')
+
+  // --- Drag a rectangle around both units -> both selected ---
+  const p1 = await project(page, pts[0].x, 0.4, pts[0].z)
+  const p2 = await project(page, pts[1].x, 0.4, pts[1].z)
+  const box = await page.locator('canvas').boundingBox()
+  const rx1 = box!.x + Math.min(p1.x, p2.x) - 25
+  const ry1 = box!.y + Math.min(p1.y, p2.y) - 25
+  const rx2 = box!.x + Math.max(p1.x, p2.x) + 25
+  const ry2 = box!.y + Math.max(p1.y, p2.y) + 25
+  await page.mouse.move(rx1, ry1)
+  await page.mouse.down()
+  await page.mouse.move(rx2, ry2, { steps: 6 })
+  await page.mouse.up()
+  expect((await getSelection()).sort()).toEqual([pts[0].id, pts[1].id].sort())
+
+  // --- Small drag (< threshold): no overlay, no box selection ---
+  await clearSelection()
+  const empty = await project(page, 25, 0, 25) // empty ground, no units within radius 4
+  const cx = box!.x + empty.x
+  const cy = box!.y + empty.y
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx + 3, cy + 3)
+  expect(await overlay.isVisible()).toBe(false)
+  await page.mouse.up()
+  expect(await getSelection()).toEqual([])
+
+  // --- Large drag shows the overlay while dragging ---
+  await clearSelection()
+  await page.mouse.move(rx1, ry1)
+  await page.mouse.down()
+  await page.mouse.move(rx1 + 60, ry1 + 60, { steps: 4 })
+  expect(await overlay.isVisible()).toBe(true)
+  await page.mouse.up()
+  expect(await overlay.isVisible()).toBe(false)
+
+  // --- Shift+drag adds to the existing selection ---
+  await clearSelection()
+  await clickWorld(page, pts[0].x, 0.4, pts[0].z) // select unit 1
+  expect(await getSelection()).toEqual([pts[0].id])
+  await page.keyboard.down('Shift')
+  await page.mouse.move(rx2, ry2)
+  await page.mouse.down()
+  await page.mouse.move(pts[1].x > pts[0].x ? rx1 : rx2, ry1, { steps: 4 })
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  const sel = await getSelection()
+  expect(sel).toContain(pts[0].id)
+  expect(sel).toContain(pts[1].id)
+
+  // Resume so later tests are not affected by the pause.
+  await page.keyboard.press('p')
+})
+
 test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('canvas')).toBeVisible()

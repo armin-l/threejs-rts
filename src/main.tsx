@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { gameStore } from './store/gameStore';
 import { UnitEntity } from './components/UnitEntity';
+import { BoxSelectController, BoxSelectOverlay, consumeClickSuppression } from './components/BoxSelect';
+import { SelectionRing } from './components/SelectionRing';
 import { BuildingEntity } from './components/BuildingEntity';
 import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
@@ -169,6 +171,9 @@ const Scene: React.FC = () => {
         position={[25, 0.01, 25]}
         onClick={(e) => {
           e.stopPropagation()
+          // #9: a drag-release must not re-run click selection — the box
+          // selection already applied on pointerup.
+          if (consumeClickSuppression()) return
           const store = gameStore.getState()
           if (store.buildMode) {
             store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
@@ -195,6 +200,8 @@ const Scene: React.FC = () => {
       {units.map((u) => (
         <React.Fragment key={u.id}>
           <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
+            // #9: swallow the click that follows a box-select drag release.
+            if (consumeClickSuppression()) return
             // #7: precise click selection; shift-click adds. Enemy units
             // cannot be selected (no commanding the enemy army).
             if (u.faction !== 'player_1') return
@@ -204,6 +211,9 @@ const Scene: React.FC = () => {
             // units, friends/neighbors are moved (resolveOrders decides).
             gameStore.getState().rightClickCommand({ kind: 'entity', id: u.id })
           }} />
+          {state.selection.selectedUnitIds.includes(u.id) && (
+            <SelectionRing position={[u.position.x, 0, u.position.z]} />
+          )}
           {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
           {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0.4, u.position.z]} unit={u} lift={1.4} />}
         </React.Fragment>
@@ -377,12 +387,14 @@ const App: React.FC = () => {
           <Scene />
           <OrbitCameraControl />
           <TestBridge />
+          <BoxSelectController />
         </Canvas>
       </CanvasErrorBoundary>
       <SettingsPanel />
       <BuildMenu />
       <TechPanel />
       <MatchLogPanel />
+      <BoxSelectOverlay />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
     </div>
   )

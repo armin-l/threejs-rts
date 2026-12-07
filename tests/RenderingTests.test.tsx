@@ -5,6 +5,7 @@ import { UnitEntity } from '../src/components/UnitEntity';
 import { BuildingEntity } from '../src/components/BuildingEntity';
 import { ResourceNode } from '../src/components/ResourceNode';
 import { GameWorldCanvas, GroundPlane, GridMap, generateSampleEntities } from '../src/components/GameWorld';
+import { SelectionRing } from '../src/components/SelectionRing';
 
 describe('Game World Rendering Tests', () => {
   describe('Entity Components', () => {
@@ -47,6 +48,14 @@ describe('Game World Rendering Tests', () => {
             widthSegments={16} 
             heightSegments={16} 
           />
+        </React.Suspense>
+      )).not.toThrow();
+    });
+
+    it('renders SelectionRing at the given position (#9)', () => {
+      expect(() => (
+        <React.Suspense fallback={null}>
+          <SelectionRing position={[3, 0, 7]} />
         </React.Suspense>
       )).not.toThrow();
     });
