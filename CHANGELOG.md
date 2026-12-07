@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Playwright E2E suite: `tests/e2e/gameplay.spec.ts` (5 tests — economy, settings panel, build-menu placement, spawn panel, pause) with a `window.__rts` test bridge (store access + world→screen projection) and a CI `e2e` job. Run locally with `npm run test:e2e`.
+- Playwright E2E suite: `tests/e2e/gameplay.spec.ts` (5 tests — economy, settings panel, build-menu placement, spawn panel, pause) with a `window.__rts` test bridge (store access + world→screen projection). Run locally with `npm run test:e2e`. A CI `e2e` job is prepared but not yet committed — the deploy token lacks the `workflow` scope required to push workflow files.
 - Accessibility: UI scaling up to 200% (Settings → Accessibility → UI Scale: 100/125/150/200%), applied to all DOM overlays (HUD, Build menu, Settings panel, Match log panel) via CSS zoom so layout and pointer hit-testing stay correct.
 - Accessibility: colorblind-safe status bar palette (Okabe-Ito: blue/orange/vermillion) for HP bars and gathering progress bars, toggleable in Settings → Accessibility.
 - Settings persistence for the new accessibility options (clamped/normalized through the existing `sanitizeSettings` storage seam).
