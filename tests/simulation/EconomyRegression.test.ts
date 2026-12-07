@@ -6,24 +6,41 @@
 
 import { describe, it, expect } from 'vitest'
 import { createGameStore } from '../../src/store/gameStore'
-import { simulate, seedSimWorld, type GameStore } from '../helpers/simClock'
-import type { Unit } from '../../src/types'
+import { simulate, seedSimWorld, findEntity, type GameStore } from '../helpers/simClock'
+import type { ResourceNode, Unit } from '../../src/types'
 
 describe('Economy regression (#1: gatherers froze after first deposit)', () => {
-  it('gatherers keep depositing over minutes instead of freezing', () => {
+  it('gatherers keep cycling gather → return → gather for minutes', () => {
     const store: GameStore = createGameStore()
     seedSimWorld(store)
 
-    simulate(store, 30)
-    const early = { ...store.getState().playerResources }
+    // Count distinct "entered returning" transitions per unit. The freeze
+    // bug ended every cycle after the first deposit (units stuck in a
+    // phantom 'attacking'), so a healthy economy shows many cycles.
+    // Measured via action transitions, not resource totals — resource
+    // growth is confounded by the separate tech-drain bug (#2).
+    let cycles = 0
+    const wasReturning = new Set<string>()
+    simulate(store, 120, {
+      onTick: (state) => {
+        for (const e of state.entitiesById.values()) {
+          if (e.type !== 'unit') continue
+          const u = e as Unit
+          if (u.action === 'returning') {
+            if (!wasReturning.has(u.id)) {
+              cycles++
+              wasReturning.add(u.id)
+            }
+          } else {
+            wasReturning.delete(u.id)
+          }
+        }
+      },
+    })
 
-    simulate(store, 90)
-    const late = store.getState().playerResources
-
-    // Both economies must keep growing well past the first deposit (~15s).
-    expect(late.gold).toBeGreaterThan(early.gold)
-    expect(late.wood).toBeGreaterThan(early.wood)
-    expect(late.gold + late.wood).toBeGreaterThan(100)
+    // Cycle ≈ 12.6s (gather 10s + two short walks) → ~9 per worker in 120s.
+    // The frozen bug produced ≤2 (first cycle only).
+    expect(cycles).toBeGreaterThanOrEqual(8)
   })
 
   it('no gatherer ends up stuck in a phantom attack order', () => {
@@ -35,5 +52,30 @@ describe('Economy regression (#1: gatherers froze after first deposit)', () => {
       (e) => e.type === 'unit' && (e as Unit).action === 'attacking',
     )
     expect(attackers).toHaveLength(0)
+  })
+})
+
+describe('Gathering regression (#4: yield was per-tick, not per-second)', () => {
+  it('a lone gatherer yields rate×time regardless of tick rate', () => {
+    const run = (tickMs: number): number => {
+      const st: GameStore = createGameStore()
+      seedSimWorld(st)
+      const worker = findEntity<Unit>(st, (e) => e.type === 'unit' && e.unitType === 'worker')
+      const node = findEntity<ResourceNode>(st, (e) => e.type === 'resource_node' && e.resourceType === 'gold')
+      // Park the worker at the node and straight into gathering so only the
+      // yield rate matters — no walking, no deposit cycle within the window.
+      worker.position = { ...node.position }
+      worker.action = 'gathering'
+      simulate(st, 3, { tickMs })
+      return worker.inventory.gold
+    }
+
+    const slow = run(1000 / 30)
+    const fast = run(1000 / 60)
+    // Framerate independence: 30fps and 60fps must yield the same gold…
+    expect(slow).toBeCloseTo(fast, 3)
+    // …and the absolute rate: 3s × 2 gold/s = 6 (not the capped 20 of the
+    // old per-tick rate).
+    expect(fast).toBeCloseTo(6, 3)
   })
 })

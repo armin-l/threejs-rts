@@ -259,9 +259,9 @@ describe('GatheringSystem', () => {
     const gathered: Array<[string, number]> = []
     new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
       gathered.push([res, amt])
-    })
+    }, 1)
 
-    expect(gathered).toContainEqual(['gold', 5])
+    expect(gathered).toContainEqual(['gold', 2])
     expect(gathered).toContainEqual(['wood', 2])
   })
 
@@ -275,7 +275,7 @@ describe('GatheringSystem', () => {
     const gathered: Array<[string, number]> = []
     new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
       gathered.push([res, amt])
-    })
+    }, 1)
     expect(gathered.length).toBe(0)
   })
 
@@ -290,8 +290,8 @@ describe('GatheringSystem', () => {
     new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (unit, res, amt) => {
       if (res === 'gold') unit.inventory.gold += amt
       else unit.inventory.wood += amt
-    })
-    expect(u.inventory.gold).toBe(5)
+    }, 1)
+    expect(u.inventory.gold).toBe(2)
     expect(u.inventory.wood).toBe(0)
   })
 
@@ -310,8 +310,32 @@ describe('GatheringSystem', () => {
       if (take <= 0) return
       unit.inventory.gold += take
       if (unit.inventory.wood + unit.inventory.gold >= unit.maxInventoryCapacity) transitioned = true
-    })
+    }, 1)
     expect(transitioned).toBe(true)
     expect(u.inventory.gold).toBe(20)
+  })
+
+  it('scales yield by dt — half a second yields rate/2, not the flat rate (#4)', () => {
+    const units = new Map<string, Unit>()
+    units.set('u1', {
+      id: 'u1', type: 'unit', unitType: 'worker', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    })
+    units.set('u2', {
+      id: 'u2', type: 'unit', unitType: 'lumberjack', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    })
+
+    const gathered: Array<[string, number]> = []
+    // 4th arg (dt) does not exist yet — this test is the RED phase of #4.
+    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
+      gathered.push([res, amt])
+    }, 0.5)
+
+    // worker 2 gold/s and lumberjack 2 wood/s × 0.5s = 1 each
+    expect(gathered).toContainEqual(['gold', 1])
+    expect(gathered).toContainEqual(['wood', 1])
   })
 })

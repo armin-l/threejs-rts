@@ -613,7 +613,8 @@ export function createGameStore(storage?: StorageLike) {
       const s = get()
       gatheringSystem.tick(s.entitiesById, s.playerResources, (u, res, amt) => {
         const room = u.maxInventoryCapacity - (u.inventory.wood + u.inventory.gold)
-        const take = Math.min(amt + techSystem.bonuses().gatherRateBonus, room)
+        // Tech bonus is per second too (#4), on the same dt basis.
+        const take = Math.min(amt + techSystem.bonuses().gatherRateBonus * dt, room)
         if (take <= 0) return
         if (res === 'gold') u.inventory.gold += take
         else u.inventory.wood += take
@@ -630,7 +631,7 @@ export function createGameStore(storage?: StorageLike) {
             else get().gatherWood(take)
           }
         }
-      })
+      }, dt)
 
       // 2b) Tech research: advance the active path toward its next tier
       for (const path of ['economy', 'military', 'defense'] as const) {
