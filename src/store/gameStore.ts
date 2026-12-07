@@ -560,7 +560,9 @@ export function createGameStore(storage?: StorageLike) {
       const prev = get()
       if (prev.phaseConfig.phase === 'gameover') return
       if (prev.phaseConfig.phase === 'paused') return
-      const dt = Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016)
+      // dt clamped to [16ms, 100ms]: a long stall (tab switch, GC pause)
+      // must not teleport units or fast-forward the whole simulation (#6).
+      const dt = Math.min(Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016), 0.1)
 
       // 1) Movement: advance every moving unit along its path
       for (const e of prev.entitiesById.values()) {
