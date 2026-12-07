@@ -7,7 +7,7 @@
 // The store handles actual spawning; this system makes decisions.
 // ============================================================
 
-import type { Unit, Building, BaseEntity, FactionValue } from '../types'
+import type { Unit, Building, BaseEntity, FactionValue, BuildingTypeValue } from '../types'
 import { UNIT_COMBAT_STATS } from './CombatSystem'
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
@@ -22,6 +22,21 @@ const BUILD_TIME: Record<Difficulty, number> = {
   hard: 10,
 }
 
+/** Seconds between AI expansions (#14), per difficulty. */
+const EXPANSION_INTERVAL: Record<Difficulty, number> = {
+  easy: 90,
+  normal: 60,
+  hard: 30,
+}
+
+/** What the AI builds next, indexed by (its building count − 1). */
+const EXPANSION_CYCLE: BuildingTypeValue[] = [
+  'barracks', 'watchtower', 'barracks', 'watchtower', 'bow_caserne', 'watchtower',
+]
+
+/** Hard cap on AI buildings incl. the starting town center (#14). */
+export const AI_BUILDING_CAP = 6
+
 /** Combat damage multiplier per difficulty (applied to AI units' attackDamage) */
 const DAMAGE_MULT: Record<Difficulty, number> = {
   easy: 0.7,
@@ -32,10 +47,30 @@ const DAMAGE_MULT: Record<Difficulty, number> = {
 export class AISystem {
   readonly faction: FactionValue
   readonly difficulty: Difficulty
+  private expansionTimer = 0
 
   constructor(difficulty: Difficulty = 'normal', faction: FactionValue = 'neutral_ai') {
     this.difficulty = difficulty
     this.faction = faction
+  }
+
+  /** Next building the AI wants, or null if not due / at cap (#14).
+   *  Advances the internal timer by `dt` seconds; call `confirmBuild()`
+   *  once the store actually placed the building. */
+  planNextBuilding(entities: Map<string, BaseEntity>, dt: number): BuildingTypeValue | null {
+    let aiBuildings = 0
+    for (const e of entities.values()) {
+      if (e.type === 'building' && e.faction === this.faction) aiBuildings++
+    }
+    if (aiBuildings >= AI_BUILDING_CAP) return null
+    this.expansionTimer += dt
+    if (this.expansionTimer < EXPANSION_INTERVAL[this.difficulty]) return null
+    return EXPANSION_CYCLE[Math.min(aiBuildings - 1, EXPANSION_CYCLE.length - 1)]
+  }
+
+  /** Reset the expansion timer after a successful build (#14). */
+  confirmBuild(): void {
+    this.expansionTimer = 0
   }
 
   /** Enqueue one unit at each idle AI production building. */

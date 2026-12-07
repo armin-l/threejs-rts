@@ -48,8 +48,12 @@ describe('Economy regression (#1: gatherers froze after first deposit)', () => {
     seedSimWorld(store)
     simulate(store, 120)
 
+    // Only player units matter here: since #14 the AI expands, spawns
+    // warriors and sends them at the player — those are legitimately
+    // 'attacking'. The regression was about *gatherers* freezing in a
+    // phantom attack order after their first deposit.
     const attackers = [...store.getState().entitiesById.values()].filter(
-      (e) => e.type === 'unit' && (e as Unit).action === 'attacking',
+      (e) => e.type === 'unit' && e.faction === 'player_1' && (e as Unit).action === 'attacking',
     )
     expect(attackers).toHaveLength(0)
   })

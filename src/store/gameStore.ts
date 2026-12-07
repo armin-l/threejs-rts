@@ -897,6 +897,31 @@ export function createGameStore(storage?: StorageLike) {
       aiSystem.enqueueProduction(prev.entitiesById)
       aiSystem.tick(prev.entitiesById)
 
+      // 4b) AI expansion (#14): occasionally place a building near its TC.
+      // addBuilding runs the placement guard, so water/mountain cells are
+      // rejected; the timer only resets on a successful build.
+      const plannedType = aiSystem.planNextBuilding(prev.entitiesById, dt)
+      if (plannedType) {
+        const aiTc = [...get().entitiesById.values()].find(
+          (e) =>
+            e.type === 'building' &&
+            e.faction === aiSystem.faction &&
+            (e as Building).buildingType === 'towncenter',
+        )
+        if (!aiTc) {
+          aiSystem.confirmBuild() // no TC to expand from — don't stall the timer
+        } else {
+          const spot = placementSystem.nearestFreeSpot(aiTc.position)
+          const builtId = spot
+            ? get().addBuilding({ buildingType: plannedType, position: spot, faction: aiSystem.faction })
+            : null
+          if (builtId) {
+            aiSystem.confirmBuild()
+            // addBuilding already logs 'building_placed' for the entity.
+          }
+        }
+      }
+
       // 5) Production: advance queues and spawn completed units
       for (const e of Array.from(get().entitiesById.values())) {
         if (e.type !== 'building') continue

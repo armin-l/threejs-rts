@@ -38,6 +38,21 @@ export class PlacementSystem {
     return true
   }
 
+  /** Nearest free (passable, unoccupied) cell around `center`, scanned
+   *  in square rings r = 1..maxRadius (#14 AI expansions). */
+  nearestFreeSpot(center: Vector3, maxRadius = 10): Vector3 | null {
+    for (let r = 1; r <= maxRadius; r++) {
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
+          const pos = { x: center.x + dx, y: center.y, z: center.z + dz }
+          if (this.canPlace(pos)) return pos
+        }
+      }
+    }
+    return null
+  }
+
   /** Remove a building: free its cells again */
   remove(buildingId: string): void {
     this.pathfinder.unblockCells(buildingId)
