@@ -579,6 +579,10 @@ export function createGameStore(storage?: StorageLike) {
             matchLogSystem.addEntityEvent('deposit', u, `deposited ${carried} resources`)
           }
           const node = prev.entitiesById.get(u.targetNodeId ?? '')
+          // Clear the stale base target (#1): keeping targetId = base.id made
+          // the unit re-enter 'attacking' the moment its new move order ended,
+          // freezing the whole economy after the first deposit.
+          u.targetId = undefined
           if (node && node.type === 'resource_node') {
             u.target = { ...node.position }
             u.path = basePathfinder.findPath(u.position, node.position)
@@ -616,7 +620,6 @@ export function createGameStore(storage?: StorageLike) {
           if (base) {
             const approach = nearestPassableCell(basePathfinder, base.position) ?? base.position
             u.target = { ...approach }
-            u.targetId = base.id
             u.path = basePathfinder.findPath(u.position, approach)
             u.action = 'returning'
           } else {
