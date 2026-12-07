@@ -172,6 +172,17 @@ describe('AStarPathfinder', () => {
     const path = pf.findPath(pos(0, 0), pos(0, 5))
     expect(path.length).toBeGreaterThan(1)
   })
+
+  it('toPublic exposes a live grid view (regression: getter lost `this`)', () => {
+    const pub = pf.toPublic()
+    expect(pub.grid.length).toBe(10)
+    expect(pub.grid[0][0]).toBe(true)
+    expect(pub.gridSize).toBe(10)
+    expect(pub.cellSize).toBe(1)
+    // Mutations after toPublic() must be visible through the public view.
+    pf.blockCells('b1', 3, 3, 3, 3)
+    expect(pub.grid[3][3]).toBe(false)
+  })
 })
 
 describe('PlacementSystem', () => {

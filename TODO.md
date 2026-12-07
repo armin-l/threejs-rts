@@ -47,9 +47,10 @@
 
 **Beta Gesamtfortschritt:** ██████████ 100% — Spiel-Log/Replay, Zoom-Bounds und Performance-Benchmark sind umgesetzt (Playwright-E2E bleibt offen, gehört aber zu P3)
 
-## Version P3 — Release Candidate v1.0 [🟡 60%] (Scope reduziert)
+## Version P3 — Release Candidate v1.0 [🟡 90%] (Scope reduziert)
 
-- [ ] **Balancing Pass** — OFFEN (keine Playtest-Daten)
+- [ ] **Balancing Pass** — TEILWEISE (KI-Pacing rebalanced: Build-Time easy/normal/hard 30/20/10s statt 20/10/5s; Win-Condition-Härtung verhindert Instant-Game-Over). Restlich blockiert auf Playtest-Daten
+- [x] **Playwright E2E** ✓ — `playwright.config.ts` + `tests/e2e/gameplay.spec.ts` (5 Tests: Economy, Settings-Panel, Build-Menu-Platzierung, Spawn-Panel, Pause); Test-Bridge `window.__rts` (Store + world→screen-Projektion) in `main.tsx`; CI-Job `e2e` in `ci.yml`. 5/5 grün, 141/141 Unit-Tests
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time **und Kampf-Damage-Multiplier 0.7/1.0/1.3** — `DAMAGE_MULT` wird beim Targeting auf `attackDamage` angewandt; Tests ✓)
 - [x] Settings Menu (Grafik + Keybindings + Accessibility) — `src/systems/SettingsSystem.ts` (pure logic + mockable `StorageLike` seam: quality presets, graphics flags antialias/shadows/showGrid/showHPBars, keybindings, sound volume/mute, accessibility uiScale/colorblindPalette, `normalizeKey`/`clampVolume`/`clampUiScale`/`normalizePalette`/`effectiveGraphics`/`sanitizeSettings`/`resolveBinding`/`keybindingConflicts`); thin React panel `src/components/SettingsPanel.tsx`; wired into `gameStore` (settings actions + `handleKey` + paused-phase guard in `tickTurn`); `main.tsx` keydown listener + graphics flags applied to Canvas/GridMap/HPBar. 28 Tests ✓ (`tests/SettingsTests.test.tsx`)
 - [x] README mit Installationsanleitung + Controls ✓ (committed + pushed 2026-12-02, commit 724aa96b)
@@ -59,7 +60,7 @@
 - [x] Bug Tracker Cleanup ✓ (alle BUG-001..007 triagiert als fixed)
 - ~~Map Editor, Achievements, Tutorial, i18n~~ — DROPPED
 
-**RC Gesamtfortschritt:** ██████░░░░ 60% (offen: Balancing Pass [blockiert auf Playtest-Daten], Playwright-E2E)
+**RC Gesamtfortschritt:** █████████░ 90% (offen: Balancing Pass restlich [blockiert auf Playtest-Daten]; E2E + Accessibility + CI erledigt)
 
 ## Bug Tracker (nur reale, verifizierte Bugs)
 
@@ -72,6 +73,11 @@
 | BUG-005 | Canvas-Import in GameWorld fehlte | High | 🟢 Fixed 2026-12-01 | MVP |
 | BUG-006 | Duplicate OrbitControls-Dateien (identisch) | Low | 🟢 Fixed 2026-12-01 | MVP |
 | BUG-007 | Tests testen nur Rendering (renderToString), keine Pathfinding-/Store-Tests | Medium | 🟢 Fixed 2026-12-02 — `tests/SystemsTests.test.ts` deckt A*, Placement, Movement, Gathering, TechTree, Terrain, Selection ab (29 Tests); zusätzlich CombatTests (10), AISystemTests (8), SoundTests (4), TooltipTests (4) | Alpha |
+| BUG-008 | `phaseConfig` startete mit `'menu'`, obwohl es keinen Menü-Screen gibt → Pause-Keybinding war Dead Code | High | 🟢 Fixed 2026-12-07 — Init auf `'playing'`; E2E-Test deckt Pause ab | RC |
+| BUG-009 | Instant-Game-Over: KIstartete ohne Gebäude → `WinConditionSystem` siegte auf Tick 1 ("all enemy buildings destroyed"); KI hatte zudem keine Produktionsbasis | Critical | 🟢 Fixed 2026-12-07 — `everHadBuilding`-Historie in WinCondition + KI-Basis (TC + Barracks) deterministisch im seeded Terrain gesät; Regressionstests | RC |
+| BUG-010 | `AStarPathfinder.toPublic()`: Getter `grid` verlor `this` (Objekt-Literal) → `pathGrid.grid` immer `undefined` | High | 🟢 Fixed 2026-12-07 — Arrow-Closure auf Pathfinder; Regressionstest in SystemsTests | RC |
+| BUG-011 | Ground-Click-Plane (50×50) im Ursprung zentriert → deckte nur World −25..+25, hintere Map-Hälfte (0..50) nicht klickbar (Platzierung + Area-Select) | High | 🟢 Fixed 2026-12-07 — Plane auf Map-Zentrum (25, 25) verschoben; E2E-Platzierungstest deckt ab | RC |
+| BUG-012 | Keybinding-Guard verschluckte `,` (Settings) nach Fokus auf Checkbox → Panel ließ sich nicht mehr schließen | Medium | 🟢 Fixed 2026-12-07 — Guard blockt nur Text-Eingaben (TEXTAREA/contentEditable/text-inputs), Checkbox/Radio/Range/etc. passieren durch; E2E-Test deckt ab | RC |
 
 ## Design Decisions Log
 

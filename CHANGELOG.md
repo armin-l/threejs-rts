@@ -6,11 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Playwright E2E suite: `tests/e2e/gameplay.spec.ts` (5 tests — economy, settings panel, build-menu placement, spawn panel, pause) with a `window.__rts` test bridge (store access + world→screen projection) and a CI `e2e` job. Run locally with `npm run test:e2e`.
 - Accessibility: UI scaling up to 200% (Settings → Accessibility → UI Scale: 100/125/150/200%), applied to all DOM overlays (HUD, Build menu, Settings panel, Match log panel) via CSS zoom so layout and pointer hit-testing stay correct.
 - Accessibility: colorblind-safe status bar palette (Okabe-Ito: blue/orange/vermillion) for HP bars and gathering progress bars, toggleable in Settings → Accessibility.
 - Settings persistence for the new accessibility options (clamped/normalized through the existing `sanitizeSettings` storage seam).
-- Tests: 12 new tests covering the accessibility settings, palette logic, and panel rendering (139 total).
+- Tests: accessibility settings, palette logic, panel rendering, win-condition regression, `toPublic` live-view regression (141 total).
 - Repo hygiene: `node_modules` removed from git tracking (17k files committed before `.gitignore` existed).
+
+### Fixed
+- Instant game-over on match start: the AI faction spawned with no buildings, so the win condition ("all enemy buildings destroyed") triggered on tick 1. Win condition now tracks factions that ever had a building, and the AI gets a deterministic starting base (towncenter + barracks) in the seeded terrain.
+- Ground click plane was centered at the world origin but only half-covered the 0..50 map — clicks on the far half (building placement, area selection) did nothing. Plane re-centered on the map.
+- `AStarPathfinder.toPublic()` returned an object whose `grid` getter lost `this`, so `pathGrid.grid` was always `undefined`.
+- Game phase initialized to `'menu'` although no menu screen exists — the pause keybinding was dead code. Now starts in `'playing'`.
+- Keybinding handler swallowed keys while non-text inputs (checkboxes etc.) had focus — the settings panel could not be closed with `,` after toggling an option.
+- AI pacing rebalance: build times easy/normal/hard 30/20/10s (was 20/10/5s) — the old cadence let the AI rush the player before any defense could be queued.
 
 ## [0.1.0] - Beta / Release Candidate track
 

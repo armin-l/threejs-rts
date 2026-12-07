@@ -142,11 +142,15 @@ export class AStarPathfinder implements PublicPathGrid {
   get gridSnapshot(): boolean[][] { return this.grid.map(r => [...r]) }
 
   toPublic(): PublicPathGrid {
+    // Arrows capture `this` lexically — an object-literal getter would
+    // rebind `this` to the literal itself (regression: grid -> undefined).
+    const liveGrid = () => this.gridSnapshot
+    const liveObstacles = () => new Map(this.obstacles)
     return Object.freeze({
-      get grid() { return this.gridSnapshot },
+      get grid() { return liveGrid() },
       gridSize: this.config.gridSize,
       cellSize: this.config.cellSize,
-      obstacles: new Map(this.obstacles),
+      get obstacles() { return liveObstacles() },
     }) as unknown as PublicPathGrid
   }
 

@@ -12,10 +12,14 @@ import { UNIT_COMBAT_STATS } from './CombatSystem'
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
 
+// Production tempo per difficulty. Tuned so the first AI attack wave
+// arrives late enough for a player to queue a defending army (player
+// units build in 10s); a 10s AI cadence wiped out passive players in
+// under a minute on the default difficulty.
 const BUILD_TIME: Record<Difficulty, number> = {
-  easy: 20,
-  normal: 10,
-  hard: 5,
+  easy: 30,
+  normal: 20,
+  hard: 10,
 }
 
 /** Combat damage multiplier per difficulty (applied to AI units' attackDamage) */

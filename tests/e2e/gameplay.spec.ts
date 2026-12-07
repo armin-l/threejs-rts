@@ -1,0 +1,258 @@
+// ============================================================
+// Three.js RTS Game — Playwright E2E tests
+// Drives the real app (vite dev server + headless Chrome) through
+// the DOM UI and the window.__rts test bridge (store + projector).
+// ============================================================
+
+import { test, expect, type Page } from '@playwright/test'
+
+// ---- Test-bridge typings (mirrors RtsDebugBridge in main.tsx) ----
+
+interface EntityLike {
+  type: string
+  buildingType?: string
+}
+
+interface StateLike {
+  playerResources: { wood: number; gold: number }
+  phaseConfig: { phase: string }
+  buildMode: string | null
+  settingsOpen: boolean
+  entitiesById: Map<string, EntityLike>
+  settings: { settings: { graphics: { showGrid: boolean } } }
+  pathGrid: { grid: boolean[][]; cellSize: number; gridSize: number }
+}
+
+interface Snapshot {
+  wood: number
+  gold: number
+  phase: string
+  buildMode: string | null
+  settingsOpen: boolean
+  showGrid: boolean
+  buildings: { id: string; type: string }[]
+  unitCount: number
+}
+
+async function snapshot(page: Page): Promise<Snapshot> {
+  // The R3F canvas mounts asynchronously (WebGL init); the test bridge is
+  // only attached once the scene graph is up. Wait for it instead of racing.
+  await page.waitForFunction(
+    () => !!(window as unknown as { __rts?: unknown }).__rts,
+    undefined,
+    { timeout: 20_000 },
+  )
+  return page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { getState(): StateLike } }
+    }
+    const bridge = w.__rts
+    if (!bridge) throw new Error('test bridge (window.__rts) missing')
+    const s = bridge.store.getState()
+    const buildings: { id: string; type: string }[] = []
+    let unitCount = 0
+    s.entitiesById.forEach((e, id) => {
+      if (e.type === 'building') buildings.push({ id, type: e.buildingType ?? '' })
+      else if (e.type === 'unit') unitCount += 1
+    })
+    return {
+      wood: Math.floor(s.playerResources.wood),
+      gold: Math.floor(s.playerResources.gold),
+      phase: s.phaseConfig.phase,
+      buildMode: s.buildMode,
+      settingsOpen: s.settingsOpen,
+      showGrid: s.settings.settings.graphics.showGrid,
+      buildings,
+      unitCount,
+    }
+  })
+}
+
+/** Project a world position to viewport coordinates via the test bridge. */
+async function project(page: Page, x: number, y: number, z: number) {
+  await page.waitForFunction(
+    () => !!(window as unknown as { __rts?: unknown }).__rts,
+    undefined,
+    { timeout: 20_000 },
+  )
+  return page.evaluate(
+    ([px, py, pz]) => {
+      const w = window as unknown as {
+        __rts?: { project(x: number, y: number, z: number): { x: number; y: number } }
+      }
+      if (!w.__rts) throw new Error('test bridge (window.__rts) missing')
+      return w.__rts.project(px, py, pz)
+    },
+    [x, y, z] as const,
+  )
+}
+
+/** Click a world position on the 3D canvas. */
+async function clickWorld(page: Page, x: number, y: number, z: number) {
+  const pt = await project(page, x, y, z)
+  const box = await page.locator('canvas').boundingBox()
+  if (!box) throw new Error('canvas not found')
+  await page.mouse.click(box.x + pt.x, box.y + pt.y)
+}
+
+/** Find a free (passable, unoccupied) pathfinding cell near map center. */
+function findFreeCell(grid: boolean[][]): { r: number; c: number } {
+  const n = grid.length
+  const mid = Math.floor(n / 2)
+  for (let radius = 0; radius < n; radius++) {
+    for (let dr = -radius; dr <= radius; dr++) {
+      for (let dc = -radius; dc <= radius; dc++) {
+        if (Math.max(Math.abs(dr), Math.abs(dc)) !== radius) continue
+        const r = mid + dr
+        const c = mid + dc
+        if (r >= 0 && r < n && c >= 0 && c < n && grid[r][c]) return { r, c }
+      }
+    }
+  }
+  throw new Error('no free cell found on pathfinding grid')
+}
+
+// ---- Tests -------------------------------------------------------
+
+test('boots into a running match with a working economy', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+
+  // Game auto-starts (no menu screen); pause would be dead code otherwise.
+  const initial = await snapshot(page)
+  expect(initial.phase).toBe('playing')
+  expect(initial.unitCount).toBeGreaterThanOrEqual(2)
+  await expect(page.locator('#rts-hud-overlay')).toBeVisible()
+
+  // Seeded worker + lumberjack gather and deposit -> resources grow.
+  await expect
+    .poll(async () => (await snapshot(page)).wood + (await snapshot(page)).gold, {
+      timeout: 45_000,
+      message: 'resources should accumulate from gathering',
+    })
+    .toBeGreaterThan(0)
+})
+
+test('settings panel opens via keybinding and toggles graphics', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+
+  // ',' is the default settings binding.
+  await page.keyboard.press(',')
+  await expect(page.locator('#rts-settings-panel')).toBeVisible()
+  expect((await snapshot(page)).settingsOpen).toBe(true)
+
+  // Toggle the grid flag off through the labeled checkbox.
+  const gridBox = page.getByLabel('showGrid')
+  await expect(gridBox).toBeChecked()
+  await gridBox.uncheck()
+  expect((await snapshot(page)).showGrid).toBe(false)
+
+  // Close again with the same key.
+  await page.keyboard.press(',')
+  await expect(page.locator('#rts-settings-panel')).toBeHidden()
+  expect((await snapshot(page)).settingsOpen).toBe(false)
+})
+
+test('build menu places a mill once resources are affordable', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.waitForFunction(
+    () => !!(window as unknown as { __rts?: unknown }).__rts,
+    undefined,
+    { timeout: 20_000 },
+  )
+
+  // Pause freezes the economy, then grant the mill cost directly through
+  // the test bridge: this test verifies the build-menu/placement flow and
+  // exact cost deduction, not economy pacing (gathering drift and the AI
+  // rush would otherwise make resource assertions non-deterministic).
+  await page.keyboard.press('p')
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { setState(p: { playerResources: { wood: number; gold: number } }): void } }
+    }
+    w.__rts!.store.setState({ playerResources: { wood: 100, gold: 50 } })
+  })
+
+  const before = await snapshot(page)
+  expect(before.phase).toBe('paused')
+  expect(before.wood).toBe(100)
+  expect(before.gold).toBe(50)
+
+  await page.getByRole('button', { name: /^mill/ }).click()
+  await expect(page.getByText(/Placing: mill/)).toBeVisible()
+  expect((await snapshot(page)).buildMode).toBe('mill')
+
+  // Click a free cell near map center on the ground plane.
+  const grid = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    return w.__rts!.store.getState().pathGrid.grid
+  })
+  const cell = findFreeCell(grid)
+  const cellSize = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    return w.__rts!.store.getState().pathGrid.cellSize
+  })
+  const wx = cell.c * cellSize + cellSize / 2
+  const wz = cell.r * cellSize + cellSize / 2
+  await clickWorld(page, wx, 0, wz)
+
+  // Building placed, cost deducted exactly (economy frozen), mode cleared.
+  const after = await snapshot(page)
+  expect(after.buildings.some((b) => b.type === 'mill')).toBe(true)
+  expect(after.buildings.length).toBe(before.buildings.length + 1)
+  expect(after.wood).toBe(before.wood - 25)
+  expect(after.gold).toBe(before.gold - 15)
+  expect(after.buildMode).toBeNull()
+})
+
+test('selecting the barracks opens the spawn panel; queueing a warrior spawns a unit', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+
+  const unitsBefore = (await snapshot(page)).unitCount
+
+  // Seeded barracks sits at (32, 0, 24); click its mesh to select it.
+  await clickWorld(page, 32, 1, 24)
+
+  // SpawnPanel (drei <Html>) appears with the warrior button.
+  const warriorBtn = page.getByRole('button', { name: '+warrior' })
+  await expect(warriorBtn).toBeVisible({ timeout: 10_000 })
+  await warriorBtn.click()
+
+  // Queue shows the pending item …
+  await expect(page.getByText(/Queue: warrior/)).toBeVisible()
+
+  // … and after the build time the unit actually spawns.
+  await expect
+    .poll(async () => (await snapshot(page)).unitCount, {
+      timeout: 30_000,
+      message: 'warrior should spawn after production completes',
+    })
+    .toBeGreaterThan(unitsBefore)
+})
+
+test('pause key freezes the simulation and resumes it', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+
+  await page.keyboard.press('p')
+  expect((await snapshot(page)).phase).toBe('paused')
+
+  const frozen = (await snapshot(page)).wood + (await snapshot(page)).gold
+  await page.waitForTimeout(1500)
+  const stillFrozen = (await snapshot(page)).wood + (await snapshot(page)).gold
+  expect(stillFrozen).toBe(frozen)
+
+  await page.keyboard.press('p')
+  expect((await snapshot(page)).phase).toBe('playing')
+
+  // Economy runs again once unpaused.
+  await expect
+    .poll(async () => {
+      const s = await snapshot(page)
+      return s.wood + s.gold
+    }, { timeout: 30_000 })
+    .toBeGreaterThan(frozen)
+})

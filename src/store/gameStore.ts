@@ -178,7 +178,10 @@ export function createGameStore(storage?: StorageLike) {
     playerResources: { wood: 0, gold: 0 },
     selection: { selectedUnitIds: [] },
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
-    phaseConfig: { phase: 'menu' as const },
+    // Game auto-starts on load (no menu screen exists); 'menu' phase is
+    // reserved for a future start screen. Starting at 'menu' made the pause
+    // keybinding dead code (it only toggles playing <-> paused).
+    phaseConfig: { phase: 'playing' as const },
     pathGrid: basePathfinder.toPublic(),
     terrain,
     tech: techSystem,

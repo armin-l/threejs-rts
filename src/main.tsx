@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
+import { Canvas, useThree } from '@react-three/fiber';
 import { gameStore } from './store/gameStore';
 import { UnitEntity } from './components/UnitEntity';
 import { BuildingEntity } from './components/BuildingEntity';
@@ -21,6 +22,57 @@ import type { Building, Unit } from './types';
 // ============================================================
 // Seed the world: buildings, resource nodes, and a few units
 // ============================================================
+
+/** Farthest passable terrain cell from (px, pz) — deterministic via the
+ *  seeded terrain generator. Used to place the AI base across the map. */
+function findFarPassableCell(
+  terrain: { snapshot(): { passable: boolean }[][] },
+  px: number,
+  pz: number,
+): { x: number; y: number; z: number } | null {
+  const cells = terrain.snapshot()
+  let best: { x: number; y: number; z: number } | null = null
+  let bestD = -1
+  for (let r = 0; r < cells.length; r++) {
+    for (let c = 0; c < cells[r].length; c++) {
+      if (!cells[r][c].passable) continue
+      const d = Math.hypot(c - px, r - pz)
+      if (d > bestD) {
+        bestD = d
+        best = { x: c, y: 0, z: r }
+      }
+    }
+  }
+  return bestD >= 15 ? best : null
+}
+
+/** Passable cell within [minD, maxD] of (cx, cz), preferring cells closest
+ *  to minD (so the AI barracks sits near its town center). */
+function findPassableCellNear(
+  terrain: { snapshot(): { passable: boolean }[][] },
+  cx: number,
+  cz: number,
+  minD: number,
+  maxD: number,
+): { x: number; y: number; z: number } | null {
+  const cells = terrain.snapshot()
+  let best: { x: number; y: number; z: number } | null = null
+  let bestScore = Infinity
+  for (let r = 0; r < cells.length; r++) {
+    for (let c = 0; c < cells[r].length; c++) {
+      if (!cells[r][c].passable) continue
+      const d = Math.hypot(c - cx, r - cz)
+      if (d < minD || d > maxD) continue
+      const score = Math.abs(d - minD)
+      if (score < bestScore) {
+        bestScore = score
+        best = { x: c, y: 0, z: r }
+      }
+    }
+  }
+  return best
+}
+
 function seedWorld() {
   const store = gameStore.getState()
   store.addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 } })
@@ -37,6 +89,17 @@ function seedWorld() {
   const node2 = gameStore.getState().entitiesById.get(woodNode)!
   gameStore.getState().moveUnit(u1, node1.position, goldNode)
   gameStore.getState().moveUnit(u2, node2.position, woodNode)
+
+  // AI base: without any buildings the win condition would instantly declare
+  // the player victorious, and AISystem would have nothing to produce from.
+  const aiTcSpot = findFarPassableCell(store.terrain, 16, 16)
+  if (aiTcSpot) {
+    store.addBuilding({ buildingType: 'towncenter', position: aiTcSpot, faction: 'neutral_ai' })
+    const aiBarracksSpot = findPassableCellNear(store.terrain, aiTcSpot.x, aiTcSpot.z, 2, 6)
+    if (aiBarracksSpot) {
+      store.addBuilding({ buildingType: 'barracks', position: aiBarracksSpot, faction: 'neutral_ai' })
+    }
+  }
 }
 
 // ============================================================
@@ -65,10 +128,12 @@ const Scene: React.FC = () => {
     <>
       <TerrainTiles terrain={state.terrain} />
       {state.settings.settings.graphics.showGrid && <GridMap />}
-      {/* Area selection: click ground selects units within radius */}
+      {/* Area selection: click ground selects units within radius.
+          Centered on the map (world spans 0..50) — an origin-centered plane
+          would only cover half the map and swallow clicks on the far side. */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.01, 0]}
+        position={[25, 0.01, 25]}
         onClick={(e) => {
           e.stopPropagation()
           const store = gameStore.getState()
@@ -116,6 +181,33 @@ const Scene: React.FC = () => {
   )
 }
 
+// ============================================================
+// Test bridge: exposes the store and a world->screen projector on
+// window.__rts so E2E tests (Playwright) can assert state and click
+// precise 3D positions. Harmless in production, no gameplay effect.
+// ============================================================
+interface RtsDebugBridge {
+  store: typeof gameStore
+  project: (x: number, y: number, z: number) => { x: number; y: number }
+}
+
+const TestBridge: React.FC = () => {
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  React.useEffect(() => {
+    const w = window as Window & { __rts?: RtsDebugBridge }
+    w.__rts = {
+      store: gameStore,
+      project: (x: number, y: number, z: number) => {
+        const v = new THREE.Vector3(x, y, z).project(camera)
+        return { x: (v.x * 0.5 + 0.5) * size.width, y: (-v.y * 0.5 + 0.5) * size.height }
+      },
+    }
+    return () => { delete w.__rts }
+  }, [camera, size])
+  return null
+}
+
 const App: React.FC = () => {
   const state = useStoreState()
   const settings = state.settings.settings
@@ -124,9 +216,19 @@ const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       // First genuine user gesture unlocks WebAudio (Chrome autoplay policy).
       gameStore.getState().sound.unlock()
-      // Don't hijack keystrokes while typing in the settings panel inputs
+      // Don't hijack keystrokes while typing into text-entry controls.
+      // Checkboxes/sliders/selects don't consume printable keys, so
+      // keybindings must keep working while they hold focus.
       const target = e.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return
+      if (target) {
+        const tag = target.tagName
+        const inputType = tag === 'INPUT' ? (target as HTMLInputElement).type : ''
+        const isTextEntry =
+          tag === 'TEXTAREA' ||
+          target.isContentEditable ||
+          (tag === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'submit', 'color', 'file'].includes(inputType))
+        if (isTextEntry) return
+      }
       gameStore.getState().handleKey(e.key)
     }
     const onPointer = () => gameStore.getState().sound.unlock()
@@ -143,6 +245,7 @@ const App: React.FC = () => {
       <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
         <Scene />
         <OrbitCameraControl />
+        <TestBridge />
       </Canvas>
       <SettingsPanel />
       <BuildMenu />

@@ -141,10 +141,22 @@ describe('WinConditionSystem', () => {
 
   it('wins when all enemy buildings are destroyed', () => {
     entities.set('p1', makeBuilding('p1', { x: 0, y: 0, z: 0 }, 'player_1'))
+    entities.set('ai', makeBuilding('ai', { x: 5, y: 0, z: 0 }, 'neutral_ai'))
+    // Both sides present -> match still running.
+    expect(win.evaluate(entities).winner).toBeNull()
+    // AI base wiped out -> player wins.
+    entities.delete('ai')
     expect(win.evaluate(entities)).toEqual({
       winner: 'player_1',
       reason: 'enemy_buildings_destroyed',
     })
+  })
+
+  it('does not win against a faction that never had any building', () => {
+    // A faction that never entered the game must not end the match the
+    // instant it loads (regression: instant VICTORY on tick 1).
+    entities.set('p1', makeBuilding('p1', { x: 0, y: 0, z: 0 }, 'player_1'))
+    expect(win.evaluate(entities).winner).toBeNull()
   })
 
   it('loses when own town center is destroyed but enemy still has buildings', () => {

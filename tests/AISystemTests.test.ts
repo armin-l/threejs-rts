@@ -32,14 +32,14 @@ describe('AISystem', () => {
     new AISystem('normal').enqueueProduction(entities)
     expect(b.productionQueue).toHaveLength(1)
     expect(b.productionQueue[0].unitTypeId).toBe('warrior')
-    expect(b.productionQueue[0].buildTimeSeconds).toBe(10)
+    expect(b.productionQueue[0].buildTimeSeconds).toBe(20)
   })
 
   it('difficulty controls build time', () => {
     const b = makeBarracks('b1', 'neutral_ai', { x: 5, y: 0, z: 5 })
     entities.set('b1', b)
     new AISystem('hard').enqueueProduction(entities)
-    expect(b.productionQueue[0].buildTimeSeconds).toBe(5)
+    expect(b.productionQueue[0].buildTimeSeconds).toBe(10)
   })
 
   it('does not double-enqueue while a queue is running', () => {

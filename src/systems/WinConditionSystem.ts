@@ -19,6 +19,10 @@ export class WinConditionSystem {
   /** Factions that have owned a town center at some point (historical). */
   private everHadTownCenter = new Set<FactionValue>()
 
+  /** Factions that have owned at least one building (historical). A faction
+   *  that never entered the game must not count as "destroyed". */
+  private everHadBuilding = new Set<FactionValue>()
+
   /** Register that a faction has owned a town center (called when one is built). */
   markTownCenterOwned(faction: FactionValue): void {
     this.everHadTownCenter.add(faction)
@@ -39,6 +43,7 @@ export class WinConditionSystem {
       if (e.type !== 'building') continue
       const b = e as Building
       buildingsByFaction.set(b.faction, (buildingsByFaction.get(b.faction) ?? 0) + 1)
+      this.everHadBuilding.add(b.faction)
       if (b.buildingType === TOWN_CENTER) {
         townCenters.push(b.faction)
         this.everHadTownCenter.add(b.faction)
@@ -48,11 +53,19 @@ export class WinConditionSystem {
     // Defeat: a faction's town center was destroyed (faction had buildings
     // registered but no town center remains) — only counts if the faction
     // still exists in the game (has other buildings) or had one before.
-    // Victory first: a faction still in the game while all opponents have no buildings
+    // Victory first: a faction still in the game while all opponents have no
+    // buildings. A faction that never had any building (e.g. placement of its
+    // base failed) is not "destroyed" — otherwise the match would end the
+    // instant it loads.
     for (const faction of factions) {
       if ((buildingsByFaction.get(faction) ?? 0) > 0) {
         const opponents = factions.filter((f) => f !== faction)
-        if (opponents.length > 0 && opponents.every((f) => (buildingsByFaction.get(f) ?? 0) === 0)) {
+        if (
+          opponents.length > 0 &&
+          opponents.every(
+            (f) => (buildingsByFaction.get(f) ?? 0) === 0 && this.everHadBuilding.has(f),
+          )
+        ) {
           return { winner: faction, reason: 'enemy_buildings_destroyed' }
         }
       }

@@ -69,6 +69,7 @@ export const SettingsPanel: React.FC = () => {
       <div style={ROW_STYLE}>
         <span>Quality</span>
         <select
+          aria-label="Quality"
           value={settings.graphics.quality}
           onChange={(e) => gameStore.getState().setGraphics({ quality: e.target.value as QualityValue })}
           style={INPUT_STYLE}
@@ -81,6 +82,7 @@ export const SettingsPanel: React.FC = () => {
           <span>{flag}</span>
           <input
             type="checkbox"
+            aria-label={flag}
             checked={settings.graphics[flag]}
             onChange={(e) => gameStore.getState().setGraphics({ [flag]: e.target.checked })}
           />
@@ -94,6 +96,7 @@ export const SettingsPanel: React.FC = () => {
           <span>{action}</span>
           <input
             type="text"
+            aria-label={`${action} keybinding`}
             value={settings.keybindings[action]}
             onChange={(e) => gameStore.getState().setKeybinding(action, e.target.value)}
             style={{
@@ -109,12 +112,12 @@ export const SettingsPanel: React.FC = () => {
       <div style={SECTION_STYLE}>Sound</div>
       <div style={ROW_STYLE}>
         <span>Muted</span>
-        <input type="checkbox" checked={settings.sound.muted} onChange={(e) => gameStore.getState().setSound({ muted: e.target.checked })} />
+        <input type="checkbox" aria-label="Muted" checked={settings.sound.muted} onChange={(e) => gameStore.getState().setSound({ muted: e.target.checked })} />
       </div>
       <div style={ROW_STYLE}>
         <span>Volume</span>
         <input
-          type="range" min={0} max={1} step={0.05} value={settings.sound.volume}
+          type="range" aria-label="Volume" min={0} max={1} step={0.05} value={settings.sound.volume}
           onChange={(e) => gameStore.getState().setSound({ volume: Number(e.target.value) })}
         />
       </div>
@@ -124,6 +127,7 @@ export const SettingsPanel: React.FC = () => {
       <div style={ROW_STYLE}>
         <span>UI Scale</span>
         <select
+          aria-label="UI Scale"
           value={settings.accessibility.uiScale}
           onChange={(e) => gameStore.getState().setAccessibility({ uiScale: Number(e.target.value) })}
           style={INPUT_STYLE}
@@ -135,6 +139,7 @@ export const SettingsPanel: React.FC = () => {
         <span title="Colorblind-safe status bar palette (Okabe-Ito)">Colorblind palette</span>
         <input
           type="checkbox"
+          aria-label="Colorblind palette"
           checked={settings.accessibility.colorblindPalette === 'okabe-ito'}
           onChange={(e) => gameStore.getState().setAccessibility({ colorblindPalette: e.target.checked ? 'okabe-ito' : 'default' })}
         />
