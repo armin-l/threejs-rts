@@ -175,7 +175,7 @@ const Scene: React.FC = () => {
             store.setBuildMode(null)
             return
           }
-          store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4)
+          store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4, e.nativeEvent.shiftKey, 'player_1')
         }}
       >
         <planeGeometry args={[50, 50]} />
@@ -184,7 +184,12 @@ const Scene: React.FC = () => {
 
       {units.map((u) => (
         <React.Fragment key={u.id}>
-          <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} />
+          <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
+            // #7: precise click selection; shift-click adds. Enemy units
+            // cannot be selected (no commanding the enemy army).
+            if (u.faction !== 'player_1') return
+            gameStore.getState().selectUnits([u.id], e.nativeEvent.shiftKey)
+          }} />
           {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
           {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0.4, u.position.z]} unit={u} lift={1.4} />}
         </React.Fragment>

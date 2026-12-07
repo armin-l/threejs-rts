@@ -125,8 +125,8 @@ interface GameState {
   /** Start researching the next tier of a path; reserves the cost now (#2) */
   startResearch: (path: TechPath) => boolean
 
-  selectUnits: (ids: string[]) => void
-  selectUnitsInArea: (center: { x: number; z: number }, radius: number) => string[]
+  selectUnits: (ids: string[], additive?: boolean) => void
+  selectUnitsInArea: (center: { x: number; z: number }, radius: number, additive?: boolean, faction?: FactionValue) => string[]
   selectBuilding: (id: string) => void
   deselectAll: () => void
 
@@ -456,21 +456,31 @@ export function createGameStore(storage?: StorageLike) {
       return id
     },
 
-    selectUnits(ids) {
-      set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
-      if (ids.length > 0) soundSystem.play('select')
+    selectUnits(ids, additive = false) {
+      // #7: shift-click adds to the current selection instead of replacing.
+      const prev = additive ? get().selection.selectedUnitIds : []
+      const merged = [...prev]
+      for (const id of ids) if (!merged.includes(id)) merged.push(id)
+      set({ selection: { selectedUnitIds: merged, selectedBuildingId: undefined } })
+      if (merged.length > 0) soundSystem.play('select')
     },
 
-    selectUnitsInArea(center, radius) {
+    selectUnitsInArea(center, radius, additive = false, faction) {
       const ids: string[] = []
       for (const e of get().entitiesById.values()) {
         if (e.type !== 'unit') continue
+        // #7/#9: area selection can be restricted to one faction so the
+        // player never accidentally commands enemy units.
+        if (faction && e.faction !== faction) continue
         const d = Math.hypot(e.position.x - center.x, e.position.z - center.z)
         if (d <= radius) ids.push(e.id)
       }
-      set({ selection: { selectedUnitIds: ids, selectedBuildingId: undefined } })
-      if (ids.length > 0) soundSystem.play('select')
-      return ids
+      const prev = additive ? get().selection.selectedUnitIds : []
+      const merged = [...prev]
+      for (const id of ids) if (!merged.includes(id)) merged.push(id)
+      set({ selection: { selectedUnitIds: merged, selectedBuildingId: undefined } })
+      if (merged.length > 0) soundSystem.play('select')
+      return merged
     },
 
     selectBuilding(id) {

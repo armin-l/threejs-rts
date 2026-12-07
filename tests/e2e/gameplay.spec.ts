@@ -12,6 +12,8 @@ interface EntityLike {
   type: string
   buildingType?: string
   unitType?: string
+  faction?: string
+  position?: { x: number; y: number; z: number }
 }
 
 interface StateLike {
@@ -20,6 +22,7 @@ interface StateLike {
   buildMode: string | null
   settingsOpen: boolean
   entitiesById: Map<string, EntityLike>
+  selection?: { selectedUnitIds: string[] }
   settings: { settings: { graphics: { showGrid: boolean } } }
   pathGrid: { grid: boolean[][]; cellSize: number; gridSize: number }
 }
@@ -243,6 +246,56 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
       message: 'warrior should spawn after production completes',
     })
     .toBeGreaterThan(unitsBefore)
+})
+
+test('clicking a unit selects it; shift-click adds; ground click deselects (#7)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+  await snapshot(page) // waits for the test bridge to attach
+
+  // Pause: units keep moving otherwise and the projected click point goes stale.
+  await page.keyboard.press('p')
+  expect((await snapshot(page)).phase).toBe('paused')
+
+  // Collect two player unit positions through the bridge.
+  const pts = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const out: { id: string; x: number; z: number }[] = []
+    s.entitiesById.forEach((e, id) => {
+      if (e.type === 'unit' && e.faction === 'player_1' && e.position) {
+        out.push({ id, x: e.position.x, z: e.position.z })
+      }
+    })
+    return out
+  })
+  expect(pts.length).toBeGreaterThanOrEqual(2)
+
+  const getSelection = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+      return w.__rts!.store.getState().selection!.selectedUnitIds
+    })
+
+  // Left-click the first unit -> exactly that unit is selected.
+  await clickWorld(page, pts[0].x, 0.4, pts[0].z)
+  expect(await getSelection()).toEqual([pts[0].id])
+
+  // Shift+click the second unit -> both are selected (additive).
+  const pt2 = await project(page, pts[1].x, 0.4, pts[1].z)
+  const box = await page.locator('canvas').boundingBox()
+  await page.keyboard.down('Shift')
+  await page.mouse.click(box!.x + pt2.x, box!.y + pt2.y)
+  await page.keyboard.up('Shift')
+  expect((await getSelection()).sort()).toEqual([pts[0].id, pts[1].id].sort())
+
+  // Click empty ground (map center, >4 away from every player unit and
+  // far from the AI base in the far corner) -> deselected.
+  await clickWorld(page, 25, 0, 25)
+  expect(await getSelection()).toEqual([])
+
+  // Resume so later tests are not affected by the pause.
+  await page.keyboard.press('p')
 })
 
 test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {

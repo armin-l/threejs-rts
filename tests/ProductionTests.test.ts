@@ -11,8 +11,8 @@ import {
   PRODUCIBLE_UNITS,
   canProduce,
 } from '../src/systems/ProductionLogic'
-import { createGameStore, type GameStore } from '../src/store/gameStore'
-import { seedSimWorld, findEntity, simulate } from './helpers/simClock'
+import { createGameStore } from '../src/store/gameStore'
+import { seedSimWorld, findEntity, simulate, type GameStore } from './helpers/simClock'
 import type { Building, Unit } from '../src/types'
 
 describe('ProductionLogic (pure)', () => {
