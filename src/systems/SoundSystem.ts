@@ -6,7 +6,7 @@
 // (e.g. Node test environment).
 // ============================================================
 
-export type SoundEvent = 'select' | 'move' | 'hit' | 'kill' | 'deposit' | 'production'
+export type SoundEvent = 'select' | 'move' | 'hit' | 'kill' | 'deposit' | 'production' | 'error'
 
 /** Minimal AudioContext surface used by SoundSystem (mockable in tests) */
 export interface AudioContextLike {
@@ -36,6 +36,7 @@ const SOUND_PROFILES: Record<SoundEvent, { freq: number; duration: number; type:
   kill:       { freq: 110,  duration: 0.15, type: 'sawtooth' },
   deposit:    { freq: 660,  duration: 0.07, type: 'triangle' },
   production: { freq: 520,  duration: 0.10, type: 'triangle' },
+  error:      { freq: 160,  duration: 0.12, type: 'square' },
 }
 
 export class SoundSystem {

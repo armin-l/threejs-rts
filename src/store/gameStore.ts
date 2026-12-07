@@ -118,7 +118,7 @@ interface GameState {
   setTarget: (unitId: string, target: Vector3 | null) => void
   moveUnit: (unitId: string, target: Vector3, targetNodeId?: string) => void
   clearTargets: () => void
-  attackUnit: (unitId: string, targetId: string) => void
+  attackUnit: (unitId: string, targetId: string) => boolean
   /** #8: apply a right-click smart command to the current selection.
    *  Returns the number of units that received an order. */
   rightClickCommand: (target: CommandTarget) => number
@@ -317,6 +317,14 @@ export function createGameStore(storage?: StorageLike) {
     },
 
     attackUnit(unitId, targetId) {
+      const source = get().entitiesById.get(unitId)
+      const target = get().entitiesById.get(targetId)
+      if (!source || !('target' in source) || !target) return false
+      if (target.faction === source.faction) {
+        // #12: allies cannot be attacked — reject with feedback sound.
+        soundSystem.play('error')
+        return false
+      }
       set((state) => {
         const e = state.entitiesById.get(unitId)
         if (!e || !('target' in e)) return state
@@ -329,6 +337,7 @@ export function createGameStore(storage?: StorageLike) {
         u.action = 'attacking'
         return state
       })
+      return true
     },
 
     rightClickCommand(target) {

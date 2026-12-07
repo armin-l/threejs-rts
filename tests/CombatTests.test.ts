@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { CombatSystem, UNIT_COMBAT_STATS } from '../src/systems/CombatSystem'
 import { WinConditionSystem } from '../src/systems/WinConditionSystem'
 import type { Unit, Building, BaseEntity, Vector3, FactionValue } from '../src/types'
+import { createGameStore } from '../src/store/gameStore'
+import { seedSimWorld } from './helpers/simClock'
 
 const pathfinder = {
   findPath: (from: Vector3, to: Vector3): Vector3[] => [{ ...from }, { ...to }],
@@ -174,5 +176,90 @@ describe('WinConditionSystem', () => {
     entities.set('p1b', makeBuilding('p1b', { x: 0, y: 0, z: 0 }, 'player_1', 'barracks'))
     entities.set('ai', makeBuilding('ai', { x: 5, y: 0, z: 0 }, 'neutral_ai', 'barracks'))
     expect(win.evaluate(entities).winner).toBeNull()
+  })
+})
+
+// ---- #12: faction guard -------------------------------------------------
+
+describe('CombatSystem faction guard (#12)', () => {
+  const pf = {
+    findPath: (from: Vector3, to: Vector3): Vector3[] => [{ ...from }, { ...to }],
+    toGrid: (pos: Vector3): [number, number] => [Math.round(pos.z), Math.round(pos.x)],
+    grid: Array.from({ length: 10 }, () => Array(10).fill(true)),
+    cellSize: 1,
+  }
+
+  function warrior(id: string, pos: Vector3, faction: FactionValue): Unit {
+    return {
+      id, type: 'unit', unitType: 'warrior', faction,
+      action: 'attacking', inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20,
+      target: null, path: [], moveSpeed: 1, hp: 100, maxHp: 100,
+      position: { ...pos },
+    }
+  }
+
+  it('never damages same-faction targets; drops the order', () => {
+    const combat = new CombatSystem()
+    const entities: Map<string, BaseEntity> = new Map()
+    const w = warrior('w1', { x: 0, y: 0, z: 0 }, 'player_1')
+    const ally = warrior('w2', { x: 1, y: 0, z: 0 }, 'player_1')
+    w.target = { ...ally.position }
+    w.targetId = ally.id
+    entities.set(w.id, w)
+    entities.set(ally.id, ally)
+
+    combat.tick(entities, pf, 1000)
+
+    expect(ally.hp).toBe(100)
+    expect(w.action).toBe('idle')
+    expect(w.targetId).toBeUndefined()
+  })
+
+  it('still damages enemy-faction targets', () => {
+    const combat = new CombatSystem()
+    const entities: Map<string, BaseEntity> = new Map()
+    const w = warrior('w1', { x: 0, y: 0, z: 0 }, 'player_1')
+    const enemy = warrior('e1', { x: 1, y: 0, z: 0 }, 'neutral_ai')
+    w.target = { ...enemy.position }
+    w.targetId = enemy.id
+    entities.set(w.id, w)
+    entities.set(enemy.id, enemy)
+
+    combat.tick(entities, pf, 1000)
+
+    expect(enemy.hp).toBe(100 - UNIT_COMBAT_STATS.warrior.damage)
+  })
+})
+
+describe('attackUnit faction guard (#12)', () => {
+  let store: ReturnType<typeof createGameStore>
+  beforeEach(() => {
+    store = createGameStore()
+    seedSimWorld(store)
+  })
+
+  it('rejects attacking an ally: false, order unchanged', () => {
+    const a = store.getState().addUnit({ unitType: 'warrior', position: { x: 10, y: 0, z: 10 } })
+    const b = store.getState().addUnit({ unitType: 'warrior', position: { x: 12, y: 0, z: 10 } })
+    expect(store.getState().attackUnit(a, b)).toBe(false)
+    const ua = store.getState().entitiesById.get(a) as Unit
+    expect(ua.action).not.toBe('attacking')
+    expect(ua.targetId).toBeUndefined()
+  })
+
+  it('accepts attacking an enemy unit: true, order set', () => {
+    const a = store.getState().addUnit({ unitType: 'warrior', position: { x: 10, y: 0, z: 10 } })
+    const enemy = store.getState().addUnit({
+      unitType: 'warrior', position: { x: 30, y: 0, z: 30 }, faction: 'neutral_ai',
+    })
+    expect(store.getState().attackUnit(a, enemy)).toBe(true)
+    const ua = store.getState().entitiesById.get(a) as Unit
+    expect(ua.action).toBe('attacking')
+    expect(ua.targetId).toBe(enemy)
+  })
+
+  it('rejects attacking a nonexistent target', () => {
+    const a = store.getState().addUnit({ unitType: 'warrior', position: { x: 10, y: 0, z: 10 } })
+    expect(store.getState().attackUnit(a, 'nope')).toBe(false)
   })
 })

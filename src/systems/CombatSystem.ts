@@ -86,6 +86,15 @@ export class CombatSystem {
         continue
       }
 
+      if (target.faction === u.faction) {
+        // #12: same-faction targets are never damaged — drop the order
+        // instead of walking an ally down.
+        u.action = 'idle'
+        u.target = null
+        u.targetId = undefined
+        continue
+      }
+
       const dist = Math.hypot(target.position.x - u.position.x, target.position.z - u.position.z)
 
       // A building occupies a whole grid cell, so its position is not always
