@@ -5,6 +5,9 @@ import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
 import { TerrainGenerator } from '../src/systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE, MAX_TIERS } from '../src/systems/TechTreeSystem'
+import { BUILDING_HP } from '../src/systems/BuildMenuLogic'
+import { createGameStore } from '../src/store/gameStore'
+import { seedSimWorld } from './helpers/simClock'
 import { UNIT_COSTS } from '../src/systems/ProductionLogic'
 import { gameStore } from '../src/store/gameStore'
 import type { Building } from '../src/types'
@@ -353,5 +356,36 @@ describe('GatheringSystem', () => {
     // worker 2 gold/s and lumberjack 2 wood/s × 0.5s = 1 each
     expect(gathered).toContainEqual(['gold', 1])
     expect(gathered).toContainEqual(['wood', 1])
+  })
+})
+
+describe('Building HP per type (#13)', () => {
+  it('defines distinct HP for every building type', () => {
+    expect(BUILDING_HP).toEqual({
+      towncenter: 1500,
+      barracks: 800,
+      bow_caserne: 700,
+      mine_fortress: 900,
+      watchtower: 600,
+      fortress: 1200,
+      mill: 500,
+    })
+    const values = Object.values(BUILDING_HP)
+    expect(new Set(values).size).toBe(values.length)
+  })
+
+  it('addBuilding applies type-specific HP', () => {
+    const store = createGameStore()
+    seedSimWorld(store)
+    const tc = [...store.getState().entitiesById.values()].find(
+      (e) => e.type === 'building' && e.faction === 'player_1' && e.buildingType === 'towncenter',
+    )!
+    expect((tc as Building).maxHp).toBe(BUILDING_HP.towncenter)
+
+    const millId = store.getState().addBuilding({ buildingType: 'mill', position: { x: 24, y: 0, z: 36 } })
+    expect(millId).toBeTruthy()
+    const mill = store.getState().entitiesById.get(millId!) as Building
+    expect(mill.maxHp).toBe(BUILDING_HP.mill)
+    expect(mill.hp).toBe(BUILDING_HP.mill)
   })
 })

@@ -29,6 +29,17 @@ export const BUILD_COST: Record<BuildingTypeValue, { wood: number; gold: number 
   towncenter:    { wood: 0, gold: 0 }, // not buildable, kept for completeness
 }
 
+/** Hit points per building type (#13) — defence spending must matter. */
+export const BUILDING_HP: Record<BuildingTypeValue, number> = {
+  towncenter:    1500,
+  barracks:      800,
+  bow_caserne:   700,
+  mine_fortress: 900,
+  watchtower:    600,
+  fortress:      1200,
+  mill:          500,
+}
+
 /** True if the player can afford `type` with the given resources. */
 export function canAfford(resources: Resources, type: BuildingTypeValue): boolean {
   const cost = BUILD_COST[type]

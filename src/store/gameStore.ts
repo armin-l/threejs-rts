@@ -27,7 +27,7 @@ import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '../systems/TechTreeSystem'
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
-import { BUILD_COST, canAfford, isBuildable } from '../systems/BuildMenuLogic'
+import { BUILD_COST, BUILDING_HP, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
 import { canAffordUnit, canProduce, unitCost, refundForUnit, PRODUCIBLE_UNITS, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
 
@@ -507,8 +507,8 @@ export function createGameStore(storage?: StorageLike) {
         buildingType: opts.buildingType,
         faction: opts.faction ?? ('player_1' as FactionValue),
         position: { ...opts.position },
-        hp: 100 + techSystem.bonuses().buildingHpBonus,
-        maxHp: 100 + techSystem.bonuses().buildingHpBonus,
+        hp: BUILDING_HP[opts.buildingType] + techSystem.bonuses().buildingHpBonus,
+        maxHp: BUILDING_HP[opts.buildingType] + techSystem.bonuses().buildingHpBonus,
         productionQueue: [],
         researchProgress: {},
       }
