@@ -1,0 +1,5093 @@
+{
+  "generatedAt": "2026-12-08T00:16:58.444Z",
+  "harness": {
+    "matchup": {
+      "player_1": "AISystem(normal)",
+      "neutral_ai": "AISystem(normal)"
+    },
+    "seeds": [
+      1337,
+      424242,
+      777777,
+      31337,
+      900113
+    ],
+    "maxSeconds": 900,
+    "sampleEverySeconds": 10,
+    "tickMs": 100,
+    "note": "AI production is resource-free (#14b deferred) — resource curves are flat by design.",
+    "wallClockMs": 678
+  },
+  "summary": {
+    "matches": 5,
+    "decisive": 5,
+    "timeouts": 0,
+    "wins": {
+      "neutral_ai": 3,
+      "player_1": 2
+    },
+    "avgDurationSeconds": 394
+  },
+  "matches": [
+    {
+      "seed": 1337,
+      "result": "decisive",
+      "winner": "neutral_ai",
+      "reason": "town_center_destroyed",
+      "durationSeconds": 701,
+      "samples": [
+        {
+          "t": 0.1,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 10.09999999999998,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 20.100000000000016,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 30.100000000000158,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 40.1000000000003,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 50.10000000000044,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 60.100000000000584,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 70.10000000000029,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 80.09999999999972,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 90.09999999999916,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 100.09999999999859,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2840
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 110.09999999999802,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2840
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 120.09999999999745,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3640
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 130.0999999999969,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3640
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 140.09999999999633,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3640
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 150.09999999999576,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3640
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 160.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3616
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 170.09999999999462,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3616
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 180.09999999999405,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 4216
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 190.09999999999349,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4216
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 200.09999999999292,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4168
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 210.09999999999235,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4156
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 220.09999999999178,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4156
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 230.0999999999912,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4144
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 240.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 6,
+              "buildingHp": 5000
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 250.09999999999008,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 5000
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 260.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 5000
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 270.0999999999929,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 5000
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 280.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4960
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 290.09999999999746,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4948
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 300.09999999999974,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4948
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 310.100000000002,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4948
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 320.1000000000043,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4856
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 330.10000000000656,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4828
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 340.10000000000883,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4744
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 350.1000000000111,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4668
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 360.1000000000134,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4468
+            },
+            "neutral_ai": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 4,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 370.10000000001565,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4340
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 380.1000000000179,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4132
+            },
+            "neutral_ai": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 4,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 390.1000000000202,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3696
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 400.1000000000225,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3300
+            },
+            "neutral_ai": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 4,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 410.10000000002475,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3020
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 420.100000000027,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "archer": 3,
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 2772
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 430.1000000000293,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "archer": 3,
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 2764
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4820
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 440.10000000003157,
+          "factions": {
+            "player_1": {
+              "units": 6,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4748
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 450.10000000003384,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4540
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 460.1000000000361,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 3
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4468
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 470.1000000000384,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4412
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 480.10000000004067,
+          "factions": {
+            "player_1": {
+              "units": 6,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4312
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 490.10000000004294,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4200
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 500.1000000000452,
+          "factions": {
+            "player_1": {
+              "units": 6,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 4104
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 510.1000000000475,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3848
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 520.1000000000497,
+          "factions": {
+            "player_1": {
+              "units": 7,
+              "unitsByType": {
+                "archer": 5,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3680
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 530.100000000052,
+          "factions": {
+            "player_1": {
+              "units": 6,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3312
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 540.1000000000543,
+          "factions": {
+            "player_1": {
+              "units": 7,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 3
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 2
+              },
+              "buildings": 4,
+              "buildingHp": 2936
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 550.1000000000565,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3464
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3200
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 560.1000000000588,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3424
+            },
+            "neutral_ai": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 3
+              },
+              "buildings": 5,
+              "buildingHp": 3168
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 570.1000000000611,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3192
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3168
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 580.1000000000633,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 3,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3056
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3168
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 590.1000000000656,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "archer": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3168
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 600.1000000000679,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 3,
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3168
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 610.1000000000702,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3868
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 620.1000000000724,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 3,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3868
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 630.1000000000747,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "archer": 3,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3868
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 640.100000000077,
+          "factions": {
+            "player_1": {
+              "units": 6,
+              "unitsByType": {
+                "archer": 4,
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3868
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 650.1000000000793,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 3552
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 660.1000000000815,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 3
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 3
+              },
+              "buildings": 6,
+              "buildingHp": 3300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 670.1000000000838,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 3032
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 3
+              },
+              "buildings": 5,
+              "buildingHp": 3268
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 680.1000000000861,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 6,
+              "buildingHp": 2792
+            },
+            "neutral_ai": {
+              "units": 7,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 4
+              },
+              "buildings": 5,
+              "buildingHp": 3268
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 690.1000000000884,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 2564
+            },
+            "neutral_ai": {
+              "units": 7,
+              "unitsByType": {
+                "archer": 5,
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3268
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 700.1000000000906,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "archer": 2,
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 2124
+            },
+            "neutral_ai": {
+              "units": 8,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 5
+              },
+              "buildings": 5,
+              "buildingHp": 3268
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 424242,
+      "result": "decisive",
+      "winner": "neutral_ai",
+      "reason": "town_center_destroyed",
+      "durationSeconds": 277,
+      "samples": [
+        {
+          "t": 0.1,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 10.09999999999998,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 20.100000000000016,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 30.100000000000158,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2252
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 40.1000000000003,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2288
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 2,
+              "buildingHp": 2180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 50.10000000000044,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2180
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 60.100000000000584,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2684
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 70.10000000000029,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2624
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 80.09999999999972,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2528
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 90.09999999999916,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2504
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 100.09999999999859,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2504
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 110.09999999999802,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2504
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 120.09999999999745,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3508
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 130.0999999999969,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3424
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 140.09999999999633,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3268
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3364
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 150.09999999999576,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3220
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3364
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 160.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3148
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3364
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 170.09999999999462,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3112
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3364
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 180.09999999999405,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 3712
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3952
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 190.09999999999349,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3712
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3772
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 200.09999999999292,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3616
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 5,
+              "buildingHp": 3736
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 210.09999999999235,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 4,
+              "buildingHp": 3500
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 3736
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 220.09999999999178,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3140
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 5
+              },
+              "buildings": 5,
+              "buildingHp": 3736
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 230.0999999999912,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 2720
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 5,
+              "buildingHp": 3736
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 240.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 2948
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 6,
+              "buildingHp": 4436
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 250.09999999999008,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 2780
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 6,
+              "buildingHp": 4436
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 260.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 2588
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 4,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4436
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 270.0999999999929,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 2176
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 3,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4436
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 777777,
+      "result": "decisive",
+      "winner": "neutral_ai",
+      "reason": "town_center_destroyed",
+      "durationSeconds": 283,
+      "samples": [
+        {
+          "t": 0.1,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 10.09999999999998,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 20.100000000000016,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 30.100000000000158,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 40.1000000000003,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 50.10000000000044,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 60.100000000000584,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2864
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 70.10000000000029,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 80.09999999999972,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2876
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2720
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 90.09999999999916,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2720
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 100.09999999999859,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2684
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2720
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 110.09999999999802,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2624
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2720
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 120.09999999999745,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3328
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3520
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 130.0999999999969,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3520
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 140.09999999999633,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3220
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3520
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 150.09999999999576,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3220
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3364
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 160.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3172
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 4,
+              "buildingHp": 3292
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 170.09999999999462,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3016
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3292
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 180.09999999999405,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3628
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 5,
+              "buildingHp": 3892
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 190.09999999999349,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3268
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 3892
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 200.09999999999292,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 2956
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 5,
+              "buildingHp": 3892
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 210.09999999999235,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 2884
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3892
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 220.09999999999178,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 4,
+              "buildingHp": 2884
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3772
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 230.0999999999912,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 2884
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3496
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 240.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3484
+            },
+            "neutral_ai": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 6,
+              "buildingHp": 4100
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 250.09999999999008,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 6,
+              "buildingHp": 4100
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 260.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3008
+            },
+            "neutral_ai": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 5,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4100
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 270.0999999999929,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 2500
+            },
+            "neutral_ai": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 4,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4100
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 280.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 2080
+            },
+            "neutral_ai": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 4,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4100
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 31337,
+      "result": "decisive",
+      "winner": "player_1",
+      "reason": "town_center_destroyed",
+      "durationSeconds": 299,
+      "samples": [
+        {
+          "t": 0.1,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 10.09999999999998,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 20.100000000000016,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 30.100000000000158,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 40.1000000000003,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 50.10000000000044,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 60.100000000000584,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 70.10000000000029,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 80.09999999999972,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 90.09999999999916,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 100.09999999999859,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 110.09999999999802,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 120.09999999999745,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 130.0999999999969,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 140.09999999999633,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 150.09999999999576,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 160.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3652
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 170.09999999999462,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3640
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3700
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 180.09999999999405,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 4240
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 190.09999999999349,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 5,
+              "buildingHp": 4240
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 5,
+              "buildingHp": 4300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 200.09999999999292,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 5
+              },
+              "buildings": 5,
+              "buildingHp": 4240
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 210.09999999999235,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 5
+              },
+              "buildings": 5,
+              "buildingHp": 4240
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 5,
+              "buildingHp": 4300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 220.09999999999178,
+          "factions": {
+            "player_1": {
+              "units": 7,
+              "unitsByType": {
+                "warrior": 7
+              },
+              "buildings": 5,
+              "buildingHp": 4240
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 230.0999999999912,
+          "factions": {
+            "player_1": {
+              "units": 7,
+              "unitsByType": {
+                "warrior": 7
+              },
+              "buildings": 5,
+              "buildingHp": 4240
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 5,
+              "buildingHp": 4300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 240.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 9,
+              "unitsByType": {
+                "warrior": 9
+              },
+              "buildings": 6,
+              "buildingHp": 4940
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 5000
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 250.09999999999008,
+          "factions": {
+            "player_1": {
+              "units": 9,
+              "unitsByType": {
+                "warrior": 9
+              },
+              "buildings": 6,
+              "buildingHp": 4940
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 6,
+              "buildingHp": 5000
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 260.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 12,
+              "unitsByType": {
+                "warrior": 11,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4940
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 5000
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 270.0999999999929,
+          "factions": {
+            "player_1": {
+              "units": 11,
+              "unitsByType": {
+                "warrior": 10,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4940
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 6,
+              "buildingHp": 5000
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 280.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 14,
+              "unitsByType": {
+                "warrior": 12,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4940
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 3876
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 290.09999999999746,
+          "factions": {
+            "player_1": {
+              "units": 11,
+              "unitsByType": {
+                "warrior": 9,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4940
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 4,
+              "buildingHp": 2840
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 900113,
+      "result": "decisive",
+      "winner": "player_1",
+      "reason": "enemy_buildings_destroyed",
+      "durationSeconds": 412,
+      "samples": [
+        {
+          "t": 0.1,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 10.09999999999998,
+          "factions": {
+            "player_1": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 20.100000000000016,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 30.100000000000158,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2300
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2240
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 40.1000000000003,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2276
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 2,
+              "buildingHp": 2180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 50.10000000000044,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2180
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 2,
+              "buildingHp": 2180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 60.100000000000584,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2684
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 70.10000000000029,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2624
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 80.09999999999972,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2528
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 90.09999999999916,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2504
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 100.09999999999859,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 3,
+              "buildingHp": 2504
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 110.09999999999802,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 3,
+              "buildingHp": 2504
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 3,
+              "buildingHp": 2780
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 120.09999999999745,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 130.0999999999969,
+          "factions": {
+            "player_1": {
+              "units": 1,
+              "unitsByType": {
+                "warrior": 1
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 4,
+              "buildingHp": 3580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 140.09999999999633,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 150.09999999999576,
+          "factions": {
+            "player_1": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 4,
+              "buildingHp": 3580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 160.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 4,
+              "buildingHp": 3580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 170.09999999999462,
+          "factions": {
+            "player_1": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 3
+              },
+              "buildings": 4,
+              "buildingHp": 3304
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 4,
+              "buildingHp": 3580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 180.09999999999405,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 5
+              },
+              "buildings": 5,
+              "buildingHp": 3904
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 190.09999999999349,
+          "factions": {
+            "player_1": {
+              "units": 4,
+              "unitsByType": {
+                "warrior": 4
+              },
+              "buildings": 5,
+              "buildingHp": 3904
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 5,
+              "buildingHp": 4180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 200.09999999999292,
+          "factions": {
+            "player_1": {
+              "units": 6,
+              "unitsByType": {
+                "warrior": 6
+              },
+              "buildings": 5,
+              "buildingHp": 3904
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 210.09999999999235,
+          "factions": {
+            "player_1": {
+              "units": 5,
+              "unitsByType": {
+                "warrior": 5
+              },
+              "buildings": 5,
+              "buildingHp": 3904
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 5,
+              "buildingHp": 4180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 220.09999999999178,
+          "factions": {
+            "player_1": {
+              "units": 7,
+              "unitsByType": {
+                "warrior": 7
+              },
+              "buildings": 5,
+              "buildingHp": 3904
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 5,
+              "buildingHp": 4180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 230.0999999999912,
+          "factions": {
+            "player_1": {
+              "units": 7,
+              "unitsByType": {
+                "warrior": 7
+              },
+              "buildings": 5,
+              "buildingHp": 3904
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 5,
+              "buildingHp": 4180
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 240.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 9,
+              "unitsByType": {
+                "warrior": 9
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4880
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 250.09999999999008,
+          "factions": {
+            "player_1": {
+              "units": 9,
+              "unitsByType": {
+                "warrior": 9
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 6,
+              "buildingHp": 4880
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 260.09999999999064,
+          "factions": {
+            "player_1": {
+              "units": 12,
+              "unitsByType": {
+                "warrior": 11,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 3,
+              "unitsByType": {
+                "warrior": 2,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4880
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 270.0999999999929,
+          "factions": {
+            "player_1": {
+              "units": 11,
+              "unitsByType": {
+                "warrior": 10,
+                "archer": 1
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 6,
+              "buildingHp": 4880
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 280.0999999999952,
+          "factions": {
+            "player_1": {
+              "units": 14,
+              "unitsByType": {
+                "warrior": 12,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 2,
+              "unitsByType": {
+                "warrior": 1,
+                "archer": 1
+              },
+              "buildings": 5,
+              "buildingHp": 3624
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 290.09999999999746,
+          "factions": {
+            "player_1": {
+              "units": 14,
+              "unitsByType": {
+                "warrior": 12,
+                "archer": 2
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 4,
+              "buildingHp": 2676
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 300.09999999999974,
+          "factions": {
+            "player_1": {
+              "units": 17,
+              "unitsByType": {
+                "warrior": 14,
+                "archer": 3
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 1,
+              "unitsByType": {
+                "archer": 1
+              },
+              "buildings": 2,
+              "buildingHp": 1660
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 310.100000000002,
+          "factions": {
+            "player_1": {
+              "units": 17,
+              "unitsByType": {
+                "warrior": 14,
+                "archer": 3
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 1324
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 320.1000000000043,
+          "factions": {
+            "player_1": {
+              "units": 20,
+              "unitsByType": {
+                "warrior": 16,
+                "archer": 4
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 1220
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 330.10000000000656,
+          "factions": {
+            "player_1": {
+              "units": 20,
+              "unitsByType": {
+                "warrior": 16,
+                "archer": 4
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 1116
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 340.10000000000883,
+          "factions": {
+            "player_1": {
+              "units": 23,
+              "unitsByType": {
+                "warrior": 18,
+                "archer": 5
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 1492
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 350.1000000000111,
+          "factions": {
+            "player_1": {
+              "units": 23,
+              "unitsByType": {
+                "warrior": 18,
+                "archer": 5
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 900
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 360.1000000000134,
+          "factions": {
+            "player_1": {
+              "units": 26,
+              "unitsByType": {
+                "warrior": 20,
+                "archer": 6
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 796
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 370.10000000001565,
+          "factions": {
+            "player_1": {
+              "units": 26,
+              "unitsByType": {
+                "warrior": 20,
+                "archer": 6
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 684
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 380.1000000000179,
+          "factions": {
+            "player_1": {
+              "units": 29,
+              "unitsByType": {
+                "warrior": 22,
+                "archer": 7
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 580
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 390.1000000000202,
+          "factions": {
+            "player_1": {
+              "units": 29,
+              "unitsByType": {
+                "warrior": 22,
+                "archer": 7
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 476
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 400.1000000000225,
+          "factions": {
+            "player_1": {
+              "units": 32,
+              "unitsByType": {
+                "warrior": 24,
+                "archer": 8
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 2,
+              "buildingHp": 932
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        },
+        {
+          "t": 410.10000000002475,
+          "factions": {
+            "player_1": {
+              "units": 32,
+              "unitsByType": {
+                "warrior": 24,
+                "archer": 8
+              },
+              "buildings": 6,
+              "buildingHp": 4604
+            },
+            "neutral_ai": {
+              "units": 0,
+              "unitsByType": {},
+              "buildings": 1,
+              "buildingHp": 68
+            }
+          },
+          "playerResources": {
+            "wood": 0,
+            "gold": 0
+          }
+        }
+      ]
+    }
+  ]
+}

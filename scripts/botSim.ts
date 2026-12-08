@@ -63,16 +63,17 @@ function placeBuilding(store: Store, buildingType: BuildingTypeValue, faction: F
 
 function setupWorld(store: Store): void {
   const s = () => store.getState()
-  // Player base (mirrors seedSimWorld): TC + barracks + gatherers.
-  const tc = placeBuilding(store, 'towncenter', 'player_1', 16, 16)
+  // Symmetric bases (#15): both sides get a TC + barracks, mirrored
+  // around the map centre, plus mirrored resource nodes — a fair
+  // matchup for balancing runs (neither bot starts ahead).
+  placeBuilding(store, 'towncenter', 'player_1', 16, 16)
   placeBuilding(store, 'barracks', 'player_1', 20, 16)
-  // AI base: TC only — it must build its first barracks via expansion.
   placeBuilding(store, 'towncenter', 'neutral_ai', 36, 36)
-  // A few resource nodes near each base (static for now, #14b).
+  placeBuilding(store, 'barracks', 'neutral_ai', 32, 36)
+  // Mirrored node pairs (x,z) around centre (26,26):
   for (const [x, z, type] of [[12, 28, 'gold'], [28, 12, 'wood'], [40, 24, 'gold'], [24, 40, 'wood']] as const) {
     s().addResourceNode({ position: { x, y: 0, z }, resourceType: type })
   }
-  if (!tc) throw new Error(`setupWorld: could not place player TC`)
 }
 
 interface FactionSample {
@@ -122,10 +123,26 @@ interface MatchReport {
   samples: Sample[]
 }
 
-function runMatch(seed: number): MatchReport {
+type Difficulty = 'easy' | 'normal' | 'hard'
+
+function parseArgs(): { a: Difficulty; b: Difficulty; seeds: number[] } {
+  const args: Record<string, string> = {}
+  for (const argv of process.argv.slice(2)) {
+    const m = /^--(\w+)=(.+)$/.exec(argv)
+    if (m) args[m[1]] = m[2]
+  }
+  const diff = (v: string | undefined): Difficulty =>
+    v === 'easy' || v === 'normal' || v === 'hard' ? v : 'normal'
+  const seeds = args.seeds
+    ? args.seeds.split(',').map((s) => Number(s)).filter((n) => Number.isFinite(n))
+    : SEEDS
+  return { a: diff(args.a), b: diff(args.b), seeds: seeds.length ? seeds : SEEDS }
+}
+
+function runMatch(seed: number, diffA: Difficulty, diffB: Difficulty): MatchReport {
   const store = createGameStore(undefined, {
     terrainSeed: seed,
-    aiSystems: [new AISystem('hard', 'player_1'), new AISystem('normal', 'neutral_ai')],
+    aiSystems: [new AISystem(diffA, 'player_1'), new AISystem(diffB, 'neutral_ai')],
   })
   setupWorld(store)
 
@@ -161,8 +178,9 @@ function runMatch(seed: number): MatchReport {
 
 function main(): void {
   const started = Date.now()
-  const matches = SEEDS.map((seed) => {
-    const report = runMatch(seed)
+  const cfg = parseArgs()
+  const matches = cfg.seeds.map((seed) => {
+    const report = runMatch(seed, cfg.a, cfg.b)
     const last = report.samples[report.samples.length - 1]
     console.log(
       `seed ${seed}: ${report.result} in ${report.durationSeconds}s` +
@@ -185,11 +203,11 @@ function main(): void {
   const report = {
     generatedAt: new Date().toISOString(),
     harness: {
-      seeds: SEEDS,
+      matchup: { player_1: `AISystem(${cfg.a})`, neutral_ai: `AISystem(${cfg.b})` },
+      seeds: cfg.seeds,
       maxSeconds: MAX_SECONDS,
       sampleEverySeconds: SAMPLE_EVERY_SECONDS,
       tickMs: TICK_MS,
-      bots: { player_1: 'AISystem(hard)', neutral_ai: 'AISystem(normal)' },
       note: 'AI production is resource-free (#14b deferred) — resource curves are flat by design.',
       wallClockMs: Date.now() - started,
     },
