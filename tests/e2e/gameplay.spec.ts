@@ -199,8 +199,8 @@ test('build menu places a mill once resources are affordable', async ({ page }) 
   expect(before.wood).toBe(100)
   expect(before.gold).toBe(50)
 
-  await page.getByRole('button', { name: /^mill/ }).click()
-  await expect(page.getByText(/Placing: mill/)).toBeVisible()
+  await page.getByRole('button', { name: /^Mill/ }).click()
+  await expect(page.getByText(/Placing: Mill/)).toBeVisible()
   expect((await snapshot(page)).buildMode).toBe('mill')
 
   // Click a free cell near map center on the ground plane.
@@ -247,7 +247,7 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
   await clickWorld(page, 32, 1, 24)
 
   // SpawnPanel (drei <Html>) appears with the warrior button (cost shown).
-  const warriorBtn = page.getByRole('button', { name: /\+warrior/ })
+  const warriorBtn = page.getByRole('button', { name: /\+Warrior/ })
   await expect(warriorBtn).toBeVisible({ timeout: 10_000 })
   await warriorBtn.click()
 
@@ -548,7 +548,7 @@ test('rally point routes spawned units; queue cancel refunds (#10)', async ({ pa
     w.__rts!.store.setState({ playerResources: { wood: 100, gold: 500 } })
   })
   const goldBefore = (await snapshot(page)).gold
-  await page.getByRole('button', { name: /\+worker/ }).click()
+  await page.getByRole('button', { name: /\+Worker/ }).click()
 
   // … the queue item appears even while paused and costs 50g …
   const cancelBtn = page.getByTestId('queue-cancel-0')
@@ -573,7 +573,7 @@ test('rally point routes spawned units; queue cancel refunds (#10)', async ({ pa
   expect(Math.abs(rally!.z - 15)).toBeLessThan(1.5)
 
   // Queue another worker and resume: the fresh unit must head to the rally.
-  await page.getByRole('button', { name: /\+worker/ }).click()
+  await page.getByRole('button', { name: /\+Worker/ }).click()
   await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
   await page.keyboard.press('p') // resume
 
@@ -726,7 +726,7 @@ test('workers respawn at the town center and restart the economy (#5)', async ({
   await clickWorld(page, 16, 1, 16)
 
   // The town center's spawn panel lists gatherers with their costs (#5).
-  const workerBtn = page.getByRole('button', { name: /\+worker/ })
+  const workerBtn = page.getByRole('button', { name: /\+Worker/ })
   await expect(workerBtn).toBeVisible({ timeout: 10_000 })
   await expect(workerBtn).toBeEnabled()
   await workerBtn.click()
