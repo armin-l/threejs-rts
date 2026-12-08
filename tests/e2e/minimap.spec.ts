@@ -47,7 +47,9 @@ test.describe('minimap (#22)', () => {
     expect(counts['138,138,138']).toBeGreaterThan(5) // mountain #8A8A8A
 
     // Entity dots: player blue (town centre + workers), enemy red, resources gold.
-    expect(counts['59,130,246']).toBeGreaterThan(0) // player_1  #3B82F6
+    // #24: dot colours derive from FACTION_COLORS — player_1 is now the
+    // shared #4A90D9 faction blue (was the minimap-only #3B82F6).
+    expect(counts['74,144,217']).toBeGreaterThan(0) // player_1  #4A90D9
     expect(counts['239,68,68']).toBeGreaterThan(0) // neutral_ai #EF4444
     expect(counts['255,215,0']).toBeGreaterThan(0) // resources  #FFD700
 
