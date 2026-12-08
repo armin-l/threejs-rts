@@ -58,7 +58,7 @@ export interface ResourceNode extends BaseEntity {
 export interface Resources { wood: number; gold: number }
 export interface UnitSelection { selectedUnitIds: string[]; selectedBuildingId?: string }
 export interface TurnState { turnCount: number; tickTimestampMs: number }
-export interface PhaseConfig { phase: 'menu' | 'playing' | 'paused' | 'gameover'; winner?: FactionValue; reason?: string }
+export interface PhaseConfig { phase: 'menu' | 'playing' | 'paused' | 'gameover'; winner?: FactionValue | 'draw'; reason?: string }
 
 export interface PathfindingGrid {
   grid: boolean[][]

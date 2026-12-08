@@ -20,7 +20,7 @@ import { GatheringSystem } from '../systems/GatheringSystem'
 import { SoundSystem } from '../systems/SoundSystem'
 import { PlacementSystem } from '../systems/PlacementSystem'
 import { CombatSystem } from '../systems/CombatSystem'
-import { WinConditionSystem } from '../systems/WinConditionSystem'
+import { WinConditionSystem, type WinResult } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
 import { AISystem } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
@@ -91,6 +91,9 @@ interface GameState {
   /** Player resources (wood / gold counters shown on HUD) */
   playerResources: Resources
 
+  /** Accumulated game time in seconds since match start (#16 time limit). */
+  matchElapsedSeconds: number
+
   /** Currently selected unit ids */
   selection: UnitSelection
 
@@ -122,7 +125,7 @@ interface GameState {
   /** #8: apply a right-click smart command to the current selection.
    *  Returns the number of units that received an order. */
   rightClickCommand: (target: CommandTarget) => number
-  evaluateWin: () => { winner: FactionValue | null; reason: string | null }
+  evaluateWin: () => WinResult
   takeDamage: (id: string, amount: number) => boolean   // returns dead?
   heal: (id: string, amount: number) => void
 
@@ -194,6 +197,8 @@ export interface StoreOptions {
   terrainSeed?: number
   /** Replace the default single normal AI (e.g. two bots for balancing sims). */
   aiSystems?: AISystem[]
+  /** Optional match time limit in game seconds (#16); unset = no limit. */
+  timeLimitSeconds?: number
 }
 
 export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
@@ -203,7 +208,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
   const gatheringSystem = new GatheringSystem()
   const placementSystem = new PlacementSystem(basePathfinder)
   const combatSystem = new CombatSystem()
-  const winConditionSystem = new WinConditionSystem()
+  const winConditionSystem = new WinConditionSystem({ timeLimitSeconds: options?.timeLimitSeconds })
   const aiSystems = options?.aiSystems ?? [new AISystem('normal')]
   const techSystem = new TechTreeSystem()
   const soundSystem = new SoundSystem()
@@ -219,6 +224,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     entitiesById: new Map(),
     pathfinder: basePathfinder,
     playerResources: { wood: 0, gold: 0 },
+    matchElapsedSeconds: 0,
     selection: { selectedUnitIds: [] },
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
     // Game auto-starts on load (no menu screen exists); 'menu' phase is
@@ -366,7 +372,11 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     },
 
     evaluateWin() {
-      return winConditionSystem.evaluate(get().entitiesById)
+      const s = get()
+      return winConditionSystem.evaluate(s.entitiesById, undefined, {
+        elapsedSeconds: s.matchElapsedSeconds,
+        resourcesByFaction: { player_1: s.playerResources.wood + s.playerResources.gold },
+      })
     },
 
     clearTargets() {
@@ -778,6 +788,9 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       // must not teleport units or fast-forward the whole simulation (#6).
       const dt = Math.min(Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016), 0.1)
 
+      // #16: accumulate game time — feeds the optional win-condition time limit.
+      set((s) => ({ matchElapsedSeconds: s.matchElapsedSeconds + dt }))
+
       // 1) Movement: advance every moving unit along its path
       for (const e of prev.entitiesById.values()) {
         if (e.type !== 'unit') continue
@@ -956,7 +969,11 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       }
 
       // 6) Win condition
-      const result = winConditionSystem.evaluate(get().entitiesById)
+      const winState = get()
+      const result = winConditionSystem.evaluate(winState.entitiesById, undefined, {
+        elapsedSeconds: winState.matchElapsedSeconds,
+        resourcesByFaction: { player_1: winState.playerResources.wood + winState.playerResources.gold },
+      })
       if (result.winner) {
         matchLogSystem.add('match_end', result.winner, result.reason ?? 'match ended')
         matchLogSystem.save()

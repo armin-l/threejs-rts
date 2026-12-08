@@ -71,12 +71,13 @@ export const ResourceBar: React.FC<IHUDOverlayProps> = ({
 // Simple standalone HTML overlay for non-Three.js contexts too
 export const GameOverBanner: React.FC<{ winner: string | null; reason: string | null }> = ({ winner, reason }) => {
   if (!winner) return null
+  const isDraw = winner === 'draw'
   const won = winner === 'player_1'
   return (
     <Html position={[0, 12, 0]} center zIndexRange={[200, 0]}>
       <div style={{
         padding: '14px 24px',
-        backgroundColor: won ? 'rgba(46,139,87,0.9)' : 'rgba(178,34,34,0.9)',
+        backgroundColor: isDraw ? 'rgba(90,90,105,0.9)' : won ? 'rgba(46,139,87,0.9)' : 'rgba(178,34,34,0.9)',
         borderRadius: '10px',
         color: '#fff',
         fontFamily: 'monospace',
@@ -85,10 +86,11 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
         textAlign: 'center',
         boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
       }}>
-        {won ? 'VICTORY' : 'DEFEAT'}
+        {isDraw ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT'}
         <div style={{ fontSize: '12px', fontWeight: 400, marginTop: '4px' }}>
           {reason === 'enemy_buildings_destroyed' ? 'All enemy buildings destroyed'
             : reason === 'town_center_destroyed' ? 'Town center destroyed'
+            : reason === 'time_limit' ? 'Time limit reached'
             : reason ?? ''}
         </div>
       </div>

@@ -22,7 +22,8 @@ export type MatchEventType =
 export interface MatchEvent {
   tMs: number
   type: MatchEventType
-  faction: FactionValue
+  /** Owning faction — 'draw' marks match_end events without a winner (#16). */
+  faction: FactionValue | 'draw'
   detail: string
 }
 
@@ -54,7 +55,7 @@ export class MatchLogSystem {
     this.add('match_start', 'player_1', 'match started')
   }
 
-  add(type: MatchEventType, faction: FactionValue, detail: string): void {
+  add(type: MatchEventType, faction: FactionValue | 'draw', detail: string): void {
     if (this.record.events.length >= MAX_EVENTS) return
     this.record.events.push({ tMs: Date.now(), type, faction, detail })
   }
