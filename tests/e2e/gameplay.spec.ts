@@ -101,7 +101,7 @@ async function project(page: Page, x: number, y: number, z: number) {
 /** Click a world position on the 3D canvas. */
 async function clickWorld(page: Page, x: number, y: number, z: number) {
   const pt = await project(page, x, y, z)
-  const box = await page.locator('canvas').boundingBox()
+  const box = await page.getByTestId('rts-canvas').boundingBox()
   if (!box) throw new Error('canvas not found')
   await page.mouse.click(box.x + pt.x, box.y + pt.y)
 }
@@ -109,7 +109,7 @@ async function clickWorld(page: Page, x: number, y: number, z: number) {
 /** Right-click a world position on the 3D canvas (#8 commands). */
 async function clickWorldRight(page: Page, x: number, y: number, z: number) {
   const pt = await project(page, x, y, z)
-  const box = await page.locator('canvas').boundingBox()
+  const box = await page.getByTestId('rts-canvas').boundingBox()
   if (!box) throw new Error('canvas not found')
   await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: 'right' })
 }
@@ -135,7 +135,7 @@ function findFreeCell(grid: boolean[][]): { r: number; c: number } {
 
 test('boots into a running match with a working economy', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
 
   // Game auto-starts (no menu screen); pause would be dead code otherwise.
   const initial = await snapshot(page)
@@ -154,7 +154,7 @@ test('boots into a running match with a working economy', async ({ page }) => {
 
 test('settings panel opens via keybinding and toggles graphics', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
 
   // ',' is the default settings binding.
   await page.keyboard.press(',')
@@ -175,7 +175,7 @@ test('settings panel opens via keybinding and toggles graphics', async ({ page }
 
 test('build menu places a mill once resources are affordable', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await page.waitForFunction(
     () => !!(window as unknown as { __rts?: unknown }).__rts,
     undefined,
@@ -228,7 +228,7 @@ test('build menu places a mill once resources are affordable', async ({ page }) 
 
 test('selecting the barracks opens the spawn panel; queueing a warrior spawns a unit', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
 
   // Production costs resources (#3): grant gold through the test bridge so
   // the test is deterministic regardless of economy pacing (a fresh match
@@ -265,7 +265,7 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
 
 test('clicking a unit selects it; shift-click adds; ground click deselects (#7)', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge to attach
 
   // Pause: units keep moving otherwise and the projected click point goes stale.
@@ -298,7 +298,7 @@ test('clicking a unit selects it; shift-click adds; ground click deselects (#7)'
 
   // Shift+click the second unit -> both are selected (additive).
   const pt2 = await project(page, pts[1].x, 0.4, pts[1].z)
-  const box = await page.locator('canvas').boundingBox()
+  const box = await page.getByTestId('rts-canvas').boundingBox()
   await page.keyboard.down('Shift')
   await page.mouse.click(box!.x + pt2.x, box!.y + pt2.y)
   await page.keyboard.up('Shift')
@@ -310,7 +310,7 @@ test('clicking a unit selects it; shift-click adds; ground click deselects (#7)'
   // panel button or outside the viewport) and (b) is >5 away from every
   // player unit, else the area-select radius 4 would re-select a unit
   // instead of clearing.
-  const canvasBox = await page.locator('canvas').boundingBox()
+  const canvasBox = await page.getByTestId('rts-canvas').boundingBox()
   let clickedSafeGround = false
   for (const [wx, wz] of [[18, 30], [30, 18], [20, 20], [25, 15], [15, 25], [35, 30], [30, 35]]) {
     if (pts.some((p) => Math.hypot(p.x - wx, p.z - wz) < 5)) continue
@@ -468,7 +468,7 @@ test('world-anchored display overlays are pointer-transparent (#8 root cause)', 
   })
   expect(wood).toBeTruthy()
   const pt = await project(page, wood!.x, 0.4, wood!.z)
-  const box = await page.locator('canvas').boundingBox()
+  const box = await page.getByTestId('rts-canvas').boundingBox()
   if (!box) throw new Error('canvas not found')
   await page.mouse.move(box.x + pt.x, box.y + pt.y)
   await expect(page.locator('.rts-tooltip')).toBeAttached({ timeout: 5_000 })
@@ -519,7 +519,7 @@ test('box-select drag selects player units in the rectangle; shift adds (#9)', a
   // --- Drag a rectangle around both units -> both selected ---
   const p1 = await project(page, pts[0].x, 0.4, pts[0].z)
   const p2 = await project(page, pts[1].x, 0.4, pts[1].z)
-  const box = await page.locator('canvas').boundingBox()
+  const box = await page.getByTestId('rts-canvas').boundingBox()
   const rx1 = box!.x + Math.min(p1.x, p2.x) - 25
   const ry1 = box!.y + Math.min(p1.y, p2.y) - 25
   const rx2 = box!.x + Math.max(p1.x, p2.x) + 25
@@ -571,7 +571,7 @@ test('box-select drag selects player units in the rectangle; shift adds (#9)', a
 
 test('rally point routes spawned units; queue cancel refunds (#10)', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge
 
   // Pause: deterministic economy for the refund assertions below.
@@ -662,7 +662,7 @@ test('rally point routes spawned units; queue cancel refunds (#10)', async ({ pa
 
 test('control groups and build/goto hotkeys work end to end (#11)', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge
 
   // Pause for determinism — hotkeys still work while paused.
@@ -733,7 +733,7 @@ test('control groups and build/goto hotkeys work end to end (#11)', async ({ pag
 
 test('keys typed into text inputs do not trigger hotkeys (BUG-012 guard, #11)', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await snapshot(page)
 
   // Open the settings panel and focus the pause keybinding input.
@@ -754,7 +754,7 @@ test('keys typed into text inputs do not trigger hotkeys (BUG-012 guard, #11)', 
 
 test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge to attach
 
   // Kill every gatherer through the bridge -> the economy is fully dead.
@@ -803,7 +803,7 @@ test('workers respawn at the town center and restart the economy (#5)', async ({
 
 test('pause key freezes the simulation and resumes it', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
 
   await page.keyboard.press('p')
   expect((await snapshot(page)).phase).toBe('paused')

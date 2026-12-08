@@ -9,6 +9,7 @@ import { SelectionRing } from './components/SelectionRing';
 import { BuildingEntity } from './components/BuildingEntity';
 import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
+import { Minimap } from './components/Minimap';
 import { MainMenu } from './components/MainMenu';
 import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
@@ -200,11 +201,15 @@ const Scene: React.FC = () => {
 interface RtsDebugBridge {
   store: typeof gameStore
   project: (x: number, y: number, z: number) => { x: number; y: number }
+  /** Current OrbitControls target (#22 minimap click tests). */
+  getCameraTarget: () => { x: number; z: number } | null
 }
 
 const TestBridge: React.FC = () => {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
+  // drei's `makeDefault` on OrbitControls publishes the instance here.
+  const controls = useThree((s) => s.controls) as { target?: { x: number; z: number } } | null
   React.useEffect(() => {
     const w = window as Window & { __rts?: RtsDebugBridge }
     w.__rts = {
@@ -213,9 +218,11 @@ const TestBridge: React.FC = () => {
         const v = new THREE.Vector3(x, y, z).project(camera)
         return { x: (v.x * 0.5 + 0.5) * size.width, y: (-v.y * 0.5 + 0.5) * size.height }
       },
+      getCameraTarget: () =>
+        controls?.target ? { x: controls.target.x, z: controls.target.z } : null,
     }
     return () => { delete w.__rts }
-  }, [camera, size])
+  }, [camera, size, controls])
   return null
 }
 
@@ -333,7 +340,7 @@ const App: React.FC = () => {
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <CanvasErrorBoundary>
-        <Canvas camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
+        <Canvas data-testid="rts-canvas" camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
           <Scene />
           <OrbitCameraControl />
           <TestBridge />
@@ -349,6 +356,7 @@ const App: React.FC = () => {
       )}
       <BoxSelectOverlay />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
+      <Minimap />
       {state.phaseConfig.phase === 'menu' && <MainMenu />}
     </div>
   )

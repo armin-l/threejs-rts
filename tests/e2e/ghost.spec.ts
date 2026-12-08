@@ -71,7 +71,7 @@ function candidates(limit = 240): { r: number; c: number }[] {
  *  safe window (away from HUD panels at the edges). */
 async function moveToCell(page: Page, r: number, c: number) {
   const pt = await project(page, c + 0.5, 0.75, r + 0.5)
-  const box = await page.locator('canvas').boundingBox()
+  const box = await page.getByTestId('rts-canvas').boundingBox()
   if (!box) throw new Error('canvas not found')
   const x = box.x + pt.x
   const y = box.y + pt.y
@@ -94,7 +94,7 @@ async function hoverForValidCell(page: Page, grid: boolean[][]): Promise<{ r: nu
 
 test.beforeEach(async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await page.evaluate(() => {
     const w = window as unknown as { __rts?: { store: { setState(p: unknown): void } } }
     w.__rts!.store.setState({ playerResources: { wood: 500, gold: 500 } })

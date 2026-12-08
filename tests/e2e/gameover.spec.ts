@@ -66,7 +66,7 @@ async function worldSummary(page: Page) {
 
 test('game-over banner shows a restart button that re-seeds the world', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await forceGameover(page)
 
   const banner = page.getByTestId('rts-gameover-banner')
@@ -86,7 +86,7 @@ test('game-over banner shows a restart button that re-seeds the world', async ({
 
 test('banner stays in the viewport when the camera looks away', async ({ page }) => {
   await gotoAndStart(page)
-  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('rts-canvas')).toBeVisible()
   await waitForBridge(page)
   await forceGameover(page)
   const banner = page.getByTestId('rts-gameover-banner')
