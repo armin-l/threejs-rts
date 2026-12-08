@@ -2,6 +2,8 @@
 // Entity type definitions for Three.js RTS game world
 // ============================================================
 
+import type { BuildingTypeValue } from './index'
+
 /** Position vector (XZ plane) */
 export interface Vec2 {
   x: number;
@@ -15,11 +17,13 @@ export interface IUnitEntity {
   name?: string;
 }
 
-/** BuildingEntity – rendered as a brown box */
+/** BuildingEntity – composed from the per-type silhouette recipe (#23) */
 export interface IBuildingEntity {
   id: string;
   position: Vec2;
   name?: string;
+  /** Silhouette recipe key; scaffolding defaults to a keep. */
+  buildingType?: BuildingTypeValue;
 }
 
 /** ResourceNode – rendered as a gold sphere */

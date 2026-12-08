@@ -51,7 +51,7 @@ const Scene: React.FC = () => {
   }, [])
 
   const units = [...state.entitiesById.values()].filter((e): e is Unit => e.type === 'unit')
-  const buildings = [...state.entitiesById.values()].filter((e) => e.type === 'building')
+  const buildings = [...state.entitiesById.values()].filter((e): e is Building => e.type === 'building')
   const resources = [...state.entitiesById.values()].filter((e) => e.type === 'resource_node')
 
   const hovered = hoveredId ? state.entitiesById.get(hoveredId) ?? null : null
@@ -161,9 +161,8 @@ const Scene: React.FC = () => {
       {buildings.map((b) => (
         <React.Fragment key={b.id}>
           <BuildingEntity
-            position={[b.position.x, 1, b.position.z]}
-            width={1.5}
-            depth={1.5}
+            buildingType={b.buildingType}
+            position={[b.position.x, 0, b.position.z]}
             selected={state.selection.selectedBuildingId === b.id}
             onClick={() => gameStore.getState().selectBuilding(b.id)}
             onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: b.id })}

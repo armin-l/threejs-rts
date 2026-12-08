@@ -71,9 +71,9 @@ function SceneContent({ units = [], buildings = [], resources = [] }: Pick<IGame
         <UnitEntity key={u.id} position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} />
       ))}
 
-      {/* Buildings – brown boxes standing upright */}
+      {/* Buildings – per-type silhouette recipes (#23), base at ground level */}
       {buildings.map((b) => (
-        <BuildingEntity key={b.id} position={[b.position.x, 1, b.position.z]} width={1.5} depth={1.5} />
+        <BuildingEntity key={b.id} buildingType={b.buildingType ?? 'towncenter'} position={[b.position.x, 0, b.position.z]} />
       ))}
 
       {/* Resources – gold spheres floating slightly above ground */}

@@ -6,6 +6,7 @@ import { BuildingEntity } from '../src/components/BuildingEntity';
 import { ResourceNode } from '../src/components/ResourceNode';
 import { GameWorldCanvas, GroundPlane, GridMap, generateSampleEntities } from '../src/components/GameWorld';
 import { SelectionRing } from '../src/components/SelectionRing';
+import { buildingParts } from '../src/systems/BuildingSilhouettes';
 
 describe('Game World Rendering Tests', () => {
   describe('Entity Components', () => {
@@ -25,14 +26,13 @@ describe('Game World Rendering Tests', () => {
       )).not.toThrow();
     });
 
-    it('renders BuildingEntity with correct box dimensions', () => {
+    it('renders BuildingEntity from its silhouette recipe (#23)', () => {
       const buildingData: IBuildingEntity = { id: 'test-building-1', position: { x: 0, z: 0 } };
       expect(() => (
         <React.Suspense fallback={null}>
           <BuildingEntity 
-            position={[buildingData.position.x, 1, buildingData.position.z]} 
-            width={1.5} 
-            depth={1.5} 
+            buildingType="barracks"
+            position={[buildingData.position.x, 0, buildingData.position.z]} 
           />
         </React.Suspense>
       )).not.toThrow();
@@ -166,12 +166,14 @@ describe('Game World Rendering Tests', () => {
       expect(props.segments).toBe(8);
     });
 
-    it('BoxGeometry specs for BuildingEntity match exactly', () => {
-      // BoxGeometry(1.5, 2, 1.5) brown #8B4513
-      const props = { width: 1.5, height: 2, depth: 1.5, color: '#8B4513' };
-      expect(props.width).toBe(1.5);
-      expect(props.height).toBe(2);
-      expect(props.depth).toBe(1.5);
+    it('BuildingEntity silhouette recipe matches the #23 contract', () => {
+      // Every type composes 2–4 primitives; the barracks body is the
+      // familiar BUILDING_COLOR brown #8B4513.
+      const parts = buildingParts('barracks');
+      expect(parts.length).toBeGreaterThanOrEqual(2);
+      expect(parts.length).toBeLessThanOrEqual(4);
+      expect(parts[0].geometry).toBe('box');
+      expect(parts[0].color).toBe('#8B4513');
     });
 
     it('SphereGeometry specs for ResourceNode match exactly', () => {
