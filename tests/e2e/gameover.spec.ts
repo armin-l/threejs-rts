@@ -9,6 +9,7 @@
 // ============================================================
 
 import { test, expect, type Page } from '@playwright/test'
+import { gotoAndStart } from '../helpers/appSession'
 
 interface BridgeState {
   phaseConfig: { phase: string; winner?: string | null; reason?: string | null }
@@ -64,7 +65,7 @@ async function worldSummary(page: Page) {
 // ---- Tests -------------------------------------------------------
 
 test('game-over banner shows a restart button that re-seeds the world', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await forceGameover(page)
 
@@ -84,7 +85,7 @@ test('game-over banner shows a restart button that re-seeds the world', async ({
 })
 
 test('banner stays in the viewport when the camera looks away', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await waitForBridge(page)
   await forceGameover(page)
@@ -132,7 +133,7 @@ test('banner stays in the viewport when the camera looks away', async ({ page })
 })
 
 test('match-log button in the banner toggles the log panel', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await waitForBridge(page)
   await forceGameover(page)
 

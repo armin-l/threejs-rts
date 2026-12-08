@@ -6,6 +6,7 @@
 // ============================================================
 
 import { test, expect, type Page } from '@playwright/test'
+import { gotoAndStart } from '../helpers/appSession'
 
 interface Box { x: number; y: number; width: number; height: number }
 
@@ -15,7 +16,7 @@ function intersects(a: Box, b: Box): boolean {
 }
 
 async function ready(page: Page): Promise<void> {
-  await page.goto('/')
+  await gotoAndStart(page)
   await page.waitForFunction(
     () => !!(window as unknown as { __rts?: unknown }).__rts,
     undefined,

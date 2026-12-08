@@ -3,13 +3,13 @@ import ReactDOM from 'react-dom/client';
 import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { gameStore } from './store/gameStore';
-import { seedWorld } from './store/seedWorld';
 import { UnitEntity } from './components/UnitEntity';
 import { BoxSelectController, BoxSelectOverlay, consumeClickSuppression } from './components/BoxSelect';
 import { SelectionRing } from './components/SelectionRing';
 import { BuildingEntity } from './components/BuildingEntity';
 import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
+import { MainMenu } from './components/MainMenu';
 import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
 import { GridMap } from './components/GameWorld';
@@ -337,11 +337,10 @@ const App: React.FC = () => {
       )}
       <BoxSelectOverlay />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
+      {state.phaseConfig.phase === 'menu' && <MainMenu />}
     </div>
   )
 }
-
-seedWorld(gameStore.getState())
 
 // Drive the game loop
 let raf = 0

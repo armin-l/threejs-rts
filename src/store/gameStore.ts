@@ -22,7 +22,7 @@ import { PlacementSystem } from '../systems/PlacementSystem'
 import { CombatSystem } from '../systems/CombatSystem'
 import { WinConditionSystem, type WinResult } from '../systems/WinConditionSystem'
 import { advanceUnit } from '../systems/MovementSystem'
-import { AISystem } from '../systems/AISystem'
+import { AISystem, type Difficulty } from '../systems/AISystem'
 import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '../systems/TechTreeSystem'
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
@@ -169,6 +169,13 @@ interface GameState {
   toggleSettings: () => void
   /** #18: Restart the match — re-seeds a fresh world; settings and map are kept. */
   resetMatch: () => void
+  /** #19: Start a fresh match from the main menu — optional difficulty
+   *  (rebuilds the default AI roster) and terrain seed (regenerates the map). */
+  startMatch: (opts?: { difficulty?: Difficulty; seed?: number }) => void
+  /** #19: Active AI roster — exposed so tests/UI can read the difficulty. */
+  aiSystems: AISystem[]
+  /** #19: Chosen difficulty — mirror of aiSystems[0].difficulty. */
+  aiDifficulty: Difficulty
   toggleMatchLog: () => void
   handleKey: (pressedKey: string, mods?: { ctrl?: boolean }) => BindableAction | null
   /** #11: control groups — Ctrl+digit assigns, digit recalls (+ camera jump) */
@@ -205,17 +212,21 @@ export interface StoreOptions {
   aiSystems?: AISystem[]
   /** Optional match time limit in game seconds (#16); unset = no limit. */
   timeLimitSeconds?: number
+  /** #19: Boot into the 'menu' phase (the app does; unit tests and the sim
+   *  harness keep the instant 'playing' start). */
+  startInMenu?: boolean
 }
 
 export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
   const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
-  const terrain = new TerrainGenerator(50, 1, options?.terrainSeed ?? 1337)
+  let terrain = new TerrainGenerator(50, 1, options?.terrainSeed ?? 1337)
   terrain.applyToPathfinder(basePathfinder)
   const gatheringSystem = new GatheringSystem()
   const placementSystem = new PlacementSystem(basePathfinder)
   const combatSystem = new CombatSystem()
   const winConditionSystem = new WinConditionSystem({ timeLimitSeconds: options?.timeLimitSeconds })
-  const aiSystems = options?.aiSystems ?? [new AISystem('normal')]
+  const hasCustomAi = options?.aiSystems !== undefined
+  let aiSystems = options?.aiSystems ?? [new AISystem('normal')]
   const techSystem = new TechTreeSystem()
   const soundSystem = new SoundSystem()
   const settingsSystem = new SettingsSystem(storage)
@@ -233,12 +244,14 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     matchElapsedSeconds: 0,
     selection: { selectedUnitIds: [] },
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
-    // Game auto-starts on load (no menu screen exists); 'menu' phase is
-    // reserved for a future start screen. Starting at 'menu' made the pause
-    // keybinding dead code (it only toggles playing <-> paused).
-    phaseConfig: { phase: 'playing' as const },
+    // #19: The app boots into the menu phase (startInMenu); bare stores
+    // (unit tests, sim harness) keep the instant 'playing' start. In the menu
+    // phase tickTurn() is frozen — nothing simulates until Start is clicked.
+    phaseConfig: { phase: options?.startInMenu ? ('menu' as const) : ('playing' as const) },
     pathGrid: basePathfinder.toPublic(),
     terrain,
+    aiSystems,
+    aiDifficulty: aiSystems[0]?.difficulty ?? 'normal',
     tech: techSystem,
     techUi: techUiSnapshot(techSystem.getState()),
     sound: soundSystem,
@@ -813,8 +826,27 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         cameraFocus: null,
         settingsOpen: false,
         techUi: techUiSnapshot(techSystem.getState()),
+        // #19: roster/terrain may have been swapped by startMatch() before
+        // this reset ran — publish the current closure values.
+        aiSystems,
+        aiDifficulty: aiSystems[0]?.difficulty ?? 'normal',
+        pathGrid: basePathfinder.toPublic(),
+        terrain,
       })
       seedWorld(get())
+    },
+
+    /** #19: Start a fresh match from the main menu. Adjusts the closure
+     *  roster/terrain first, then reuses the full resetMatch() machinery.
+     *  Custom AI rosters (sim harness) are never replaced. */
+    startMatch(opts) {
+      const difficulty = opts?.difficulty
+      if (difficulty && !hasCustomAi) aiSystems = [new AISystem(difficulty)]
+      const seed = opts?.seed
+      if (seed !== undefined && Number.isFinite(seed) && seed !== terrain.seed) {
+        terrain = new TerrainGenerator(50, 1, seed)
+      }
+      get().resetMatch()
     },
 
     toggleMatchLog() {
@@ -825,6 +857,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       const prev = get()
       if (prev.phaseConfig.phase === 'gameover') return
       if (prev.phaseConfig.phase === 'paused') return
+      // #19: the simulation is frozen until the player starts from the menu.
+      if (prev.phaseConfig.phase === 'menu') return
       // dt clamped to [16ms, 100ms]: a long stall (tab switch, GC pause)
       // must not teleport units or fast-forward the whole simulation (#6).
       const dt = Math.min(Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016), 0.1)
@@ -1034,5 +1068,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
   }))
 }
 
-/** Singleton store instance used by the app + game loop */
-export const gameStore = createGameStore()
+/** Singleton store instance used by the app + game loop.
+ *  #19: the app boots into the main menu; the simulation stays frozen
+ *  until the player clicks Start. Bare stores (tests, sim harness) keep
+ *  the instant 'playing' start. */
+export const gameStore = createGameStore(undefined, { startInMenu: true })

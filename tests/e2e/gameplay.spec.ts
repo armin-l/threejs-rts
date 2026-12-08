@@ -5,6 +5,7 @@
 // ============================================================
 
 import { test, expect, type Page } from '@playwright/test'
+import { gotoAndStart } from '../helpers/appSession'
 
 // ---- Test-bridge typings (mirrors RtsDebugBridge in main.tsx) ----
 
@@ -133,7 +134,7 @@ function findFreeCell(grid: boolean[][]): { r: number; c: number } {
 // ---- Tests -------------------------------------------------------
 
 test('boots into a running match with a working economy', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
 
   // Game auto-starts (no menu screen); pause would be dead code otherwise.
@@ -152,7 +153,7 @@ test('boots into a running match with a working economy', async ({ page }) => {
 })
 
 test('settings panel opens via keybinding and toggles graphics', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
 
   // ',' is the default settings binding.
@@ -173,7 +174,7 @@ test('settings panel opens via keybinding and toggles graphics', async ({ page }
 })
 
 test('build menu places a mill once resources are affordable', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await page.waitForFunction(
     () => !!(window as unknown as { __rts?: unknown }).__rts,
@@ -226,7 +227,7 @@ test('build menu places a mill once resources are affordable', async ({ page }) 
 })
 
 test('selecting the barracks opens the spawn panel; queueing a warrior spawns a unit', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
 
   // Production costs resources (#3): grant gold through the test bridge so
@@ -263,7 +264,7 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
 })
 
 test('clicking a unit selects it; shift-click adds; ground click deselects (#7)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge to attach
 
@@ -333,7 +334,7 @@ test('clicking a unit selects it; shift-click adds; ground click deselects (#7)'
 })
 
 test('right-click issues gather and attack orders; browser menu suppressed (#8)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await snapshot(page)
   await page.keyboard.press('p') // pause: frozen positions make clicks deterministic
   expect((await snapshot(page)).phase).toBe('paused')
@@ -425,7 +426,7 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
 })
 
 test('box-select drag selects player units in the rectangle; shift adds (#9)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await snapshot(page)
   await page.keyboard.press('p') // pause: frozen unit positions
   expect((await snapshot(page)).phase).toBe('paused')
@@ -510,7 +511,7 @@ test('box-select drag selects player units in the rectangle; shift adds (#9)', a
 })
 
 test('rally point routes spawned units; queue cancel refunds (#10)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge
 
@@ -601,7 +602,7 @@ test('rally point routes spawned units; queue cancel refunds (#10)', async ({ pa
 })
 
 test('control groups and build/goto hotkeys work end to end (#11)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge
 
@@ -672,7 +673,7 @@ test('control groups and build/goto hotkeys work end to end (#11)', async ({ pag
 })
 
 test('keys typed into text inputs do not trigger hotkeys (BUG-012 guard, #11)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await snapshot(page)
 
@@ -693,7 +694,7 @@ test('keys typed into text inputs do not trigger hotkeys (BUG-012 guard, #11)', 
 })
 
 test('workers respawn at the town center and restart the economy (#5)', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
   await snapshot(page) // waits for the test bridge to attach
 
@@ -742,7 +743,7 @@ test('workers respawn at the town center and restart the economy (#5)', async ({
 })
 
 test('pause key freezes the simulation and resumes it', async ({ page }) => {
-  await page.goto('/')
+  await gotoAndStart(page)
   await expect(page.locator('canvas')).toBeVisible()
 
   await page.keyboard.press('p')
