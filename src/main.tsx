@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { gameStore } from './store/gameStore';
+import { seedWorld } from './store/seedWorld';
 import { UnitEntity } from './components/UnitEntity';
 import { BoxSelectController, BoxSelectOverlay, consumeClickSuppression } from './components/BoxSelect';
 import { SelectionRing } from './components/SelectionRing';
@@ -22,89 +23,6 @@ import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
 import './index.css';
 import type { Building, Unit } from './types';
-
-// ============================================================
-// Seed the world: buildings, resource nodes, and a few units
-// ============================================================
-
-/** Farthest passable terrain cell from (px, pz) — deterministic via the
- *  seeded terrain generator. Used to place the AI base across the map. */
-function findFarPassableCell(
-  terrain: { snapshot(): { passable: boolean }[][] },
-  px: number,
-  pz: number,
-): { x: number; y: number; z: number } | null {
-  const cells = terrain.snapshot()
-  let best: { x: number; y: number; z: number } | null = null
-  let bestD = -1
-  for (let r = 0; r < cells.length; r++) {
-    for (let c = 0; c < cells[r].length; c++) {
-      if (!cells[r][c].passable) continue
-      const d = Math.hypot(c - px, r - pz)
-      if (d > bestD) {
-        bestD = d
-        best = { x: c, y: 0, z: r }
-      }
-    }
-  }
-  return bestD >= 15 ? best : null
-}
-
-/** Passable cell within [minD, maxD] of (cx, cz), preferring cells closest
- *  to minD (so the AI barracks sits near its town center). */
-function findPassableCellNear(
-  terrain: { snapshot(): { passable: boolean }[][] },
-  cx: number,
-  cz: number,
-  minD: number,
-  maxD: number,
-): { x: number; y: number; z: number } | null {
-  const cells = terrain.snapshot()
-  let best: { x: number; y: number; z: number } | null = null
-  let bestScore = Infinity
-  for (let r = 0; r < cells.length; r++) {
-    for (let c = 0; c < cells[r].length; c++) {
-      if (!cells[r][c].passable) continue
-      const d = Math.hypot(c - cx, r - cz)
-      if (d < minD || d > maxD) continue
-      const score = Math.abs(d - minD)
-      if (score < bestScore) {
-        bestScore = score
-        best = { x: c, y: 0, z: r }
-      }
-    }
-  }
-  return best
-}
-
-function seedWorld() {
-  const store = gameStore.getState()
-  store.addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 } })
-  store.addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 } })
-
-  const goldNode = store.addResourceNode({ position: { x: 12, y: 0, z: 28 }, resourceType: 'gold' })
-  const woodNode = store.addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
-
-  // Spawn two workers and send them to gather
-  const u1 = store.addUnit({ unitType: 'worker', position: { x: 8, y: 0, z: 8 } })
-  const u2 = store.addUnit({ unitType: 'lumberjack', position: { x: 24, y: 0, z: 16 } })
-
-  const node1 = gameStore.getState().entitiesById.get(goldNode)!
-  const node2 = gameStore.getState().entitiesById.get(woodNode)!
-  gameStore.getState().moveUnit(u1, node1.position, goldNode)
-  gameStore.getState().moveUnit(u2, node2.position, woodNode)
-
-  // AI base: without any buildings the win condition would instantly declare
-  // the player victorious, and AISystem would have nothing to produce from.
-  const aiTcSpot = findFarPassableCell(store.terrain, 16, 16)
-  if (aiTcSpot) {
-    store.addBuilding({ buildingType: 'towncenter', position: aiTcSpot, faction: 'neutral_ai' })
-    const aiBarracksSpot = findPassableCellNear(store.terrain, aiTcSpot.x, aiTcSpot.z, 2, 6)
-    if (aiBarracksSpot) {
-      store.addBuilding({ buildingType: 'barracks', position: aiBarracksSpot, faction: 'neutral_ai' })
-    }
-  }
-}
 
 // ============================================================
 // Game loop: drive tickTurn on rAF, re-render on store change
@@ -258,7 +176,6 @@ const Scene: React.FC = () => {
       {hovered && <Tooltip entity={hovered} />}
 
       <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as Building | undefined) ?? null : null} />
-      <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
     </>
   )
 }
@@ -415,13 +332,16 @@ const App: React.FC = () => {
       <BuildMenu />
       <TechPanel />
       <MatchLogPanel />
+      {state.phaseConfig.phase === 'gameover' && (
+        <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
+      )}
       <BoxSelectOverlay />
       <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
     </div>
   )
 }
 
-seedWorld()
+seedWorld(gameStore.getState())
 
 // Drive the game loop
 let raf = 0

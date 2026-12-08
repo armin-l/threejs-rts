@@ -37,6 +37,8 @@ const ROW_STYLE: React.CSSProperties = {
  */
 export const MatchLogPanel: React.FC = () => {
   const state = gameStore()
+  // #18: Toggleable from the game-over banner ("Match-Log ansehen").
+  if (!state.matchLogOpen) return null
   const current = state.matchLog.getRecord()
   const last = state.phaseConfig.phase === 'gameover' ? state.matchLog.loadLastMatch() : null
   const events = last && last.events.length > 0 ? last.events : current.events

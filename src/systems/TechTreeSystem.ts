@@ -69,6 +69,15 @@ export class TechTreeSystem {
     }
   }
 
+  /** #18: Forget all research progress (match restart). */
+  reset(): void {
+    this.state = {
+      completed: { economy: 0, military: 0, defense: 0 },
+      activePath: null,
+      activeProgress: 0,
+    }
+  }
+
   getState(): TechState { return this.state }
 
   /** Next tier for a path, or null if maxed */

@@ -68,16 +68,40 @@ export const ResourceBar: React.FC<IHUDOverlayProps> = ({
   </Html>
 );
 
-// Simple standalone HTML overlay for non-Three.js contexts too
+// #18: Viewport-fixed DOM overlay (was world-anchored <Html>, which went
+// offline whenever the camera looked away) with restart + match-log buttons.
 export const GameOverBanner: React.FC<{ winner: string | null; reason: string | null }> = ({ winner, reason }) => {
   if (!winner) return null
   const isDraw = winner === 'draw'
   const won = winner === 'player_1'
+  const buttonStyle: React.CSSProperties = {
+    pointerEvents: 'auto',
+    padding: '8px 14px',
+    borderRadius: '8px',
+    border: '1px solid rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    color: '#fff',
+    fontFamily: 'monospace',
+    fontWeight: 700,
+    fontSize: '13px',
+    cursor: 'pointer',
+  }
   return (
-    <Html position={[0, 12, 0]} center zIndexRange={[200, 0]}>
-      <div style={{
+    <div
+      id="rts-gameover-banner"
+      data-testid="rts-gameover-banner"
+      style={{
+        position: 'absolute',
+        top: '38%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        zIndex: 400,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '10px',
         padding: '14px 24px',
-        backgroundColor: isDraw ? 'rgba(90,90,105,0.9)' : won ? 'rgba(46,139,87,0.9)' : 'rgba(178,34,34,0.9)',
+        backgroundColor: isDraw ? 'rgba(90,90,105,0.92)' : won ? 'rgba(46,139,87,0.92)' : 'rgba(178,34,34,0.92)',
         borderRadius: '10px',
         color: '#fff',
         fontFamily: 'monospace',
@@ -85,7 +109,10 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
         fontSize: '16px',
         textAlign: 'center',
         boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
-      }}>
+        userSelect: 'none',
+      }}
+    >
+      <div>
         {isDraw ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT'}
         <div style={{ fontSize: '12px', fontWeight: 400, marginTop: '4px' }}>
           {reason === 'enemy_buildings_destroyed' ? 'All enemy buildings destroyed'
@@ -94,7 +121,25 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
             : reason ?? ''}
         </div>
       </div>
-    </Html>
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <button
+          type="button"
+          data-testid="gameover-restart"
+          style={buttonStyle}
+          onClick={() => gameStore.getState().resetMatch()}
+        >
+          Neue Partie
+        </button>
+        <button
+          type="button"
+          data-testid="gameover-matchlog"
+          style={buttonStyle}
+          onClick={() => gameStore.getState().toggleMatchLog()}
+        >
+          Match-Log ansehen
+        </button>
+      </div>
+    </div>
   )
 }
 

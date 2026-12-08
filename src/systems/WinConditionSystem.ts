@@ -55,6 +55,12 @@ export class WinConditionSystem {
    *  that never entered the game must not count as "destroyed". */
   private everHadBuilding = new Set<FactionValue>()
 
+  /** #18: Forget match history so a restarted match begins clean. */
+  reset(): void {
+    this.everHadTownCenter.clear()
+    this.everHadBuilding.clear()
+  }
+
   /** Register that a faction has owned a town center (called when one is built). */
   markTownCenterOwned(faction: FactionValue): void {
     this.everHadTownCenter.add(faction)

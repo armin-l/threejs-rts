@@ -27,6 +27,7 @@ import { TerrainGenerator } from '../systems/TerrainGenerator'
 import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '../systems/TechTreeSystem'
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
+import { seedWorld } from './seedWorld'
 import { BUILD_COST, BUILDING_HP, canAfford, isBuildable } from '../systems/BuildMenuLogic'
 import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
 import { canAffordUnit, canProduce, unitCost, refundForUnit, PRODUCIBLE_UNITS, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
@@ -157,6 +158,8 @@ interface GameState {
   settings: SettingsSystem
   matchLog: MatchLogSystem
   settingsOpen: boolean
+  /** #18: Visibility of the match-log panel (toggled from the game-over banner). */
+  matchLogOpen: boolean
   setGraphics: (patch: Partial<GraphicsSettings>) => void
   setAccessibility: (patch: Partial<AccessibilitySettings>) => void
   setKeybinding: (action: BindableAction, key: string) => void
@@ -164,6 +167,9 @@ interface GameState {
   resetSettings: () => void
   saveSettings: () => void
   toggleSettings: () => void
+  /** #18: Restart the match — re-seeds a fresh world; settings and map are kept. */
+  resetMatch: () => void
+  toggleMatchLog: () => void
   handleKey: (pressedKey: string, mods?: { ctrl?: boolean }) => BindableAction | null
   /** #11: control groups — Ctrl+digit assigns, digit recalls (+ camera jump) */
   controlGroups: Record<number, string[]>
@@ -239,6 +245,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     settings: settingsSystem,
     matchLog: matchLogSystem,
     settingsOpen: false,
+    matchLogOpen: true,
     buildMode: null,
     rallyPoints: {},
     rallyMode: null,
@@ -778,6 +785,40 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         return null
       }
       return id
+    },
+
+    /** #18: Full match restart — systems forget match history, the world is
+     *  re-seeded; settings and terrain (map) are kept. */
+    resetMatch() {
+      winConditionSystem.reset()
+      techSystem.reset()
+      combatSystem.reset()
+      for (const ai of aiSystems) ai.reset()
+      // Rebuild the pathfinding grid from the (kept) terrain — stale building
+      // blocks from the ended match would otherwise leak into the new one.
+      basePathfinder.reset()
+      terrain.applyToPathfinder(basePathfinder)
+      matchLogSystem.startMatch()
+      set({
+        entitiesById: new Map(),
+        playerResources: { wood: 0, gold: 0 },
+        matchElapsedSeconds: 0,
+        selection: { selectedUnitIds: [] },
+        turnState: { turnCount: 0, tickTimestampMs: Date.now() },
+        phaseConfig: { phase: 'playing' as const },
+        buildMode: null,
+        rallyPoints: {},
+        rallyMode: null,
+        controlGroups: {},
+        cameraFocus: null,
+        settingsOpen: false,
+        techUi: techUiSnapshot(techSystem.getState()),
+      })
+      seedWorld(get())
+    },
+
+    toggleMatchLog() {
+      set((s) => ({ matchLogOpen: !s.matchLogOpen }))
     },
 
     tickTurn() {

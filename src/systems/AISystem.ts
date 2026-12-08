@@ -54,6 +54,11 @@ export class AISystem {
     this.faction = faction
   }
 
+  /** #18: Reset the expansion timer (match restart). */
+  reset(): void {
+    this.expansionTimer = 0
+  }
+
   /** Next building the AI wants, or null if not due / at cap (#14).
    *  Advances the internal timer by `dt` seconds; call `confirmBuild()`
    *  once the store actually placed the building. */

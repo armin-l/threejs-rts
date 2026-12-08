@@ -131,6 +131,15 @@ export class AStarPathfinder implements PublicPathGrid {
     this.obstacles.delete(obstacleId)
   }
 
+  /** #18: Rebuild the grid to its pristine state (match restart) — clears
+   *  every building block, the obstacle registry and cached paths. Terrain
+   *  blocks must be re-applied afterwards via TerrainGenerator#applyToPathfinder. */
+  reset(): void {
+    for (const row of this.grid) row.fill(true)
+    this.obstacles.clear()
+    this.cachedPaths.clear()
+  }
+
   toGrid(pos: Vector3): [number, number] | null {
     const col = Math.round((pos.x - this.config.cellSize * 0.5) / this.config.cellSize)
     const row = Math.round((pos.z - this.config.cellSize * 0.5) / this.config.cellSize)
