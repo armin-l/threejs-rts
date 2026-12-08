@@ -16,6 +16,8 @@ export const Tooltip: React.FC<{ entity: BaseEntity }> = ({ entity }) => {
       position={[entity.position.x, entity.position.y + 2.5, entity.position.z]}
       center
       zIndexRange={[90, 0]}
+      wrapperClass="rts-tooltip"
+      style={{ pointerEvents: 'none' }}
     >
       <div style={{
         padding: '6px 10px',

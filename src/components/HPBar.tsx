@@ -18,8 +18,8 @@ export const HPBar: React.FC<IHPBarProps> = ({ position, hp, maxHp, lift = 1.2 }
   if (pct >= 1) return null; // only show when damaged
   const color = barColor(pct, statusPalette(colorblind));
   return (
-    <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]}>
-      <div style={{
+    <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
+      <div data-testid="rts-hpbar" style={{
         width: '34px', height: '5px',
         background: 'rgba(0,0,0,0.55)',
         borderRadius: '3px',

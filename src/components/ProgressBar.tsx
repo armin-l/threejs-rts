@@ -24,8 +24,8 @@ export const ProgressBar: React.FC<IProgressBarProps> = ({ position, unit, lift 
   if (pct <= 0) return null // only show when carrying something
   const color = barColor(pct, statusPalette(colorblind))
   return (
-    <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]}>
-      <div style={{
+    <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
+      <div data-testid="rts-progressbar" style={{
         width: '34px', height: '5px',
         background: 'rgba(0,0,0,0.55)',
         borderRadius: '3px',

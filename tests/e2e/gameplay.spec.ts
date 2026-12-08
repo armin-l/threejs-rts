@@ -362,16 +362,22 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
 
   await clickWorldRight(page, setup.woodPos!.x, 0.4, setup.woodPos!.z)
 
-  const gatherOrder = await page.evaluate((id) => {
-    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
-    const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as {
-      action: string
-      targetNodeId?: string
-    }
-    return { action: u.action, targetNodeId: u.targetNodeId }
-  }, setup.workerId)
-  expect(gatherOrder.targetNodeId).toBe(setup.woodNodeId)
-  expect(gatherOrder.action).toBe('moving')
+  // Poll, don't read once: the contextmenu → store round-trip can lag the
+  // mouse.click resolution, and the worker still carries its stale
+  // auto-gather target (the gold node) until the order lands.
+  await expect
+    .poll(
+      async () => page.evaluate((id) => {
+        const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+        const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as {
+          action: string
+          targetNodeId?: string
+        }
+        return { action: u.action, targetNodeId: u.targetNodeId }
+      }, setup.workerId),
+      { timeout: 5_000 },
+    )
+    .toEqual({ action: 'moving', targetNodeId: setup.woodNodeId })
 
   // Resume: the worker walks over and starts gathering at the wood node.
   await page.keyboard.press('p')
@@ -402,16 +408,20 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
     return { mine, enemy }
   })
   await clickWorldRight(page, 34, 0.4, 20)
-  const attackOrder = await page.evaluate((id) => {
-    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
-    const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as {
-      action: string
-      targetId?: string
-    }
-    return { action: u.action, targetId: u.targetId }
-  }, combat.mine)
-  expect(attackOrder.action).toBe('attacking')
-  expect(attackOrder.targetId).toBe(combat.enemy)
+  // Same lag guard as the gather order above: poll instead of reading once.
+  await expect
+    .poll(
+      async () => page.evaluate((id) => {
+        const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+        const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as {
+          action: string
+          targetId?: string
+        }
+        return { action: u.action, targetId: u.targetId }
+      }, combat.mine),
+      { timeout: 5_000 },
+    )
+    .toEqual({ action: 'attacking', targetId: combat.enemy })
 
   // --- Browser context menu is suppressed ---
   const prevented = await page.evaluate(() => {
@@ -423,6 +433,55 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
 
   // Resume so later tests are not affected by the pause.
   await page.keyboard.press('p')
+})
+
+test('world-anchored display overlays are pointer-transparent (#8 root cause)', async ({ page }) => {
+  // Root cause of the #8 flake: drei <Html> renders its portal child with
+  // pointer-events:auto by default. The floating HP/carry bars (and the hover
+  // tooltip) sit right above entities — including exactly over the wood node's
+  // screen position that test #8 right-clicks. The contextmenu then targeted
+  // the overlay div instead of the canvas, and R3F computed the ray from
+  // offsetX/Y relative to that div, so the command was silently dropped.
+  await gotoAndStart(page)
+  await snapshot(page)
+
+  // (a) Floating carry/HP bar: must not intercept pointer events.
+  const bar = page.locator('[data-testid="rts-progressbar"], [data-testid="rts-hpbar"]').first()
+  await expect(bar).toBeAttached({ timeout: 30_000 })
+  const barHit = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="rts-progressbar"], [data-testid="rts-hpbar"]')
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    const hitEl = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return hitEl ? hitEl.tagName : null
+  })
+  expect(barHit).toBe('CANVAS')
+
+  // (b) Hover tooltip: hover the wood node → tooltip mounts → must not intercept.
+  const wood = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const node = [...s.entitiesById.values()].find(
+      (e) => e.type === 'resource_node' && e.resourceType === 'wood',
+    )
+    return node?.position ? { x: node.position.x, z: node.position.z } : null
+  })
+  expect(wood).toBeTruthy()
+  const pt = await project(page, wood!.x, 0.4, wood!.z)
+  const box = await page.locator('canvas').boundingBox()
+  if (!box) throw new Error('canvas not found')
+  await page.mouse.move(box.x + pt.x, box.y + pt.y)
+  await expect(page.locator('.rts-tooltip')).toBeAttached({ timeout: 5_000 })
+  await page.waitForTimeout(200) // drei positions the portal on the next frames
+  const tipHit = await page.evaluate(() => {
+    const el = document.querySelector('.rts-tooltip')
+    const inner = el?.firstElementChild as HTMLElement | undefined
+    if (!inner) return null
+    const r = inner.getBoundingClientRect()
+    const hitEl = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return hitEl ? hitEl.tagName : null
+  })
+  expect(tipHit).toBe('CANVAS')
 })
 
 test('box-select drag selects player units in the rectangle; shift adds (#9)', async ({ page }) => {
