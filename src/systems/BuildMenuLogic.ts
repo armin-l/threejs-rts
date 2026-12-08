@@ -5,7 +5,7 @@
 // affordability check. Rendering lives in components/BuildMenu.tsx.
 // ============================================================
 
-import type { BuildingTypeValue, Resources } from '../types'
+import type { BuildingTypeValue, Resources, Vector3 } from '../types'
 
 /** Building types the player can place from scratch.
  *  Towncenter is the starting HQ and is NOT buildable. */
@@ -50,4 +50,30 @@ export function canAfford(resources: Resources, type: BuildingTypeValue): boolea
 /** True if `type` is placeable from the build menu. */
 export function isBuildable(type: BuildingTypeValue): boolean {
   return BUILDABLE_TYPES.includes(type)
+}
+
+// ------------------------------------------------------------
+// #21: single source of truth for "can this building go here?"
+// Used by the build ghost preview AND placeBuilding, so the ghost
+// can never lie about the outcome of a click.
+// ------------------------------------------------------------
+
+export type PlacementReason = 'not_buildable' | 'unaffordable' | 'blocked'
+
+export interface PlacementVerdict {
+  ok: boolean
+  reason: PlacementReason | null
+}
+
+/** Evaluate a placement: buildable → affordable → cell free. */
+export function evaluatePlacement(
+  type: BuildingTypeValue,
+  position: Vector3,
+  resources: Resources,
+  canPlaceAt: (pos: Vector3) => boolean,
+): PlacementVerdict {
+  if (!isBuildable(type)) return { ok: false, reason: 'not_buildable' }
+  if (!canAfford(resources, type)) return { ok: false, reason: 'unaffordable' }
+  if (!canPlaceAt(position)) return { ok: false, reason: 'blocked' }
+  return { ok: true, reason: null }
 }

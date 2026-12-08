@@ -14,6 +14,7 @@ import { HPBar } from './components/HPBar';
 import { TerrainTiles } from './components/TerrainTiles';
 import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
+import { GhostPreview } from './components/GhostPreview';
 import { Tooltip } from './components/Tooltip';
 import { SettingsPanel } from './components/SettingsPanel';
 import { BuildMenu } from './components/BuildMenu';
@@ -101,8 +102,10 @@ const Scene: React.FC = () => {
             return
           }
           if (store.buildMode) {
-            store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
-            store.setBuildMode(null)
+            const id = store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
+            // #21: keep build mode armed on rejection — the red ghost + flash
+            // are the feedback; disarming only happens on success.
+            if (id !== null) store.setBuildMode(null)
             return
           }
           store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4, e.nativeEvent.shiftKey, 'player_1')
@@ -122,6 +125,12 @@ const Scene: React.FC = () => {
           }
           store.rightClickCommand({ kind: 'ground', position: { x: e.point.x, z: e.point.z } })
         }}
+        onPointerMove={(e) => {
+          // #21: build ghost follows the hovered cell while build mode is armed.
+          const store = gameStore.getState()
+          if (store.buildMode) store.updateBuildGhost(e.point)
+        }}
+        onPointerLeave={() => gameStore.getState().clearBuildGhost()}
       >
         <planeGeometry args={[50, 50]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -174,6 +183,9 @@ const Scene: React.FC = () => {
       ))}
 
       {hovered && <Tooltip entity={hovered} />}
+
+      {/* #21: build ghost preview — only renders while build mode is armed */}
+      <GhostPreview />
 
       <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as Building | undefined) ?? null : null} />
     </>

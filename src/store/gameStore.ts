@@ -28,7 +28,8 @@ import { TechTreeSystem, techUiSnapshot, type TechPath, type TechUiView } from '
 import { SettingsSystem, resolveBinding, type AccessibilitySettings, type BindableAction, type GraphicsSettings, type StorageLike } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
 import { seedWorld } from './seedWorld'
-import { BUILD_COST, BUILDING_HP, canAfford, isBuildable } from '../systems/BuildMenuLogic'
+import { BUILD_COST, BUILDING_HP, canAfford, evaluatePlacement, isBuildable } from '../systems/BuildMenuLogic'
+import type { PlacementReason } from '../systems/BuildMenuLogic'
 import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
 import { canAffordUnit, canProduce, unitCost, refundForUnit, PRODUCIBLE_UNITS, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
 
@@ -200,6 +201,13 @@ interface GameState {
   rallyMode: string | null
   setBuildMode: (type: BuildingTypeValue | null) => void
   placeBuilding: (type: BuildingTypeValue, position: Vector3) => string | null
+  /** #21: build ghost — hovered cell + validity verdict (null = no ghost) */
+  buildGhost: { cell: Vector3; ok: boolean; reason: PlacementReason | null } | null
+  /** #21: last rejected placement attempt — drives the red flash */
+  lastPlacementReject: { cell: Vector3; at: number } | null
+  /** #21: hover tracking; snaps to the cell centre, no-op without build mode */
+  updateBuildGhost: (position: Vector3) => void
+  clearBuildGhost: () => void
 
   tickTurn: () => void          // called every game-tick (~60fps or 1s)
 }
@@ -260,6 +268,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     settingsOpen: false,
     matchLogOpen: true,
     buildMode: null,
+    buildGhost: null,
+    lastPlacementReject: null,
     rallyPoints: {},
     rallyMode: null,
     controlGroups: {},
@@ -779,12 +789,18 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
 
     setBuildMode(type) {
       // Rally placement and build mode are mutually exclusive (#10).
-      set(() => ({ buildMode: type, rallyMode: null }))
+      // #21: (dis)arming build mode also clears the ghost preview.
+      set(() => ({ buildMode: type, rallyMode: null, buildGhost: null, lastPlacementReject: null }))
     },
 
     placeBuilding(type, position) {
-      if (!isBuildable(type)) return null
-      if (!canAfford(get().playerResources, type)) return null
+      // #21: every rejection records a marker so the UI can flash red.
+      const reject = (): null => {
+        set(() => ({ lastPlacementReject: { cell: { ...position }, at: Date.now() } }))
+        return null
+      }
+      if (!isBuildable(type)) return reject()
+      if (!canAfford(get().playerResources, type)) return reject()
 
       const cost = BUILD_COST[type]
       get().spendWood(cost.wood)
@@ -795,9 +811,36 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         // Placement failed (occupied/out of bounds) — refund the spend
         get().gatherWood(cost.wood)
         get().gatherGold(cost.gold)
-        return null
+        return reject()
       }
       return id
+    },
+
+    /** #21: hover tracking for the build ghost. Snaps to the cell centre and
+     *  only publishes when the cell or the verdict changed — pointermove
+     *  fires ~60Hz, the store must not churn on every event. */
+    updateBuildGhost(position) {
+      const type = get().buildMode
+      if (!type) {
+        if (get().buildGhost) set(() => ({ buildGhost: null }))
+        return
+      }
+      const cell = basePathfinder.toGrid(position)
+      if (!cell) {
+        get().clearBuildGhost()
+        return
+      }
+      const [row, col] = cell
+      const cs = basePathfinder.cellSize
+      const centre = { x: col * cs + cs / 2, y: 0, z: row * cs + cs / 2 }
+      const prev = get().buildGhost
+      if (prev && prev.cell.x === centre.x && prev.cell.z === centre.z) return
+      const verdict = evaluatePlacement(type, centre, get().playerResources, (p) => placementSystem.canPlace(p))
+      set(() => ({ buildGhost: { cell: centre, ok: verdict.ok, reason: verdict.reason } }))
+    },
+
+    clearBuildGhost() {
+      if (get().buildGhost) set(() => ({ buildGhost: null }))
     },
 
     /** #18: Full match restart — systems forget match history, the world is
@@ -820,6 +863,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         turnState: { turnCount: 0, tickTimestampMs: Date.now() },
         phaseConfig: { phase: 'playing' as const },
         buildMode: null,
+        buildGhost: null,
+        lastPlacementReject: null,
         rallyPoints: {},
         rallyMode: null,
         controlGroups: {},
