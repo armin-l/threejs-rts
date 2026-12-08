@@ -7,6 +7,7 @@
 
 import type { TerrainCell, TerrainType } from './TerrainGenerator'
 import type { BaseEntity, FactionValue } from '../types'
+import { FACTION_COLORS } from './FactionColors'
 
 /** Minimap terrain palette — keep in sync with bakeTerrainTexture (textures.ts). */
 export const MINIMAP_TERRAIN_COLORS: Record<TerrainType, string> = {
@@ -16,13 +17,15 @@ export const MINIMAP_TERRAIN_COLORS: Record<TerrainType, string> = {
 }
 
 /**
- * Faction dot colors for the minimap. #24 will later unify these into
- * a global, colorblind-safe FACTION_COLORS — keep them local until then.
+ * Faction dot colors for the minimap — derived from the global
+ * FACTION_COLORS (#24) so minimap dots match the world's unit/
+ * building colours. The colourblind toggle recolours the 3D world;
+ * the 2px dots stay hue-distinct (blue/green/red) in both palettes.
  */
 export const MINIMAP_FACTION_COLORS: Record<FactionValue, string> = {
-  player_1: '#3B82F6',
-  player_2: '#22C55E',
-  neutral_ai: '#EF4444',
+  player_1: FACTION_COLORS.default.player_1.unit,
+  player_2: FACTION_COLORS.default.player_2.unit,
+  neutral_ai: FACTION_COLORS.default.neutral_ai.unit,
 }
 
 export const MINIMAP_RESOURCE_COLOR = '#FFD700'

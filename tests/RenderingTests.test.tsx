@@ -30,9 +30,23 @@ describe('Game World Rendering Tests', () => {
       const buildingData: IBuildingEntity = { id: 'test-building-1', position: { x: 0, z: 0 } };
       expect(() => (
         <React.Suspense fallback={null}>
-          <BuildingEntity 
+          <BuildingEntity
             buildingType="barracks"
-            position={[buildingData.position.x, 0, buildingData.position.z]} 
+            position={[buildingData.position.x, 0, buildingData.position.z]}
+          />
+        </React.Suspense>
+      )).not.toThrow();
+    });
+
+    it('renders BuildingEntity with a faction base plate (#24)', () => {
+      // baseColor adds the faction plinth mesh; omitting it keeps the
+      // faction-neutral scaffolding render (demo canvas).
+      expect(() => (
+        <React.Suspense fallback={null}>
+          <BuildingEntity
+            buildingType="towncenter"
+            position={[0, 0, 0]}
+            baseColor="#4A90D9"
           />
         </React.Suspense>
       )).not.toThrow();

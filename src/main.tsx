@@ -23,6 +23,7 @@ import { TechPanel } from './components/TechPanel';
 import { ProgressBar } from './components/ProgressBar';
 import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
+import { factionColorSet, paletteFromColorblind } from './systems/FactionColors';
 import './index.css';
 import type { Building, Unit } from './types';
 
@@ -41,6 +42,9 @@ function useStoreState() {
 const Scene: React.FC = () => {
   const state = useStoreState()
   const [hoveredId, setHoveredId] = React.useState<string | null>(null)
+  // #24: faction colours — the colourblind toggle recolours units,
+  // building base plates and selection rings in one go.
+  const palette = paletteFromColorblind(state.settings.settings.accessibility.colorblindPalette)
 
   // Sun target at the map centre so the shadow camera frames the
   // whole 50×50 board instead of the world origin.
@@ -139,7 +143,7 @@ const Scene: React.FC = () => {
 
       {units.map((u) => (
         <React.Fragment key={u.id}>
-          <UnitEntity position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
+          <UnitEntity color={factionColorSet(u.faction, palette).unit} position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
             // #9: swallow the click that follows a box-select drag release.
             if (consumeClickSuppression()) return
             // #7: precise click selection; shift-click adds. Enemy units
@@ -152,7 +156,7 @@ const Scene: React.FC = () => {
             gameStore.getState().rightClickCommand({ kind: 'entity', id: u.id })
           }} />
           {state.selection.selectedUnitIds.includes(u.id) && (
-            <SelectionRing position={[u.position.x, 0, u.position.z]} />
+            <SelectionRing position={[u.position.x, 0, u.position.z]} color={factionColorSet(u.faction, palette).ring} />
           )}
           {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
           {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0.4, u.position.z]} unit={u} lift={1.4} />}
@@ -164,6 +168,7 @@ const Scene: React.FC = () => {
             buildingType={b.buildingType}
             position={[b.position.x, 0, b.position.z]}
             selected={state.selection.selectedBuildingId === b.id}
+            baseColor={factionColorSet(b.faction, palette).building}
             onClick={() => gameStore.getState().selectBuilding(b.id)}
             onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: b.id })}
             onHover={(h) => setHoveredId(h ? b.id : null)}
@@ -173,7 +178,7 @@ const Scene: React.FC = () => {
           {state.selection.selectedBuildingId === b.id && state.rallyPoints[b.id] && (
             <SelectionRing
               position={[state.rallyPoints[b.id].x, 0, state.rallyPoints[b.id].z]}
-              color="#7ec8ff"
+              color={factionColorSet('player_1', palette).ring}
             />
           )}
         </React.Fragment>

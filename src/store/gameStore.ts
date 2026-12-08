@@ -659,28 +659,37 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
 
     /* ===== SETTINGS ACTIONS ===================================== */
 
+    // #24: SettingsSystem mutates its own state internally without
+    // touching zustand — shallow-copy the store state so subscribers
+    // (the 3D world's faction colours, panels) re-render, even while
+    // the sim is paused and no tick would otherwise force one.
     setGraphics(patch) {
       get().settings.setGraphics(patch)
+      set((state) => ({ ...state }))
     },
 
     setAccessibility(patch) {
       get().settings.setAccessibility(patch)
+      set((state) => ({ ...state }))
     },
 
     setKeybinding(action, key) {
       get().settings.setKeybinding(action, key)
+      set((state) => ({ ...state }))
     },
 
     setSound(patch) {
       get().settings.setSound(patch)
       soundSystem.muted = get().settings.settings.sound.muted
       soundSystem.volume = get().settings.settings.sound.volume
+      set((state) => ({ ...state }))
     },
 
     resetSettings() {
       get().settings.resetDefaults()
       soundSystem.muted = get().settings.settings.sound.muted
       soundSystem.volume = get().settings.settings.sound.volume
+      set((state) => ({ ...state }))
     },
 
     saveSettings() {

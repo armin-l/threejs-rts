@@ -1,11 +1,15 @@
 import * as React from 'react';
 import { buildingParts, type SilhouettePart } from '../systems/BuildingSilhouettes';
+import { PLINTH } from '../systems/FactionColors';
 import type { BuildingTypeValue } from '../types';
 
 interface IBuildingProps {
   /** Silhouette recipe key (#23): each type composes 2–4 primitives. */
   buildingType: BuildingTypeValue;
   selected?: boolean;
+  /** Faction base plate colour (#24); omit for faction-neutral
+   *  scaffolding (demo canvas). Visual only — footprint stays 1.5×1.5. */
+  baseColor?: string;
   onClick?: () => void;
   onContextMenu?: () => void;
   onHover?: (hovered: boolean) => void;
@@ -45,6 +49,7 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
   buildingType,
   position,
   selected = false,
+  baseColor,
   onClick,
   onContextMenu,
   onHover,
@@ -58,6 +63,13 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
     >
+      {/* #24: faction base plate — coloured rim under the silhouette */}
+      {baseColor && (
+        <mesh position={[0, PLINTH.y, 0]} receiveShadow>
+          <boxGeometry args={[PLINTH.args[0], PLINTH.args[1], PLINTH.args[2]]} />
+          <meshStandardMaterial color={baseColor} />
+        </mesh>
+      )}
       {parts.map((p, i) => (
         <mesh key={i} castShadow receiveShadow position={p.position} rotation={p.rotation}>
           <PartGeometry part={p} />

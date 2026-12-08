@@ -220,6 +220,28 @@ describe('Settings wiring in gameStore', () => {
     expect(store.getState().handleKey('k')).toBeNull()
     expect(store.getState().settingsOpen).toBe(false)
   })
+
+  it('settings actions notify subscribers so subscribed components re-render (#24)', () => {
+    // SettingsSystem mutates its own state internally — without an
+    // explicit zustand notification, whole-store subscribers (the 3D
+    // world's faction colours, panels) would never re-render while the
+    // sim is paused.
+    const store = createGameStore(makeMockStorage())
+    let notifications = 0
+    const unsub = store.subscribe(() => notifications++)
+    store.getState().setAccessibility({ colorblindPalette: 'okabe-ito' })
+    expect(notifications, 'setAccessibility must notify subscribers').toBeGreaterThan(0)
+    expect(store.getState().settings.settings.accessibility.colorblindPalette).toBe('okabe-ito')
+    store.getState().setGraphics({ quality: 'high' })
+    expect(notifications, 'setGraphics must notify subscribers').toBeGreaterThan(1)
+    store.getState().setSound({ muted: true })
+    expect(notifications, 'setSound must notify subscribers').toBeGreaterThan(2)
+    store.getState().setKeybinding('save', 's')
+    expect(notifications, 'setKeybinding must notify subscribers').toBeGreaterThan(3)
+    store.getState().resetSettings()
+    expect(notifications, 'resetSettings must notify subscribers').toBeGreaterThan(4)
+    unsub()
+  })
 })
 
 describe('SettingsPanel rendering', () => {
