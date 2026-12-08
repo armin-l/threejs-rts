@@ -8,6 +8,7 @@
 import * as React from 'react'
 import { gameStore } from '../store/gameStore'
 import { BUILDABLE_TYPES, BUILD_COST, canAfford } from '../systems/BuildMenuLogic'
+import { buildingLabel } from '../systems/Labels'
 import { uiScaleStyle } from '../systems/SettingsSystem'
 
 const PANEL_STYLE: React.CSSProperties = {
@@ -79,13 +80,13 @@ export const BuildMenu: React.FC = () => {
             disabled={!affordable}
             onClick={() => select(type)}
           >
-            {type} — {cost.wood}w / {cost.gold}g
+            {buildingLabel(type)} — {cost.wood}w / {cost.gold}g
           </button>
         )
       })}
       {buildMode && (
         <div style={{ marginTop: 8, fontSize: 11, opacity: 0.8 }}>
-          Placing: <strong>{buildMode}</strong> — click the ground.
+          Placing: <strong>{buildingLabel(buildMode)}</strong> — click the ground.
         </div>
       )}
     </div>

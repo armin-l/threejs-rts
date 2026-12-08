@@ -9,6 +9,7 @@ import {
 } from '../src/systems/BuildMenuLogic'
 import { createGameStore, gameStore } from '../src/store/gameStore'
 import { BuildMenu } from '../src/components/BuildMenu'
+import { buildingLabel } from '../src/systems/Labels'
 
 const pos = (x: number, z: number) => ({ x, y: 0, z })
 
@@ -83,19 +84,21 @@ describe('Build menu store wiring', () => {
 })
 
 describe('BuildMenu rendering', () => {
-  it('renders buildable types with costs', () => {
+  it('renders buildable types with human labels and costs (#20)', () => {
     gameStore.setState({ playerResources: { wood: 100, gold: 100 }, buildMode: null })
     const html = renderToString(<BuildMenu />)
     expect(html).toContain('rts-build-menu')
     expect(html).toContain('Build')
-    for (const t of BUILDABLE_TYPES) expect(html).toContain(t)
+    for (const t of BUILDABLE_TYPES) expect(html).toContain(buildingLabel(t))
+    // no raw type keys may leak into the markup (#20)
+    for (const t of BUILDABLE_TYPES) expect(html).not.toContain(`>${t}<`)
   })
 
   it('shows the active placement hint when build mode is armed', () => {
     gameStore.setState({ playerResources: { wood: 100, gold: 100 }, buildMode: 'barracks' })
     const html = renderToString(<BuildMenu />)
     expect(html).toContain('Placing')
-    expect(html).toContain('barracks')
+    expect(html).toContain(buildingLabel('barracks'))
     gameStore.setState({ buildMode: null })
   })
 })

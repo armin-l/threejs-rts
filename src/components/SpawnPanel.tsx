@@ -2,7 +2,8 @@ import React from 'react';
 import { Html } from '@react-three/drei';
 import { gameStore } from '../store/gameStore';
 import { PRODUCIBLE_UNITS, UNIT_COSTS, canAffordUnit } from '../systems/ProductionLogic';
-import type { Building } from '../types';
+import { buildingLabel, unitLabel } from '../systems/Labels';
+import type { Building, Unit } from '../types';
 
 const BTN_STYLE: React.CSSProperties = {
   padding: '4px 10px',
@@ -52,7 +53,7 @@ export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }
 
   return (
     <Html position={[building.position.x, building.position.y + 3, building.position.z]} center zIndexRange={[150, 0]}>
-      <div style={{
+      <div data-testid="rts-spawn-panel" style={{
         padding: '8px 12px',
         backgroundColor: 'rgba(15,15,25,0.85)',
         backdropFilter: 'blur(8px)',
@@ -62,8 +63,8 @@ export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }
         minWidth: '120px',
         boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
       }}>
-        <div style={{ fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
-          {building.buildingType}
+        <div data-testid="rts-spawn-panel-title" style={{ fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
+          {buildingLabel(building.buildingType)}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap' }}>
           {options.map((u) => {
@@ -75,7 +76,7 @@ export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }
                 disabled={!affordable}
                 onClick={() => spawn(u)}
               >
-                +{u} {costLabel(u)}
+                +{unitLabel(u as Unit['unitType'])} {costLabel(u)}
               </button>
             );
           })}
@@ -87,7 +88,7 @@ export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }
                 key={`${q.unitTypeId}-${i}`}
                 style={{ fontSize: '10px', opacity: 0.85, display: 'inline-flex', alignItems: 'center', marginRight: '6px' }}
               >
-                +{q.unitTypeId}
+                +{unitLabel(q.unitTypeId as Unit['unitType'])}
                 <button
                   data-testid={`queue-cancel-${i}`}
                   title="Cancel (50% refund)"

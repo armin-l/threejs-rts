@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { tooltipFor } from '../src/systems/TooltipSystem'
+import { BUILD_COST } from '../src/systems/BuildMenuLogic'
+import { UNIT_COSTS } from '../src/systems/ProductionLogic'
 import type { Unit, Building, ResourceNode } from '../src/types'
 
 describe('TooltipSystem', () => {
@@ -49,5 +51,65 @@ describe('TooltipSystem', () => {
     expect(t.title).toContain('Gold')
     expect(t.lines).toContain('Remaining: 120')
     expect(t.lines).toContain('Rate: 2/s')
+  })
+})
+
+// ------------------------------------------------------------
+// #20: label coverage + cost lines — no raw type keys anywhere
+// ------------------------------------------------------------
+
+const ALL_BUILDING_TYPES: Building['buildingType'][] = [
+  'towncenter', 'barracks', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill',
+]
+const ALL_UNIT_TYPES: Unit['unitType'][] = [
+  'worker', 'lumberjack', 'warrior', 'archer', 'sapper',
+]
+
+function mkBuilding(buildingType: Building['buildingType']): Building {
+  return {
+    id: `b-${buildingType}`, type: 'building', buildingType, faction: 'player_1',
+    position: { x: 2, y: 0, z: 2 }, hp: 80, maxHp: 100,
+    productionQueue: [], researchProgress: {},
+  }
+}
+
+function mkUnit(unitType: Unit['unitType']): Unit {
+  return {
+    id: `u-${unitType}`, type: 'unit', unitType, faction: 'player_1',
+    position: { x: 1, y: 0, z: 1 }, hp: 50, maxHp: 100, action: 'idle',
+    inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20,
+    target: null, path: [], moveSpeed: 10,
+  }
+}
+
+describe('TooltipSystem — label coverage (#20)', () => {
+  it('building tooltips never fall back to raw keys (all 7 types)', () => {
+    for (const buildingType of ALL_BUILDING_TYPES) {
+      const t = tooltipFor(mkBuilding(buildingType))
+      expect(t.title, buildingType).not.toBe(buildingType)
+      expect(t.title.length, buildingType).toBeGreaterThan(0)
+      expect(t.title, buildingType).not.toMatch(/_/)
+    }
+  })
+
+  it('unit tooltips never fall back to raw keys (all 5 types)', () => {
+    for (const unitType of ALL_UNIT_TYPES) {
+      const t = tooltipFor(mkUnit(unitType))
+      expect(t.title, unitType).not.toBe(unitType)
+      expect(t.title.length, unitType).toBeGreaterThan(0)
+      expect(t.title, unitType).not.toMatch(/_/)
+    }
+  })
+
+  it('building tooltips show the build cost', () => {
+    const t = tooltipFor(mkBuilding('barracks'))
+    const cost = BUILD_COST.barracks
+    expect(t.lines.some((l) => l.includes('Cost') && l.includes(`${cost.wood}`) && l.includes(`${cost.gold}`))).toBe(true)
+  })
+
+  it('unit tooltips show the unit cost', () => {
+    const t = tooltipFor(mkUnit('archer'))
+    const cost = UNIT_COSTS.archer
+    expect(t.lines.some((l) => l.includes('Cost') && l.includes(`${cost.wood}`) && l.includes(`${cost.gold}`))).toBe(true)
   })
 })
