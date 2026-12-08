@@ -19,21 +19,59 @@ export class PlacementSystem {
     return this.pathfinder.toGrid(pos)
   }
 
-  /** True if a building footprint fits at pos (cell passable) */
+  /** True if a building footprint fits at pos: cell passable AND the
+   *  placement does not disconnect the walkable map (#15 connectivity guard). */
   canPlace(pos: Vector3): boolean {
     const cell = this.cellOf(pos)
     if (!cell) return false
     const [r, c] = cell
     const grid = this.pathfinder.grid
-    return r >= 0 && r < grid.length && c >= 0 && c < grid[r].length && grid[r][c]
+    if (r < 0 || r >= grid.length || c < 0 || c >= grid[r].length || !grid[r][c]) return false
+    // #15: a building must never seal off a corridor or a base — that left
+    // both armies in separate components, nobody could reach anybody and the
+    // match could not end (sim seed 900113: 900 s timeout, 58 frozen units).
+    // Temporarily block the cell and reject when the number of connected
+    // passable components grows. Pre-fragmented terrain (islands) is fine:
+    // the component count only reacts to NEW splits.
+    const before = this.countComponents()
+    grid[r][c] = false
+    const after = this.countComponents()
+    grid[r][c] = true
+    return after <= before
+  }
+
+  /** Number of 4-connected components among passable cells (#15 guard). */
+  private countComponents(): number {
+    const grid = this.pathfinder.grid
+    const rows = grid.length
+    const cols = grid[0]?.length ?? 0
+    const seen = new Uint8Array(rows * cols)
+    const stack: number[] = []
+    let components = 0
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!grid[r][c] || seen[r * cols + c]) continue
+        components++
+        seen[r * cols + c] = 1
+        stack.push(r * cols + c)
+        while (stack.length) {
+          const k = stack.pop()!
+          const rr = (k / cols) | 0
+          const cc = k % cols
+          if (rr > 0 && grid[rr - 1][cc] && !seen[(rr - 1) * cols + cc]) { seen[(rr - 1) * cols + cc] = 1; stack.push((rr - 1) * cols + cc) }
+          if (rr < rows - 1 && grid[rr + 1][cc] && !seen[(rr + 1) * cols + cc]) { seen[(rr + 1) * cols + cc] = 1; stack.push((rr + 1) * cols + cc) }
+          if (cc > 0 && grid[rr][cc - 1] && !seen[rr * cols + cc - 1]) { seen[rr * cols + cc - 1] = 1; stack.push(rr * cols + cc - 1) }
+          if (cc < cols - 1 && grid[rr][cc + 1] && !seen[rr * cols + cc + 1]) { seen[rr * cols + cc + 1] = 1; stack.push(rr * cols + cc + 1) }
+        }
+      }
+    }
+    return components
   }
 
   /** Place a building: mark its cell blocked in the pathfinding grid */
   place(buildingId: string, pos: Vector3): boolean {
-    const cell = this.cellOf(pos)
-    if (!cell) return false
-    const [r, c] = cell
-    if (!this.pathfinder.grid[r][c]) return false
+    if (!this.canPlace(pos)) return false
+    const [r, c] = this.cellOf(pos)!
     this.pathfinder.blockCells(buildingId, r, r, c, c)
     return true
   }

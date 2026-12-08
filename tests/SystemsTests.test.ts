@@ -99,7 +99,16 @@ describe('Building selection + spawn queue', () => {
   it('queueProduction adds to the building queue (cost charged, #3)', () => {
     const s = gameStore.getState()
     gameStore.setState({ playerResources: { wood: 100, gold: 200 } })
-    const b = s.addBuilding({ buildingType: 'barracks', position: { x: 20, y: 0, z: 20 } })
+    // #15: placement now rejects map-splitting cells ((20,20) is an
+    // articulation point on the default terrain) — use the first cell that
+    // accepts a barracks instead of a fixed coordinate.
+    let b: string | null = null
+    for (let r = 2; r < 48 && !b; r++) {
+      for (let c = 2; c < 48 && !b; c++) {
+        b = s.addBuilding({ buildingType: 'barracks', position: { x: c + 0.5, y: 0, z: r + 0.5 } })
+      }
+    }
+    expect(b).not.toBeNull()
     const ok = gameStore.getState().queueProduction(b, 'warrior')
     expect(ok).toBe(true)
     expect(gameStore.getState().playerResources.gold).toBe(200 - UNIT_COSTS.warrior.gold)

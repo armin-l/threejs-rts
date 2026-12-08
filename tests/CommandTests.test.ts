@@ -40,7 +40,16 @@ describe('resolveOrders (pure command resolution, #8)', () => {
   it('enemy building: combat units attack it', () => {
     const s = mkStore()
     const w = s.getState().addUnit({ unitType: 'warrior', position: { x: 5, y: 0, z: 5 } })
-    const tc = s.getState().addBuilding({ buildingType: 'towncenter', position: { x: 20, y: 0, z: 20 }, faction: 'neutral_ai' })
+    // #15: the connectivity guard rejects placements that would split the map
+    // — (20,20) is an articulation point on the seed-1337 terrain. Place on
+    // the first cell that accepts the building instead of a fixed coordinate.
+    let tc: string | null = null
+    for (let r = 2; r < 48 && !tc; r++) {
+      for (let c = 2; c < 48 && !tc; c++) {
+        tc = s.getState().addBuilding({ buildingType: 'towncenter', position: { x: c + 0.5, y: 0, z: r + 0.5 }, faction: 'neutral_ai' })
+      }
+    }
+    expect(tc).not.toBeNull()
     const orders = resolveOrders([w], s.getState().entitiesById, { kind: 'entity', id: tc! })
     expect(orders[0]).toMatchObject({ kind: 'attack', targetId: tc })
   })

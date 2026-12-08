@@ -107,6 +107,17 @@ export class CombatSystem {
         // block their cell), so path to the nearest passable adjacent cell.
         const approach = approachCell(pathfinder, u.position, target.position)
         u.path = approach ? pathfinder.findPath(u.position, approach) : []
+        if (u.path.length === 0) {
+          // #15: target unreachable (sealed off / no path). Give up instead of
+          // oscillating 'moving'↔'attacking' forever — store step 1 flips an
+          // empty-path 'moving' unit with a targetId back to 'attacking', and
+          // combat re-pathed every tick without ever moving (sim seed 900113:
+          // 58 units frozen at their own base until the 900 s cap).
+          u.action = 'idle'
+          u.target = null
+          u.targetId = undefined
+          continue
+        }
         u.action = 'moving'
         continue
       }
