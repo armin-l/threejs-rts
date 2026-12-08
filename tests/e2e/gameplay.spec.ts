@@ -303,9 +303,29 @@ test('clicking a unit selects it; shift-click adds; ground click deselects (#7)'
   await page.keyboard.up('Shift')
   expect((await getSelection()).sort()).toEqual([pts[0].id, pts[1].id].sort())
 
-  // Click empty ground (map center, >4 away from every player unit and
-  // far from the AI base in the far corner) -> deselected.
-  await clickWorld(page, 25, 0, 25)
+  // Click empty ground -> deselected. Pick a candidate that (a) actually
+  // receives the click (top element at the projected point is the canvas —
+  // #17 moved the build menu, and a fixed world point can end up under a
+  // panel button or outside the viewport) and (b) is >5 away from every
+  // player unit, else the area-select radius 4 would re-select a unit
+  // instead of clearing.
+  const canvasBox = await page.locator('canvas').boundingBox()
+  let clickedSafeGround = false
+  for (const [wx, wz] of [[18, 30], [30, 18], [20, 20], [25, 15], [15, 25], [35, 30], [30, 35]]) {
+    if (pts.some((p) => Math.hypot(p.x - wx, p.z - wz) < 5)) continue
+    const pt = await project(page, wx, 0, wz)
+    const sx = canvasBox!.x + pt.x
+    const sy = canvasBox!.y + pt.y
+    const topEl = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.tagName ?? 'NONE',
+      [sx, sy],
+    )
+    if (topEl !== 'CANVAS') continue
+    await clickWorld(page, wx, 0, wz)
+    clickedSafeGround = true
+    break
+  }
+  expect(clickedSafeGround, 'no clickable UI-free ground candidate found').toBe(true)
   expect(await getSelection()).toEqual([])
 
   // Resume so later tests are not affected by the pause.

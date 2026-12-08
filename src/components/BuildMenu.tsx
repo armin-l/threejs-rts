@@ -11,7 +11,14 @@ import { BUILDABLE_TYPES, BUILD_COST, canAfford } from '../systems/BuildMenuLogi
 import { uiScaleStyle } from '../systems/SettingsSystem'
 
 const PANEL_STYLE: React.CSSProperties = {
-  position: 'absolute', top: 12, left: 12, width: 220,
+  // #17: mid-height right-edge command panel — the HUD owns the top-left
+  // corner, Settings the top-right, TechPanel the left column and the match
+  // log the bottom-right. Pointer events stay off the panel background so
+  // ground clicks pass through; only the buttons opt in.
+  position: 'absolute', right: 12, top: '50%',
+  transform: 'translateY(-50%)',
+  pointerEvents: 'none',
+  width: 220,
   padding: '12px 14px',
   backgroundColor: 'rgba(15,15,25,0.92)',
   borderRadius: '10px',
@@ -36,6 +43,8 @@ const BTN_STYLE: React.CSSProperties = {
   fontWeight: 700,
   cursor: 'pointer',
   textAlign: 'left',
+  // Real control inside the pointer-transparent panel (#17).
+  pointerEvents: 'auto',
 }
 
 const BTN_DISABLED: React.CSSProperties = {

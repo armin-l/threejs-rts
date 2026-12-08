@@ -104,6 +104,8 @@ export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ woo
   <div id="rts-hud-overlay" style={{
     ...uiScaleStyle(uiScale),
     position: 'absolute', top: 12, left: 12,
+    // Display-only panel: ground clicks must pass through (#17).
+    pointerEvents: 'none',
     display: 'flex', gap: '16px', alignItems: 'center',
     padding: '8px 16px',
     backgroundColor: 'rgba(15,15,25,0.85)',
