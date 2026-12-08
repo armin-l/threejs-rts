@@ -7,6 +7,7 @@ import { ResourceNode } from '../src/components/ResourceNode';
 import { GameWorldCanvas, GroundPlane, GridMap, generateSampleEntities } from '../src/components/GameWorld';
 import { SelectionRing } from '../src/components/SelectionRing';
 import { buildingParts } from '../src/systems/BuildingSilhouettes';
+import { resourceParts } from '../src/systems/ResourceVisuals';
 
 describe('Game World Rendering Tests', () => {
   describe('Entity Components', () => {
@@ -52,16 +53,17 @@ describe('Game World Rendering Tests', () => {
       )).not.toThrow();
     });
 
-    it('renders ResourceNode with sphere parameters', () => {
-      const resourceData: IResourceNode = { id: 'test-resource-1', position: { x: 0, z: 0 } };
+    it('renders ResourceNode tree and crystal variants (#25)', () => {
+      // wood → trunk+canopy cluster, gold → crystal prisms; both must
+      // render without throwing (part recipes come from ResourceVisuals).
       expect(() => (
         <React.Suspense fallback={null}>
-          <ResourceNode 
-            position={[resourceData.position.x, 0.4, resourceData.position.z]} 
-            radius={0.4} 
-            widthSegments={16} 
-            heightSegments={16} 
-          />
+          <ResourceNode position={[0, 0, 0]} resourceType="wood" />
+        </React.Suspense>
+      )).not.toThrow();
+      expect(() => (
+        <React.Suspense fallback={null}>
+          <ResourceNode position={[3, 0, 5]} resourceType="gold" />
         </React.Suspense>
       )).not.toThrow();
     });
@@ -190,16 +192,19 @@ describe('Game World Rendering Tests', () => {
       expect(parts[0].color).toBe('#8B4513');
     });
 
-    it('SphereGeometry specs for ResourceNode match exactly', () => {
-      // SphereGeometry(radius=0.4, widthSegments=16, heightSegments=16) gold #FFD700
-      const props = {
-        radius: 0.4,
-        widthSegments: 16,
-        heightSegments: 16,
-        color: '#FFD700'
-      };
-      expect(props.radius).toBe(0.4);
-      expect(props.widthSegments).toBe(16);
+    it('ResourceNode part recipes match the #25 contract', () => {
+      // wood: brown trunk box first, green canopy boxes after (2–3 parts)
+      const wood = resourceParts('wood');
+      expect(wood.length).toBeGreaterThanOrEqual(2);
+      expect(wood.length).toBeLessThanOrEqual(3);
+      expect(wood[0].geometry).toBe('box');
+      expect(wood[0].color).toBe('#8B5A2B');
+      // gold: octahedron crystals in legacy gold with the #FFA500 glow
+      const gold = resourceParts('gold');
+      expect(gold.length).toBeGreaterThanOrEqual(2);
+      expect(gold.every((p) => p.geometry === 'octahedron')).toBe(true);
+      expect(gold[0].color).toBe('#FFD700');
+      expect(gold[0].emissive).toBe('#FFA500');
     });
 
     it('PlaneGeometry ground plane matches spec', () => {

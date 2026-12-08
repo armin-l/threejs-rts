@@ -1,41 +1,50 @@
 import * as React from 'react';
-import * as THREE from 'three';
-
-const RESOURCE_COLOR = '#FFD700' as unknown as THREE.Color;
+import { resourceParts, type ResourceKind } from '../systems/ResourceVisuals';
 
 interface IResourceNodeProps {
-  color?: THREE.Color | string;
-  radius?: number;
-  widthSegments?: number;
-  heightSegments?: number;
+  /** Node kind — tree cluster (wood) or golden crystals (gold). */
+  resourceType?: ResourceKind;
   onContextMenu?: () => void;
   onHover?: (hovered: boolean) => void;
 }
 
-/** ResourceNode – rendered as a gold sphere */
+/**
+ * ResourceNode – #25: wood nodes render as a brown-trunk tree
+ * cluster, gold nodes as golden crystal prisms. The part recipes
+ * live in systems/ResourceVisuals.ts (single source of truth for
+ * renderer + tests). Events sit on the wrapping group so every
+ * primitive of the cluster is hoverable/clickable.
+ */
 export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, number, number] }> = ({
   position,
-  color = RESOURCE_COLOR,
+  resourceType = 'gold',
   onContextMenu,
   onHover,
-  ...sphereArgs
 }) => {
-  // Destructure SphereGeometry params into an array for the Three.js constructor
-  const radius = sphereArgs.radius ?? 0.4;
-  const widthSegments = sphereArgs.widthSegments ?? 16;
-  const heightSegments = sphereArgs.heightSegments ?? 16;
+  const parts = resourceParts(resourceType);
 
   return (
-    <mesh
-      castShadow
-      position={[position[0], position[1], position[2]]}
+    <group
+      position={position}
       onContextMenu={(e) => { e.stopPropagation(); onContextMenu?.(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
     >
-      <sphereGeometry args={[radius, widthSegments, heightSegments]} />
-      <meshStandardMaterial color={color} emissive="#FFA500" emissiveIntensity={0.15} />
-    </mesh>
+      {parts.map((p, i) => (
+        <mesh key={i} castShadow position={p.position}>
+          {p.geometry === 'box' ? (
+            <boxGeometry args={p.args as [number, number, number]} />
+          ) : (
+            <octahedronGeometry args={p.args as [number]} />
+          )}
+          <meshStandardMaterial
+            color={p.color}
+            emissive={p.emissive ?? '#000000'}
+            emissiveIntensity={p.emissiveIntensity ?? 0}
+          />
+        </mesh>
+      ))}
+    </group>
   );
 };
 

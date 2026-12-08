@@ -25,7 +25,7 @@ import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
 import { factionColorSet, paletteFromColorblind } from './systems/FactionColors';
 import './index.css';
-import type { Building, Unit } from './types';
+import type { Building, Unit, ResourceNode as ResourceNodeEntity } from './types';
 
 // ============================================================
 // Game loop: drive tickTurn on rAF, re-render on store change
@@ -56,7 +56,7 @@ const Scene: React.FC = () => {
 
   const units = [...state.entitiesById.values()].filter((e): e is Unit => e.type === 'unit')
   const buildings = [...state.entitiesById.values()].filter((e): e is Building => e.type === 'building')
-  const resources = [...state.entitiesById.values()].filter((e) => e.type === 'resource_node')
+  const resources = [...state.entitiesById.values()].filter((e): e is ResourceNodeEntity => e.type === 'resource_node')
 
   const hovered = hoveredId ? state.entitiesById.get(hoveredId) ?? null : null
 
@@ -184,7 +184,7 @@ const Scene: React.FC = () => {
         </React.Fragment>
       ))}
       {resources.map((r) => (
-        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} onHover={(h) => setHoveredId(h ? r.id : null)} onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: r.id })} />
+        <ResourceNode key={r.id} position={[r.position.x, 0, r.position.z]} resourceType={r.resourceType} onHover={(h) => setHoveredId(h ? r.id : null)} onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: r.id })} />
       ))}
 
       {hovered && <Tooltip entity={hovered} />}

@@ -76,9 +76,9 @@ function SceneContent({ units = [], buildings = [], resources = [] }: Pick<IGame
         <BuildingEntity key={b.id} buildingType={b.buildingType ?? 'towncenter'} position={[b.position.x, 0, b.position.z]} />
       ))}
 
-      {/* Resources – gold spheres floating slightly above ground */}
+      {/* Resources – tree cluster / crystal prisms per kind (#25) */}
       {resources.map((r) => (
-        <ResourceNode key={r.id} position={[r.position.x, 0.4, r.position.z]} radius={0.4} widthSegments={16} heightSegments={16} />
+        <ResourceNode key={r.id} position={[r.position.x, 0, r.position.z]} resourceType={r.resourceType} />
       ))}
     </>
   );

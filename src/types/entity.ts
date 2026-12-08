@@ -26,18 +26,13 @@ export interface IBuildingEntity {
   buildingType?: BuildingTypeValue;
 }
 
-/** ResourceNode – rendered as a gold sphere */
+/** ResourceNode – #25: tree cluster (wood) or golden crystals (gold) */
 export interface IResourceNode {
   id: string;
   position: Vec2;
-  resourceType?: ResourceType;
+  /** Matches the store's ResourceNode.resourceType ('gold' | 'wood'). */
+  resourceType?: 'gold' | 'wood';
   amount?: number;
-}
-
-export enum ResourceType {
-  Gold = 'gold',
-  Crystal = 'crystal',
-  Oil = 'oil',
 }
 
 /** Ground tile info for GridMap cells */
