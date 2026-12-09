@@ -101,6 +101,8 @@ export class AISystem {
     for (const e of entities.values()) {
       if (e.type !== 'unit' || e.faction !== this.faction) continue
       const u = e as Unit
+      // #28: corpses inside the death-fade window must not be re-ordered.
+      if (u.dying) continue
       if (u.action !== 'idle' || !UNIT_COMBAT_STATS[u.unitType]) continue
 
       let best: BaseEntity | null = null

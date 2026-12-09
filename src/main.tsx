@@ -24,6 +24,7 @@ import { ProgressBar } from './components/ProgressBar';
 import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
 import { factionColorSet, paletteFromColorblind } from './systems/FactionColors';
+import { flashIntensity, deathFadeProgress } from './systems/HitFeedback';
 import './index.css';
 import type { Building, Unit, ResourceNode as ResourceNodeEntity } from './types';
 
@@ -143,7 +144,10 @@ const Scene: React.FC = () => {
 
       {units.map((u) => (
         <React.Fragment key={u.id}>
-          <UnitEntity unitType={u.unitType} color={factionColorSet(u.faction, palette).unit} position={[u.position.x, 0, u.position.z]} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
+          <UnitEntity unitType={u.unitType} color={factionColorSet(u.faction, palette).unit} position={[u.position.x, 0, u.position.z]}
+            flashIntensity={flashIntensity(state.unitFlashes, u.id, state.matchElapsedSeconds)}
+            fadeProgress={u.dying ? deathFadeProgress(u.dyingAt, state.matchElapsedSeconds) : 0}
+            onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
             // #9: swallow the click that follows a box-select drag release.
             if (consumeClickSuppression()) return
             // #7: precise click selection; shift-click adds. Enemy units

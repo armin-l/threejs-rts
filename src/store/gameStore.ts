@@ -32,6 +32,7 @@ import { BUILD_COST, BUILDING_HP, canAfford, evaluatePlacement, isBuildable } fr
 import type { PlacementReason } from '../systems/BuildMenuLogic'
 import { resolveOrders, type CommandTarget } from '../systems/CommandSystem'
 import { canAffordUnit, canProduce, unitCost, refundForUnit, PRODUCIBLE_UNITS, GATHERER_PREFERRED_NODE } from '../systems/ProductionLogic'
+import { startFlash, pruneFlashes, markDying, fadedCorpses, type FlashMap } from '../systems/HitFeedback'
 
 /** Default inventory template */
 const defaultInventory = (): Inventory => ({ wood: 0, gold: 0 })
@@ -95,6 +96,9 @@ interface GameState {
 
   /** Accumulated game time in seconds since match start (#16 time limit). */
   matchElapsedSeconds: number
+
+  /** #28: entityId -> hit-flash expiry in sim seconds; pruned every tick. */
+  unitFlashes: FlashMap
 
   /** Currently selected unit ids */
   selection: UnitSelection
@@ -250,6 +254,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     pathfinder: basePathfinder,
     playerResources: { wood: 0, gold: 0 },
     matchElapsedSeconds: 0,
+    unitFlashes: {},
     selection: { selectedUnitIds: [] },
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
     // #19: The app boots into the menu phase (startInMenu); bare stores
@@ -868,6 +873,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         entitiesById: new Map(),
         playerResources: { wood: 0, gold: 0 },
         matchElapsedSeconds: 0,
+        unitFlashes: {},
         selection: { selectedUnitIds: [] },
         turnState: { turnCount: 0, tickTimestampMs: Date.now() },
         phaseConfig: { phase: 'playing' as const },
@@ -1029,18 +1035,53 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       combatSystem.tick(c.entitiesById, basePathfinder, Date.now(), {
         onHit: (targetId, attackerId, damage) => {
           soundSystem.play(damage >= 15 ? 'kill' : 'hit')
+          // #28: hit flash — the defender's material pops emissive for
+          // ~100 ms of SIM time (freezes while paused, like everything else).
+          set((state) => ({ unitFlashes: startFlash(state.unitFlashes, targetId, state.matchElapsedSeconds) }))
         },
         onKill: (deadId) => {
           const dead = get().entitiesById.get(deadId)
           if (dead) matchLogSystem.addEntityEvent('kill', dead, `${dead.type} destroyed`)
-          if (dead && dead.type === 'building') placementSystem.remove(deadId)
+          if (dead && dead.type === 'building') {
+            // Buildings keep the instant delete (no fade recipe yet).
+            placementSystem.remove(deadId)
+            set((state) => {
+              state.entitiesById.delete(deadId)
+              state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+              return state
+            })
+            return
+          }
+          // #28: units fade out — mark dying (state reset so no system picks
+          // the corpse back up), drop its flash entry, sweep in tickTurn.
           set((state) => {
-            state.entitiesById.delete(deadId)
+            const u = state.entitiesById.get(deadId)
+            if (u && u.type === 'unit') markDying(u as Unit, state.matchElapsedSeconds)
             state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+            if (state.unitFlashes[deadId] !== undefined) {
+              const rest = { ...state.unitFlashes }
+              delete rest[deadId]
+              return { ...state, unitFlashes: rest }
+            }
             return state
           })
         },
       })
+
+      // #28: sweep fully faded corpses and prune expired hit flashes — the
+      // flash/corpse state must not leak over a long match (acceptance).
+      const simNow = get().matchElapsedSeconds
+      const corpses = fadedCorpses(get().entitiesById.values(), simNow)
+      const flashes = pruneFlashes(get().unitFlashes, simNow)
+      if (corpses.length > 0 || flashes !== get().unitFlashes) {
+        set((state) => {
+          for (const id of corpses) {
+            state.entitiesById.delete(id)
+            state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
+          }
+          return { ...state, unitFlashes: flashes }
+        })
+      }
 
       // 4) AI: per system — enqueue production, decide targets for idle
       // combat units, then run the expansion cycle (#14). addBuilding runs

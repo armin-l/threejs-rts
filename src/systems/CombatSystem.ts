@@ -122,6 +122,15 @@ export class CombatSystem {
         continue
       }
 
+      // #28: a corpse inside the death-fade window must not be attacked
+      // again — no double onKill, no wasted swings; the attacker goes idle.
+      if (target.hp <= 0) {
+        u.action = 'idle'
+        u.target = null
+        u.targetId = undefined
+        continue
+      }
+
       // In range: attack on cooldown
       const last = this.lastAttackAt.get(u.id)
       if (last !== undefined && nowMs - last < stats.cooldownMs) continue
@@ -133,7 +142,10 @@ export class CombatSystem {
       target.hp = Math.max(target.hp - dmg, 0)
       events.onHit?.(target.id, u.id, dmg)
       if (target.hp <= 0) {
-        entities.delete(target.id)
+        // #28: units are NOT deleted here — the store's onKill marks them
+        // `dying` and the tick sweep deletes the corpse after the fade so
+        // the renderer can animate it out. Buildings keep the instant delete.
+        if (target.type === 'building') entities.delete(target.id)
         events.onKill?.(target.id, u.id)
         u.action = 'idle'
         u.target = null

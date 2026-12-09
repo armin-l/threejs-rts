@@ -3,7 +3,7 @@ import { CombatSystem, UNIT_COMBAT_STATS } from '../src/systems/CombatSystem'
 import { WinConditionSystem } from '../src/systems/WinConditionSystem'
 import type { Unit, Building, BaseEntity, Vector3, FactionValue } from '../src/types'
 import { createGameStore } from '../src/store/gameStore'
-import { seedSimWorld } from './helpers/simClock'
+import { seedSimWorld, simulate } from './helpers/simClock'
 
 const pathfinder = {
   findPath: (from: Vector3, to: Vector3): Vector3[] => [{ ...from }, { ...to }],
@@ -261,5 +261,99 @@ describe('attackUnit faction guard (#12)', () => {
   it('rejects attacking a nonexistent target', () => {
     const a = store.getState().addUnit({ unitType: 'warrior', position: { x: 10, y: 0, z: 10 } })
     expect(store.getState().attackUnit(a, 'nope')).toBe(false)
+  })
+})
+
+
+describe('#28 combat side — corpse handling', () => {
+  let combat: CombatSystem
+  let entities: Map<string, BaseEntity>
+
+  beforeEach(() => {
+    combat = new CombatSystem()
+    entities = new Map()
+  })
+
+  it('unit kill fires onKill but keeps the entity for the fade', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const e = makeWarrior('e1', { x: 1, y: 0, z: 0 })
+    e.faction = 'neutral_ai' // makeWarrior defaults to player_1 — the #12
+    e.hp = 5 // ally guard would drop the order; this is an enemy duel
+    w.target = { ...e.position }
+    w.targetId = e.id
+    entities.set(w.id, w)
+    entities.set(e.id, e)
+
+    const kills: string[] = []
+    combat.tick(entities, pathfinder, 1000, { onKill: (id) => kills.push(id) })
+    expect(e.hp).toBe(0)
+    expect(kills).toEqual(['e1'])
+    // #28: the corpse stays in the map until the store's tick sweep.
+    expect(entities.has('e1')).toBe(true)
+    expect(w.action).toBe('idle')
+  })
+
+  it('building kill still deletes instantly', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const b = makeEnemyBuilding('b1', { x: 1, y: 0, z: 0 }, 5)
+    w.target = { ...b.position }
+    w.targetId = b.id
+    entities.set(w.id, w)
+    entities.set(b.id, b)
+
+    const kills: string[] = []
+    combat.tick(entities, pathfinder, 1000, { onKill: (id) => kills.push(id) })
+    expect(kills).toEqual(['b1'])
+    expect(entities.has('b1')).toBe(false)
+  })
+
+  it('a corpse (hp <= 0) is not attacked again', () => {
+    const w = makeWarrior('w1', { x: 0, y: 0, z: 0 })
+    const corpse = makeWarrior('c1', { x: 1, y: 0, z: 0 })
+    corpse.faction = 'neutral_ai' // enemy — otherwise the #12 guard fires first
+    corpse.hp = 0
+    w.target = { ...corpse.position }
+    w.targetId = corpse.id
+    entities.set(w.id, w)
+    entities.set(corpse.id, corpse)
+
+    let hits = 0
+    combat.tick(entities, pathfinder, 1000, { onHit: () => hits++ })
+    expect(hits).toBe(0)
+    expect(w.action).toBe('idle')
+    expect(corpse.hp).toBe(0)
+  })
+})
+
+describe('#28 store wiring — dying mark, flash drop, sweep', () => {
+  it('marks the killed unit dying, keeps it briefly, then sweeps it', () => {
+    const store = createGameStore()
+    seedSimWorld(store)
+    const s = () => store.getState()
+
+    const dummy = s().addUnit({ unitType: 'lumberjack', faction: 'neutral_ai', position: { x: 20, y: 0, z: 20 } })
+    ;(s().entitiesById.get(dummy) as { noAutoGather?: boolean }).noAutoGather = true
+    const killer = s().addUnit({ unitType: 'warrior', faction: 'player_1', position: { x: 20, y: 0, z: 21 } })
+    expect(s().attackUnit(killer, dummy)).toBe(true)
+    ;(s().entitiesById.get(killer) as Unit).attackDamage = 999 // one-shot for determinism
+
+    simulate(store, 0.2) // 2 ticks @ 100 ms — the first hit is lethal
+    const mid = s().entitiesById.get(dummy)
+    expect(mid).toBeDefined() // corpse still inside the fade window
+    expect((mid as Unit).dying).toBe(true)
+    expect(mid!.hp).toBe(0)
+    expect(s().unitFlashes[dummy]).toBeUndefined() // flash dropped on kill
+
+    simulate(store, 0.5) // >= DEATH_FADE_S of sim time -> tick sweep
+    expect(s().entitiesById.has(dummy)).toBe(false)
+    expect(s().selection.selectedUnitIds).not.toContain(dummy)
+  })
+
+  it('resetMatch clears the flash map (#28 no leak across matches)', () => {
+    const store = createGameStore()
+    seedSimWorld(store)
+    store.setState({ unitFlashes: { leftover: 99 } })
+    store.getState().resetMatch()
+    expect(store.getState().unitFlashes).toEqual({})
   })
 })

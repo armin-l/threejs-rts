@@ -36,6 +36,11 @@ export interface Unit extends BaseEntity {
   baseId?: string
   maxInventoryCapacity: number
   gatherRate?: number
+  /** #28: death fade — set by the store's onKill when hp hits 0; the corpse
+   *  is swept after DEATH_FADE_MS of sim time so the renderer can fade it. */
+  dying?: boolean
+  /** Sim time (matchElapsedSeconds) at which the unit started dying. */
+  dyingAt?: number
 }
 
 /** Building as used by gameStore */
