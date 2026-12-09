@@ -816,12 +816,18 @@ test('pause key freezes the simulation and resumes it', async ({ page }) => {
   await page.keyboard.press('p')
   expect((await snapshot(page)).phase).toBe('playing')
 
-  // Economy runs again once unpaused.
+  // Economy runs again once unpaused. The poll window must cover a FULL
+  // gather cycle in real time: the sim tick clamps dt to 100 ms (#6), so on
+  // software-rendered headless runs (<10 fps — the #30 camera sits closer to
+  // the ground than the old corner view) sim time advances slower than wall
+  // time and the first deposit lands ~35-40 s after start. expect.poll exits
+  // as soon as the condition holds, so the generous window costs nothing on
+  // fast machines.
   await expect
     .poll(async () => {
       const s = await snapshot(page)
       return s.wood + s.gold
-    }, { timeout: 30_000 })
+    }, { timeout: 90_000 })
     .toBeGreaterThan(frozen)
 })
 

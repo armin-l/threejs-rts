@@ -116,20 +116,33 @@ test('player vs AI buildings are colour-coded; colourblind toggle switches the p
 
   await page.waitForTimeout(400) // camera one-shot settles
 
-  // 2) Project both plinth centres; both must be on screen.
-  const pts = await page.evaluate(
-    ({ p, a }) => {
-      const s = (window as unknown as { __rts: { project: (x: number, y: number, z: number) => { x: number; y: number } } }).__rts
-      return [s.project(p.x, 0.11, p.z), s.project(a.x, 0.11, a.z)]
-    },
-    info as { p: { x: number; z: number }; a: { x: number; z: number } },
-  )
+  // 2) Project both plinth centres. The start camera is close (#30), so
+  //    the two far-apart TCs may not fit — zoom out (wheel over the
+  //    canvas) until both project on screen, self-calibrating.
+  await page.mouse.move(550, 360)
+  let pts: { x: number; y: number }[] = []
+  for (let i = 0; i < 15; i++) {
+    pts = await page.evaluate(
+      ({ p, a }) => {
+        const s = (window as unknown as { __rts: { project: (x: number, y: number, z: number) => { x: number; y: number } } }).__rts
+        return [s.project(p.x, 0.11, p.z), s.project(a.x, 0.11, a.z)]
+      },
+      info as { p: { x: number; z: number }; a: { x: number; z: number } },
+    )
+    const onScreen = pts.every((pt) => pt.x > 0 && pt.x < 1100 && pt.y > 0 && pt.y < 700)
+    if (onScreen) break
+    await page.mouse.wheel(0, 240) // zoom out one step
+    await page.waitForTimeout(200)
+  }
   for (const [i, pt] of pts.entries()) {
     expect(pt.x, `TC ${i} projection x on screen`).toBeGreaterThan(0)
     expect(pt.x, `TC ${i} projection x on screen`).toBeLessThan(1100)
     expect(pt.y, `TC ${i} projection y on screen`).toBeGreaterThan(0)
     expect(pt.y, `TC ${i} projection y on screen`).toBeLessThan(700)
   }
+  // Park the cursor on empty ground so no hover tooltip leaks into the crops.
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(150)
 
   // 3) Default palette: player TC blue, AI TC red — and no cross bleed.
   let counts = await decodeCounts(page, await page.screenshot(), pts)
