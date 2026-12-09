@@ -55,9 +55,19 @@ const Scene: React.FC = () => {
     return o
   }, [])
 
-  const units = [...state.entitiesById.values()].filter((e): e is Unit => e.type === 'unit')
-  const buildings = [...state.entitiesById.values()].filter((e): e is Building => e.type === 'building')
-  const resources = [...state.entitiesById.values()].filter((e): e is ResourceNodeEntity => e.type === 'resource_node')
+  // #36: partition entities in a single pass. entitiesById is mutated
+  // in place, so this runs on every tick-driven re-render; the old
+  // `[...values()].filter()` ×3 allocated three intermediate arrays per
+  // frame (3N copies + 3 spreads). One iteration cuts that to zero
+  // intermediate allocations and a third of the traversal.
+  const units: Unit[] = []
+  const buildings: Building[] = []
+  const resources: ResourceNodeEntity[] = []
+  for (const e of state.entitiesById.values()) {
+    if (e.type === 'unit') units.push(e as Unit)
+    else if (e.type === 'building') buildings.push(e as Building)
+    else if (e.type === 'resource_node') resources.push(e as ResourceNodeEntity)
+  }
 
   const hovered = hoveredId ? state.entitiesById.get(hoveredId) ?? null : null
 
