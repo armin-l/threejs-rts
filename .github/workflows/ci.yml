@@ -34,7 +34,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
 
-  deploy-pages:
+  # Build/Upload und Deploy sind bewusst in getrennten Jobs: dasselbe Job
+  # pattern (upload -> deploy in <1 s) trifft den bekannten Lookup-Race in
+  # actions/deploy-pages#451 — das Artifact ist finalisiert, aber noch nicht
+  # indexiert -> "No artifacts named github-pages". Getrennte Jobs geben der
+  # Artifact-API Sekunden Zeit. (Re-Run eines fehlgeschlagenen Deploy-Jobs ist
+  # giftig: er laedt ein zweites github-pages-Artifact hoch -> "Multiple
+  # artifacts" Fehler, actions/deploy-pages#338.)
+  build-pages:
     if: github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-latest
@@ -42,9 +49,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,5 +61,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy-pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build-pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
