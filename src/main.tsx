@@ -25,6 +25,7 @@ import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
 import { factionColorSet, paletteFromColorblind } from './systems/FactionColors';
 import { flashIntensity, deathFadeProgress } from './systems/HitFeedback';
+import { effectiveGraphics } from './systems/SettingsSystem';
 import './index.css';
 import type { Building, Unit, ResourceNode as ResourceNodeEntity } from './types';
 
@@ -318,6 +319,9 @@ class CanvasErrorBoundary extends React.Component<
 const App: React.FC = () => {
   const state = useStoreState()
   const settings = state.settings.settings
+  // #37: quality preset + explicit toggles -> effective render flags
+  // (dpr is preset-driven; shadows/antialias are tier-capped by quality).
+  const eff = effectiveGraphics(settings.graphics)
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -361,7 +365,7 @@ const App: React.FC = () => {
         {/* #30: start centred on the 50×50 map — OrbitCameraControl sets the
             orbit target to (25,0,25) on mount; this offset (15,30,15) keeps
             the old isometric angle while framing the map centre. */}
-        <Canvas data-testid="rts-canvas" camera={{ position: [40, 30, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
+        <Canvas data-testid="rts-canvas" camera={{ position: [40, 30, 40], fov: 60 }} dpr={eff.dpr} shadows={eff.shadows} gl={{ antialias: eff.antialias }}>
           <Scene />
           <OrbitCameraControl />
           <TestBridge />

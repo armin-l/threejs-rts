@@ -52,6 +52,17 @@ describe('SettingsSystem pure logic', () => {
     expect(effectiveGraphics(DEFAULT_SETTINGS.graphics)).toEqual({ antialias: true, shadows: true, dpr: 1.5 })
   })
 
+  it('quality preset drives dpr across tiers — the dropdown is not dead UI (#37)', () => {
+    const base = { ...DEFAULT_SETTINGS.graphics }
+    expect(effectiveGraphics({ ...base, quality: 'low' }).dpr).toBe(QUALITY_PRESETS.low.dpr)
+    expect(effectiveGraphics({ ...base, quality: 'medium' }).dpr).toBe(QUALITY_PRESETS.medium.dpr)
+    expect(effectiveGraphics({ ...base, quality: 'high' }).dpr).toBe(QUALITY_PRESETS.high.dpr)
+    // dpr must actually differ per tier, otherwise changing Quality has no
+    // visible effect on the Canvas (the #37 dead-UI bug).
+    expect(QUALITY_PRESETS.low.dpr).toBeLessThan(QUALITY_PRESETS.medium.dpr)
+    expect(QUALITY_PRESETS.medium.dpr).toBeLessThan(QUALITY_PRESETS.high.dpr)
+  })
+
   it('sanitizeSettings falls back to defaults for non-object input', () => {
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS)
     expect(sanitizeSettings('garbage')).toEqual(DEFAULT_SETTINGS)

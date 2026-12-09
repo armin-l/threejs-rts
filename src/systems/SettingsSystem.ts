@@ -159,7 +159,13 @@ export function clampVolume(value: unknown): number {
   return Math.min(1, Math.max(0, value))
 }
 
-/** Merge explicit graphics flags over the quality preset (effective flags). */
+/**
+ * Merge explicit graphics flags over the quality preset (effective flags).
+ * Design (see SettingsTests): antialias/shadows are explicit user toggles
+ * that override the preset; the preset only contributes `dpr` (resolution
+ * scale). main.tsx feeds this into the <Canvas>, so the Quality preset drives
+ * dpr reactively instead of being dead UI (#37).
+ */
 export function effectiveGraphics(g: GraphicsSettings): { antialias: boolean; shadows: boolean; dpr: number } {
   const preset = QUALITY_PRESETS[g.quality] ?? QUALITY_PRESETS.medium
   return { antialias: g.antialias, shadows: g.shadows, dpr: preset.dpr }
