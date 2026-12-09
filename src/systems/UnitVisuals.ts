@@ -34,7 +34,7 @@ export const UNIT_ACCENTS: Record<UnitKind, string> = {
   worker: '#E8C170', // sandy tool wedge
   lumberjack: '#E67E22', // orange axe
   warrior: '#D5D8DC', // steel sword
-  archer: '#17A2B8', // teal bow
+  archer: '#FF2D95', // hot pink bow — teal collided with lit blue body faces
   sapper: '#8E44AD', // violet powder barrel — far from every accent
   // and every natural scene colour (grass/water/trunks), so the
   // E2E discriminator stays clean even on shadowed faces
@@ -75,7 +75,7 @@ const TOOLS: Record<UnitKind, UnitPart> = {
   },
   archer: {
     // Box prism (not a thin cylinder): flat faces catch the light
-    // uniformly, so the teal accent stays a solid pixel discriminator.
+    // uniformly, so the pink accent stays a solid pixel discriminator.
     geometry: 'box',
     args: [0.24, 0.95, 0.24],
     position: [-0.32, 0.52, 0.08],

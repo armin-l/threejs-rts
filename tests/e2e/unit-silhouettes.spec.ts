@@ -36,7 +36,7 @@ const REFS: [number, number, number][] = [
   [197, 164, 95], // worker wedge, #E8C170
   [196, 107, 29], // lumberjack axe, #E67E22
   [181, 184, 187], // warrior sword, #D5D8DC
-  [20, 138, 156], // archer bow, #17A2B8
+  [217, 38, 127], // archer bow, #FF2D95 rendered at ~0.85x
   [121, 58, 147], // sapper barrel, #8E44AD
 ]
 
