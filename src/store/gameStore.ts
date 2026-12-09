@@ -477,6 +477,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     },
 
     setRallyPoint(buildingId, position) {
+      // #29: audible confirmation that the rally point moved.
+      soundSystem.play('rally')
       set((state) => ({ rallyPoints: { ...state.rallyPoints, [buildingId]: { ...position } } }))
     },
 
@@ -810,6 +812,9 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     placeBuilding(type, position) {
       // #21: every rejection records a marker so the UI can flash red.
       const reject = (): null => {
+        // #29: every placement rejection gets an audible thud (the red
+        // flash marker stays — sound + flash together).
+        soundSystem.play('place_invalid')
         set(() => ({ lastPlacementReject: { cell: { ...position }, at: Date.now() } }))
         return null
       }
@@ -1028,6 +1033,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       }
       if (completedTier) {
         matchLogSystem.add('tech_researched', 'player_1', `${completedTier.path} tier ${completedTier.tier}`)
+        // #29: chime when a research tier completes.
+        soundSystem.play('tech_researched')
       }
 
       // 3) Combat: resolve attacks/cooldowns
@@ -1147,6 +1154,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       if (result.winner) {
         matchLogSystem.add('match_end', result.winner, result.reason ?? 'match ended')
         matchLogSystem.save()
+        // #29: deep tone when the match decides.
+        soundSystem.play('gameover')
         set((state) => {
           state.phaseConfig = { phase: 'gameover', winner: result.winner, reason: result.reason }
           return state
