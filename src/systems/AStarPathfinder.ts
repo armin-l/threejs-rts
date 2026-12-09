@@ -155,12 +155,16 @@ export class AStarPathfinder implements PublicPathGrid {
     // rebind `this` to the literal itself (regression: grid -> undefined).
     const liveGrid = () => this.gridSnapshot
     const liveObstacles = () => new Map(this.obstacles)
-    return Object.freeze({
+    // Type the literal as PublicPathGrid directly (getters satisfy the
+    // interface); Object.freeze then yields Readonly<PublicPathGrid>, which
+    // is assignable to PublicPathGrid — no unsafe cast needed (#34).
+    const snapshot: PublicPathGrid = {
       get grid() { return liveGrid() },
       gridSize: this.config.gridSize,
       cellSize: this.config.cellSize,
       get obstacles() { return liveObstacles() },
-    }) as unknown as PublicPathGrid
+    }
+    return Object.freeze(snapshot)
   }
 
   findPath(startW: Vector3, endW: Vector3): Vector3[] {

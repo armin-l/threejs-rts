@@ -285,7 +285,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     addUnit(opts = {}) {
       const id = uid()
       const unitType = opts.unitType || 'worker'
-      const faction = opts.faction || ('player_1' as FactionValue)
+      const faction: FactionValue = opts.faction || 'player_1'
       const position = opts.position ?? { x: 0, y: 0, z: 0 }
 
       const unit: Unit = {
@@ -559,7 +559,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         id,
         type: 'building',
         buildingType: opts.buildingType,
-        faction: opts.faction ?? ('player_1' as FactionValue),
+        faction: opts.faction ?? 'player_1',
         position: { ...opts.position },
         hp: BUILDING_HP[opts.buildingType] + techSystem.bonuses().buildingHpBonus,
         maxHp: BUILDING_HP[opts.buildingType] + techSystem.bonuses().buildingHpBonus,
@@ -570,7 +570,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       set((state) => {
         state.entitiesById.set(id, building)
         if (opts.buildingType === 'towncenter') {
-          winConditionSystem.markTownCenterOwned(opts.faction ?? ('player_1' as FactionValue))
+          winConditionSystem.markTownCenterOwned(opts.faction ?? 'player_1')
         }
         matchLogSystem.addEntityEvent('building_placed', building, opts.buildingType)
         return state
@@ -586,7 +586,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         resourceType: opts.resourceType,
         amount: opts.amount ?? 100,
         position: { ...opts.position },
-        faction: 'neutral_ai' as FactionValue,
+        faction: 'neutral_ai',
         hp: 1,
         maxHp: 1,
         ratePerSecond: opts.resourceType === 'gold' ? 5 : 2,

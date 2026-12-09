@@ -7,7 +7,7 @@ import { ResourceNode } from './ResourceNode';
 
 const GRID_SIZE = 8;
 const CELL_SIZE = 8; // each cell is 8 world units wide (total 64)
-const GROUND_COLOR = '#2E8B57' as unknown as string;
+const GROUND_COLOR: string = '#2E8B57';
 const GRID_OPACITY = 0.15;
 
 /** Ground plane – green #2E8B57 rotated -PI/2 around X axis */

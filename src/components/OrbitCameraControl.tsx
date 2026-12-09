@@ -9,8 +9,10 @@ import { updateCameraViewport } from '../systems/CameraViewportTracker';
 
 // Left-drag is box selection (#9), so the left button must not rotate the
 // camera anymore. Panning stays on right-drag, zoom on wheel/middle button.
-const MOUSE_BUTTONS = {
-  LEFT: undefined as unknown as THREE.MOUSE,
+// drei's mouseButtons prop is Partial<{LEFT,MIDDLE,RIGHT}> (three-stdlib),
+// so LEFT: undefined disables it without any cast (#34).
+const MOUSE_BUTTONS: Partial<Record<'LEFT' | 'MIDDLE' | 'RIGHT', THREE.MOUSE>> = {
+  LEFT: undefined,
   MIDDLE: THREE.MOUSE.DOLLY,
   RIGHT: THREE.MOUSE.PAN,
 };
