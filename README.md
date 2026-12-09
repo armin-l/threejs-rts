@@ -8,7 +8,10 @@ Browserbasiertes RTS-Spiel in Three.js – von MVP bis v1.0. Solo gegen die KI: 
 - **KI-Gegner**: 3 Schwierigkeitsgrade (easy/normal/hard) über Build-Time und Kampf-Damage-Multiplier
 - **Prozedurale Map**: Terrain-Typen Gras/Wasser/Berg (seeded, deterministisch), Wasser/Berg impassable
 - **Settings Menu**: Grafik-Optionen (Quality-Presets, Antialias, Shadows, Grid, HP-Balken), Keybindings, Sound (Volume/Mute), persistiert via `localStorage`
-- **UI**: HUD (Wood/Gold), Spawn-Panel, Build-Menü (klickbare Gebäudeplatzierung), Tooltips per Hover, HP-Balken, Fortschritts-Balken (Gather + Produktion)
+- **UI**: HUD (Wood/Gold), Spawn-Panel, Build-Menü (klickbare Gebäudeplatzierung + Geister-Vorschau #21), Minimap (#22), Tooltips per Hover, HP-Balken, Fortschritts-Balken (Gather + Produktion)
+- **Kamera**: fixierte Top-Down-Ansicht, Pan (Rechts-Drag / Pfeiltasten) + Zoom mit Bounds, Start-zentriert auf die Map (#30)
+- **Kampffeedback**: Treffer-Flash + Death-Fade (#28), Fraktionsfarben (#24), eindeutige Einheiten-/Gebäude-Silhouetten (#23/#26), Ressource-Visuals als Bäume/Kristalle (#25)
+- **Audio**: WebAudio-Synth-SFX mit Gain-Hüllkurven (keine Klicks/Pops), 11 Event-Töne (#29)
 
 ## Voraussetzungen
 
@@ -54,12 +57,16 @@ Details: `./start.sh --check` zeigt, was das Script tun würde (Node-Version, In
 
 | Aktion | Eingabe |
 |--------|---------|
-| Kamera drehen/zoomen | OrbitControls (Drag / Scroll) |
-| Einheiten auswählen | Klick auf Einheit, oder Klick auf Boden wählt Einheiten im Radius 4 |
-| Gebäude auswählen | Klick auf Gebäude |
-| Bewegung / Auftrag | Ausgewählte Einheit + Ziel anklicken (Pathfinding, lerp-Bewegung) |
-| Truppen produzieren | Gebäude auswählen → Spawn-Panel rechts |
+| Einheit / Gebäude auswählen | Linksklick (Shift-Klick fügt zur Auswahl hinzu) |
+| Mehrere Einheiten wählen | Linksklick-Ziehen = Box-Select (#9) |
+| Bewegen / Angreifen / Sammeln | Rechtsklick: Boden =.moveTo (Pathfinding); Feind = Angriff; Ressource = gather (#8) |
+| Rally-Point setzen | Gebäude auswählen + Rechtsklick auf Boden (#10) |
+| Kamera schwenken (Pan) | Rechte-Taste halten + ziehen, oder Pfeiltasten (#30) |
+| Zoom | Mausrad / mittlerer Button ziehen (Bounds min 8 / max 120) |
+| Truppen produzieren | Gebäude auswählen → Spawn-Panel rechts, oder Spawn-Hotkeys `a`/`z`/`x`/`c` |
 | Info zu Einheit/Gebäude/Ressource | Hover (Tooltip) |
+
+Die Kamera ist eine fixierte Top-Down-Ansicht (Pan + Zoom, **keine Rotation**) — die linke Maustaste ist Box-Select, deshalb rotiert kein Button die Kamera.
 
 ### Tastatur (Default-Keybindings, im Settings Menu änderbar)
 
@@ -67,8 +74,15 @@ Details: `./start.sh --check` zeigt, was das Script tun würde (Node-Version, In
 |--------|-------|
 | Pause / Resume | `p` |
 | Auswahl aufheben | `Escape` |
-| Settings Menu öffnen/schließen | `,` |
+| Settings öffnen/schließen | `,` |
 | Settings speichern | `s` |
+| Zur Basis springen | `b` |
+| Build-Mode: Kaserne / Mühle / Bogenkaserne | `q` / `w` / `e` |
+| Build-Mode: Wachturm / Festung / Bergfestung | `r` / `t` / `y` |
+| n-te Einheit des gewählten Gebäudes einreihen | `a` / `z` / `x` / `c` |
+| Kontrollgruppe aufrufen | `1`–`9` |
+| Kontrollgruppe zuweisen | `Ctrl`+`1`–`9` |
+| Kamera pan | Pfeiltasten |
 
 Tasten sind case-insensitive; Konflikte (doppelte Belegung) werden im Settings Menu rot markiert. Während Eingaben in Panel-Feldern werden Tasten nicht abgefangen.
 
@@ -87,7 +101,7 @@ Tasten sind case-insensitive; Konflikte (doppelte Belegung) werden im Settings M
 npm run test
 ```
 
-Aktuell 114 Tests (Vitest): Rendering, Combat, AISystem, Sound, Tooltips, Settings (inkl. Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik. Baseline: `npm run lint`, `npx tsc --noEmit` und `npm run test` müssen grün sein.
+Aktuell **344 Unit-Tests** (Vitest) + **41 E2E-Tests** über 13 Specs (Playwright/Chromium). Unit-Tests decken ab: Rendering, Combat, AISystem, Sound (inkl. Gain-Hüllkurven + Wiring, #29), Hit-Feedback (#28), Camera-Pan (#30), Tooltips, Settings (Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik. E2E-Tests decken Gameplay, Box-Select (#9), Rally (#10), Kontrollgruppen/Hotkeys (#11), Geister-Vorschau (#21), Labels (#20), Minimap (#22), Silhouetten (#23/#26), Fraktionsfarben (#24), Ressource-Visuals (#25), Kamera (#30), Game-Over, Menü und Layout ab. Baseline: `npm run lint`, `npx tsc --noEmit`, `npm run test` und `npx playwright test` müssen grün sein.
 
 ## CI
 

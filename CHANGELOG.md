@@ -6,12 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Playwright E2E suite: `tests/e2e/gameplay.spec.ts` (6 tests — economy, settings panel, build-menu placement, spawn panel, pause, WebGL fallback) with a `window.__rts` test bridge (store access + world→screen projection). Run locally with `npm run test:e2e`; CI runs it in the `e2e` job.
+- Playwright E2E suite: **13 specs / 41 tests** (`gameplay`, `menu`, `minimap`, `gameover`, `camera`, `ghost`, `layout`, `labels`, `building-silhouettes`, `faction-colors`, `hit-feedback`, `resource-visuals`, `unit-silhouettes`) with a `window.__rts` test bridge (store access + world→screen projection). Run locally with `npm run test:e2e`; CI runs it in the `e2e` job.
 - Accessibility: UI scaling up to 200% (Settings → Accessibility → UI Scale: 100/125/150/200%), applied to all DOM overlays (HUD, Build menu, Settings panel, Match log panel) via CSS zoom so layout and pointer hit-testing stay correct.
 - Accessibility: colorblind-safe status bar palette (Okabe-Ito: blue/orange/vermillion) for HP bars and gathering progress bars, toggleable in Settings → Accessibility.
 - Settings persistence for the new accessibility options (clamped/normalized through the existing `sanitizeSettings` storage seam).
-- Tests: accessibility settings, palette logic, panel rendering, win-condition regression, `toPublic` live-view regression (141 total).
+- Tests: accessibility settings, palette logic, panel rendering, win-condition regression, `toPublic` live-view regression — **344 unit tests total** (40 files).
 - Repo hygiene: `node_modules` removed from git tracking (17k files committed before `.gitignore` existed).
+- Deterministic sim harness: fake clock, world seeder and tick loop (`tests/helpers/simClock.ts`) plus a bot-vs-bot balancing benchmark (`npm run sim`, #41) — the regression backbone for economy/AI fixes.
+- Economy (Epic 1, #1–#6): gatherers no longer freeze after the first deposit; gather yield is per-second and dt-scaled; tick dt clamped to [16ms, 100ms] so stalls cannot fast-forward the sim; manual single-path research with cost reserved at start + TechPanel progress UI; unit production costs; town center produces gatherers; workers respawn at the town center to restart the economy.
+- Controls (Epic 2, #7–#11): precise unit click selection with shift-add; right-click smart commands (move / attack / gather); box-select drag with selection rings; rally point + production-queue cancel with refund; control groups (1–9), build/spawn hotkeys and goto-base.
+- Combat / AI (#12–#15): combat respects faction boundaries; type-specific building HP; AI build cycle so the AI expands; placement connectivity guard + unreachable-target give-up; balancing report.
+- Win / menu / UX (#16–#20): win-condition tiebreak (draw + optional time limit); build menu repositioned to the right edge; viewport-fixed game-over banner with restart; main menu with difficulty + seed selection; central label map (no raw type keys in UI).
+- Visuals (Epic 5, #21–#26): build ghost preview with validity feedback; Canvas-2D minimap with click-to-focus; 7 distinct building silhouettes; faction colours with a colour-blind-safe palette toggle; resource-node visuals (wood tree clusters, gold crystal prisms); 5 unit silhouette recipes (prism bodies + accent tools).
+- Game feel (Epic 6, #28–#30): camera centred on the map at start + arrow-key panning; hit flash + death fade combat feedback; WebAudio gain envelopes (no clicks/pops) with 4 new sound events (rally, place_invalid, tech_researched, gameover).
 
 ### Fixed
 - White screen on WebGL-less browsers: a failed WebGL context creation crashed the React tree (blank page). The app now probes WebGL support and renders a fallback screen with actionable hints (enable hardware acceleration, check `chrome://gpu`, update driver / try another browser), plus an error boundary around the canvas for late failures. Covered by a new E2E test that stubs `getContext`.
@@ -21,6 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Game phase initialized to `'menu'` although no menu screen exists — the pause keybinding was dead code. Now starts in `'playing'`.
 - Keybinding handler swallowed keys while non-text inputs (checkboxes etc.) had focus — the settings panel could not be closed with `,` after toggling an option.
 - AI pacing rebalance: build times easy/normal/hard 30/20/10s (was 20/10/5s) — the old cadence let the AI rush the player before any defense could be queued.
+- CI Pages deploy: split the pages build/upload from the deploy into separate jobs to avoid the same-job artifact-lookup race (actions/deploy-pages#451) that made deploys fail with "No artifacts named github-pages".
+- E2E flake: world-anchored drei `Html` overlays are now pointer-transparent so they no longer swallow clicks meant for the canvas (#8).
+- Archer silhouette colour: bow switched from teal to hot pink because teal collided with lit body faces (#30 follow-up).
 
 ## [0.1.0] - Beta / Release Candidate track
 

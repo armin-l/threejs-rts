@@ -1,7 +1,8 @@
 # Three.js RTS Game — Task Tracker & TODOs
 
-> Status synced with actual code on 2026-12-01. Scope reduced for solo project:
-> local multiplayer, map editor, achievements, tutorial and i18n dropped.
+> Status synced with actual code on 2026-12-09 (Re-Sync nach Epic 1–6 / Issues #1–#30, #40, #41).
+> Scope reduced for solo project: local multiplayer, map editor, achievements, tutorial and i18n dropped.
+> Test-Stand: **344 Unit-Tests** (Vitest, 40 Files) + **41 E2E-Tests** (13 Playwright-Specs).
 
 ## Phase P0: Projekt-Setup & Infrastruktur [🟢 done]
 
@@ -50,7 +51,7 @@
 ## Version P3 — Release Candidate v1.0 [🟡 90%] (Scope reduziert)
 
 - [ ] **Balancing Pass** — TEILWEISE (KI-Pacing rebalanced: Build-Time easy/normal/hard 30/20/10s statt 20/10/5s; Win-Condition-Härtung verhindert Instant-Game-Over). Restlich blockiert auf Playtest-Daten
-- [x] **Playwright E2E** ✓ — `playwright.config.ts` + `tests/e2e/gameplay.spec.ts` (5 Tests: Economy, Settings-Panel, Build-Menu-Platzierung, Spawn-Panel, Pause); Test-Bridge `window.__rts` (Store + world→screen-Projektion) in `main.tsx`. 5/5 grün, 141/141 Unit-Tests. CI-Job `e2e` in `ci.yml` committed ✓ (2026-12-07, PAT um `workflow`-Scope erweitert)
+- [x] **Playwright E2E** ✓ — `playwright.config.ts` + **13 Specs / 41 Tests** (`gameplay` 14, `menu` 4, `minimap` 4, `gameover` 3, `camera` 3, `ghost` 3, `layout` 3, `labels` 2, `building-silhouettes`/`faction-colors`/`hit-feedback`/`resource-visuals`/`unit-silhouettes` je 1); Test-Bridge `window.__rts` (Store + world→screen-Projektion) in `main.tsx`. CI-Job `e2e` in `ci.yml` ✓. Unit-Tests: 344/344 grün.
 - [x] 3 KI-Schwierigkeitsgrade (`AISystem` easy/normal/hard via Build-Time **und Kampf-Damage-Multiplier 0.7/1.0/1.3** — `DAMAGE_MULT` wird beim Targeting auf `attackDamage` angewandt; Tests ✓)
 - [x] Settings Menu (Grafik + Keybindings + Accessibility) — `src/systems/SettingsSystem.ts` (pure logic + mockable `StorageLike` seam: quality presets, graphics flags antialias/shadows/showGrid/showHPBars, keybindings, sound volume/mute, accessibility uiScale/colorblindPalette, `normalizeKey`/`clampVolume`/`clampUiScale`/`normalizePalette`/`effectiveGraphics`/`sanitizeSettings`/`resolveBinding`/`keybindingConflicts`); thin React panel `src/components/SettingsPanel.tsx`; wired into `gameStore` (settings actions + `handleKey` + paused-phase guard in `tickTurn`); `main.tsx` keydown listener + graphics flags applied to Canvas/GridMap/HPBar. 28 Tests ✓ (`tests/SettingsTests.test.tsx`)
 - [x] README mit Installationsanleitung + Controls ✓ (committed + pushed 2026-12-02, commit 724aa96b)
@@ -62,6 +63,20 @@
 
 **RC Gesamtfortschritt:** █████████░ 90% (offen: Balancing Pass restlich [blockiert auf Playtest-Daten]; E2E + Accessibility + CI erledigt)
 
+## Post-Release: Epics 1–6 & Issues #1–#30, #40, #41 [🟢 done 2026-12-09]
+
+> Sim-Harness (`tests/helpers/simClock.ts`, `npm run sim`) ist die Beleg-Basis für die ✓-Hakli unten.
+> Alle Einträge durch Commits + Tests gedeckt (siehe CHANGELOG.md [Unreleased]).
+
+- [x] **Sim-Harness + Balancing** ✓ — deterministischer Fake-Clock-Test-Harness, World-Seeder, Tick-Loop; Bot-vs-Bot-Benchmark `npm run sim` (#41); Sim-Regression #3/#5 + Wirtschaftsinvarianten (#40)
+- [x] **Epic 1 Wirtschaft (#1–#6)** ✓ — Gatherer-Freeze nach erstem Deposit behoben; Yield pro Sekunde + dt-skaliert; Tick-dt geclamped [16ms,100ms]; manuelle Single-Path-Research + TechPanel; Produktionskosten; TC produziert Gatherer; Worker-Respawn am TC. E2E: „working economy" + „workers respawn"
+- [x] **Epic 2 Steuerung (#7–#11)** ✓ — präzise Klick-Selektion + Shift-Add (#7); Rechtsklick-Smart-Commands move/attack/gather (#8); Box-Select-Drag (#9); Rally-Point + Queue-Cancel-Refund (#10); Kontrollgruppen + Build/Spawn-Hotkeys + goto-base (#11). E2E deckt alle ab
+- [x] **Kampf/KI/AI (#12–#15)** ✓ — Combat respektiert Fraktionsgrenzen (#12); typspezifische Gebäude-HP (#13); AI-Build-Cycle — KI expandiert (#14a); Placement-Konnektivitäts-Guard + Unreachable-Give-up (#15); Balancing-Report
+- [x] **Win/Menu/UX (#16–#20)** ✓ — Win-Condition-Tiebreak (Draw + optional Time-Limit, #16); Build-Menü am rechten Rand (#17); Game-Over-Banner + Restart (#18); Hauptmenü mit Schwierigkeit + Seed (#19); zentrale Label-Map, keine Roh-Type-Keys in UI (#20)
+- [x] **Epic 5 Visuals (#21–#26)** ✓ — Build-Ghost mit Validity-Feedback (#21); Canvas-2D-Minimap mit Click-to-Focus (#22); 7 Gebäude-Silhouetten (#23); Fraktionsfarben + CVD-Palette (#24); Ressource-Visuals Baum/Kristall (#25); 5 Einheiten-Silhouetten (#26)
+- [x] **Epic 6 Game-Feel (#28, #29, #30)** ✓ — Kamera zentriert + Pfeiltasten-Pan (#30); Treffer-Flash + Death-Fade (#28); Audio-Gain-Hüllkurven (keine Klicks/Pops) + 4 neue Events (#29)
+- [x] **CI-Härtung** ✓ — Pages-Build/Deploy in getrennte Jobs gesplittet (Artifact-Lookup-Race #451 vermieden); #8-E2E-Flake (pointer-transparente Html-Overlays) behoben
+
 ## Bug Tracker (nur reale, verifizierte Bugs)
 
 | ID | Beschreibung | Priorität | Status | Phase |
@@ -72,7 +87,7 @@
 | BUG-004 | GameWorld: Y-Position nutzte z-Koordinate (Einheiten schweben falsch) | High | 🟢 Fixed 2026-12-01 | MVP |
 | BUG-005 | Canvas-Import in GameWorld fehlte | High | 🟢 Fixed 2026-12-01 | MVP |
 | BUG-006 | Duplicate OrbitControls-Dateien (identisch) | Low | 🟢 Fixed 2026-12-01 | MVP |
-| BUG-007 | Tests testen nur Rendering (renderToString), keine Pathfinding-/Store-Tests | Medium | 🟢 Fixed 2026-12-02 — `tests/SystemsTests.test.ts` deckt A*, Placement, Movement, Gathering, TechTree, Terrain, Selection ab (29 Tests); zusätzlich CombatTests (10), AISystemTests (8), SoundTests (4), TooltipTests (4) | Alpha |
+| BUG-007 | Tests testen nur Rendering (renderToString), keine Pathfinding-/Store-Tests | Medium | 🟢 Fixed 2026-12-02 — `tests/SystemsTests.test.ts` deckt A*, Placement, Movement, Gathering, TechTree, Terrain, Selection ab (29 Tests); zusätzlich CombatTests, AISystemTests, SoundTests (12, inkl. Hüllkurven #29), SoundWiringTests (6), TooltipTests | Alpha |
 | BUG-008 | `phaseConfig` startete mit `'menu'`, obwohl es keinen Menü-Screen gibt → Pause-Keybinding war Dead Code | High | 🟢 Fixed 2026-12-07 — Init auf `'playing'`; E2E-Test deckt Pause ab | RC |
 | BUG-009 | Instant-Game-Over: KIstartete ohne Gebäude → `WinConditionSystem` siegte auf Tick 1 ("all enemy buildings destroyed"); KI hatte zudem keine Produktionsbasis | Critical | 🟢 Fixed 2026-12-07 — `everHadBuilding`-Historie in WinCondition + KI-Basis (TC + Barracks) deterministisch im seeded Terrain gesät; Regressionstests | RC |
 | BUG-010 | `AStarPathfinder.toPublic()`: Getter `grid` verlor `this` (Objekt-Literal) → `pathGrid.grid` immer `undefined` | High | 🟢 Fixed 2026-12-07 — Arrow-Closure auf Pathfinder; Regressionstest in SystemsTests | RC |
