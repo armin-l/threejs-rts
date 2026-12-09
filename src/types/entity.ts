@@ -10,11 +10,13 @@ export interface Vec2 {
   z: number;
 }
 
-/** UnitEntity – rendered as a blue cylinder */
+/** UnitEntity – rendered from the unit silhouette recipe (#26) */
 export interface IUnitEntity {
   id: string;
   position: Vec2;
   name?: string;
+  /** Silhouette kind (#26); defaults to 'worker' when absent. */
+  unitType?: 'worker' | 'lumberjack' | 'warrior' | 'archer' | 'sapper';
 }
 
 /** BuildingEntity – composed from the per-type silhouette recipe (#23) */

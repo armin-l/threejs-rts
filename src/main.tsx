@@ -143,7 +143,7 @@ const Scene: React.FC = () => {
 
       {units.map((u) => (
         <React.Fragment key={u.id}>
-          <UnitEntity color={factionColorSet(u.faction, palette).unit} position={[u.position.x, 0.4, u.position.z]} height={0.8} radiusTop={0.3} radiusBottom={0.3} segments={8} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
+          <UnitEntity unitType={u.unitType} color={factionColorSet(u.faction, palette).unit} position={[u.position.x, 0, u.position.z]} onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
             // #9: swallow the click that follows a box-select drag release.
             if (consumeClickSuppression()) return
             // #7: precise click selection; shift-click adds. Enemy units
@@ -158,8 +158,8 @@ const Scene: React.FC = () => {
           {state.selection.selectedUnitIds.includes(u.id) && (
             <SelectionRing position={[u.position.x, 0, u.position.z]} color={factionColorSet(u.faction, palette).ring} />
           )}
-          {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0.4, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
-          {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0.4, u.position.z]} unit={u} lift={1.4} />}
+          {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
+          {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0, u.position.z]} unit={u} lift={1.4} />}
         </React.Fragment>
       ))}
       {buildings.map((b) => (

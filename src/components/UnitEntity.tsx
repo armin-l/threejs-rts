@@ -1,20 +1,15 @@
 import * as React from 'react';
-import * as THREE from 'three';
-import { useRef } from 'react';
 import { type ThreeEvent } from '@react-three/fiber';
+import { unitParts, type UnitKind } from '../systems/UnitVisuals';
 
-const UNIT_COLOR = '#4A90D9' as unknown as THREE.Color;
-const UNIT_HEIGHT = 0.8;
-const UNIT_RADIUS_TOP = 0.3;
-const UNIT_RADIUS_BOTTOM = 0.3;
-const UNIT_SEGMENTS = 8;
+/** Legacy default body tint — callers pass the faction colour (#24). */
+const UNIT_COLOR = '#4A90D9';
 
 interface IUnitProps {
-  color?: THREE.Color | string;
-  height?: number;
-  radiusTop?: number;
-  radiusBottom?: number;
-  segments?: number;
+  /** Silhouette kind (#26) — defaults to worker. */
+  unitType?: UnitKind;
+  /** Body colour (faction tint); tool accents keep their recipe colours. */
+  color?: string;
   onHover?: (hovered: boolean) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onContextMenu?: (e: ThreeEvent<MouseEvent>) => void;
@@ -22,30 +17,38 @@ interface IUnitProps {
 
 export const UnitEntity: React.FC<IUnitProps & { position: [number, number, number] }> = ({
   position,
+  unitType = 'worker',
   color = UNIT_COLOR,
-  height = UNIT_HEIGHT,
-  radiusTop = UNIT_RADIUS_TOP,
-  radiusBottom = UNIT_RADIUS_BOTTOM,
-  segments = UNIT_SEGMENTS,
   onHover,
   onClick,
   onContextMenu,
 }) => {
-  const meshRef = useRef<THREE.Mesh>(null);
+  const parts = unitParts(unitType);
 
   return (
-    <mesh
-      ref={meshRef}
-      castShadow
+    <group
       position={[position[0], position[1], position[2]]}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
       onClick={(e) => { e.stopPropagation(); onClick?.(e); }}
       onContextMenu={(e) => { e.stopPropagation(); onContextMenu?.(e); }}
     >
-      <cylinderGeometry args={[radiusTop, radiusBottom, height, segments]} />
-      <meshStandardMaterial color={color} />
-    </mesh>
+      {parts.map((part, i) => (
+        <mesh
+          key={i}
+          castShadow
+          position={part.position}
+          rotation={part.rotation ?? [0, 0, 0]}
+        >
+          {part.geometry === 'box' ? (
+            <boxGeometry args={part.args as [number, number, number]} />
+          ) : (
+            <cylinderGeometry args={part.args as [number, number, number, number]} />
+          )}
+          <meshStandardMaterial color={part.tint === 'body' ? color : part.color} />
+        </mesh>
+      ))}
+    </group>
   );
 };
 

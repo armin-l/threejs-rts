@@ -8,21 +8,21 @@ import { GameWorldCanvas, GroundPlane, GridMap, generateSampleEntities } from '.
 import { SelectionRing } from '../src/components/SelectionRing';
 import { buildingParts } from '../src/systems/BuildingSilhouettes';
 import { resourceParts } from '../src/systems/ResourceVisuals';
+import { unitParts } from '../src/systems/UnitVisuals';
 
 describe('Game World Rendering Tests', () => {
   describe('Entity Components', () => {
-    it('renders UnitEntity with correct geometry props', () => {
-      const unitData: IUnitEntity = { id: 'test-unit-1', position: { x: 0, z: 0 } };
-      // Verify component renders without error
+    it('renders UnitEntity silhouettes for unit types (#26)', () => {
+      // Parts come from UnitVisuals; every kind must render without
+      // throwing (body + accent tool recipe).
       expect(() => (
         <React.Suspense fallback={null}>
-          <UnitEntity 
-            position={[unitData.position.x, 0.4, unitData.position.z]} 
-            height={0.8} 
-            radiusTop={0.3} 
-            radiusBottom={0.3} 
-            segments={8} 
-          />
+          <UnitEntity unitType="warrior" position={[0, 0, 0]} />
+        </React.Suspense>
+      )).not.toThrow();
+      expect(() => (
+        <React.Suspense fallback={null}>
+          <UnitEntity unitType="sapper" position={[3, 0, 5]} />
         </React.Suspense>
       )).not.toThrow();
     });
@@ -168,18 +168,17 @@ describe('Game World Rendering Tests', () => {
   });
 
   describe('Geometry Specifications Verification', () => {
-    it('CylinderGeometry specs for UnitEntity match exactly', () => {
-      // CylinderGeometry(radiusTop=0.3, radiusBottom=0.3, height=0.8, segments=8) blue #4A90D9
-      const props = {
-        radiusTop: 0.3,
-        radiusBottom: 0.3,
-        height: 0.8,
-        segments: 8,
-        color: '#4A90D9'
-      };
-      expect(props.radiusTop).toBe(0.3);
-      expect(props.height).toBe(0.8);
-      expect(props.segments).toBe(8);
+    it('UnitEntity silhouette recipes match the #26 contract', () => {
+      // Every kind = one faction-tinted body + one accent tool; the
+      // worker body is the small 0.45×0.6×0.45 box, the warrior the
+      // biggest (0.6×0.85×0.6).
+      const worker = unitParts('worker');
+      expect(worker).toHaveLength(2);
+      expect(worker[0].tint).toBe('body');
+      expect(worker[0].args).toEqual([0.45, 0.6, 0.45]);
+      expect(worker[1].tint).toBe('accent');
+      const warrior = unitParts('warrior');
+      expect(warrior[0].args).toEqual([0.6, 0.85, 0.6]);
     });
 
     it('BuildingEntity silhouette recipe matches the #23 contract', () => {
