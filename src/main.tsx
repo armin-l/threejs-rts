@@ -344,7 +344,10 @@ const App: React.FC = () => {
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <CanvasErrorBoundary>
-        <Canvas data-testid="rts-canvas" camera={{ position: [40, 50, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
+        {/* #30: start centred on the 50×50 map — OrbitCameraControl sets the
+            orbit target to (25,0,25) on mount; this offset (15,30,15) keeps
+            the old isometric angle while framing the map centre. */}
+        <Canvas data-testid="rts-canvas" camera={{ position: [40, 30, 40], fov: 60 }} shadows={settings.graphics.shadows} gl={{ antialias: settings.graphics.antialias }}>
           <Scene />
           <OrbitCameraControl />
           <TestBridge />
