@@ -5,7 +5,6 @@ import type {
   Building,
   Vector3,
   Inventory,
-  ProductionItem,
   FactionValue,
   BuildingTypeValue,
   ResourceNode,
@@ -154,9 +153,7 @@ interface GameState {
   selectBuilding: (id: string) => void
   deselectAll: () => void
 
-  startProduction: (buildingId: string, item: ProductionItem) => void
   pathfinder: AStarPathfinder
-  advanceQueueTick: (buildingId: string, dtMs: number) => void
 
   /* ===== SETTINGS ================================================ */
 
@@ -634,34 +631,6 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
 
     deselectAll() {
       set({ selection: { selectedUnitIds: [], selectedBuildingId: undefined }, rallyMode: null })
-    },
-
-    startProduction(buildingId, item) {
-      set((state) => {
-        const b = state.entitiesById.get(buildingId) as Building | undefined
-        if (!b || !('productionQueue' in b)) return state
-        b.productionQueue.push({ ...item })
-        return state
-      })
-    },
-
-    advanceQueueTick(buildingId, dtMs) {
-      set((state) => {
-        const b = state.entitiesById.get(buildingId) as Building | undefined
-        if (!b || !('productionQueue' in b)) return state
-        for (const item of b.productionQueue) {
-          item.elapsedSeconds += dtMs / 1000
-          if (item.elapsedSeconds >= item.buildTimeSeconds && !item.completedAt) {
-            item.completedAt = Date.now()
-            soundSystem.play('production')
-          }
-        }
-        // Remove completed items from queue head
-        while (b.productionQueue.length > 0 && b.productionQueue[0].completedAt !== undefined) {
-          b.productionQueue.shift()
-        }
-        return state
-      })
     },
 
     /* ===== SETTINGS ACTIONS ===================================== */
