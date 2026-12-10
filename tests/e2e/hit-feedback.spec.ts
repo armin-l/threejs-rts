@@ -43,6 +43,7 @@ interface StateLike {
   phaseConfig: { phase: string };
   addUnit: (opts: Record<string, unknown>) => string;
   attackUnit: (unitId: string, targetId: string) => boolean;
+  setGraphics: (patch: Record<string, unknown>) => void;
 }
 
 type StoreBridge = { store: { getState: () => StateLike } };
@@ -88,6 +89,18 @@ async function waitPhase(page: Page, phase: string) {
 
 test('hit flash brightens the defender and the corpse is swept without leaks', async ({ page }, testInfo) => {
   await gotoAndStart(page);
+
+  // #37 regression guard: CI has no GPU (software rasterization), so the
+  // medium preset's dpr=1.5 costs 2.25x the fill rate and slows frames enough
+  // to starve this test's 25 ms polling of the one-tick flash window (CI went
+  // red on a904caae + 134d9073). Pin quality to 'low' (dpr=1) so the duel runs
+  // at the speed it was tuned at. The quality->dpr wiring itself stays covered
+  // by SettingsTests; antialias/shadows are separate toggles and remain on.
+  await page.waitForFunction(() => !!(window as unknown as { __rts?: { store?: unknown } }).__rts?.store);
+  await page.evaluate(() => {
+    const b = (window as unknown as { __rts: StoreBridge }).__rts;
+    b.store.getState().setGraphics({ quality: 'low' });
+  });
 
   // 1) Pause FIRST, then order the duel — the baseline can never contain
   //    a flash, and no tick can interleave the setup.
