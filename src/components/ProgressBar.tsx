@@ -19,8 +19,16 @@ interface IProgressBarProps {
 
 /** Floating inventory-fill bar rendered above a gathering unit. */
 export const ProgressBar: React.FC<IProgressBarProps> = ({ position, unit, lift = 1.2 }) => {
-  const colorblind = gameStore.getState().settings.settings.accessibility.colorblindPalette === 'okabe-ito';
-  const pct = gatherProgress(unit)
+  // #36: subscribe to the colourblind toggle — the bar recolours on its
+  // own subscription, independent of parent re-renders.
+  const colorblind = gameStore((s) => s.settings.settings.accessibility.colorblindPalette) === 'okabe-ito';
+  // #36: inventory accumulates in place while gathering, so the percentage
+  // comes from a selector — the bar advances on its own subscription
+  // instead of the Scene's per-tick re-render.
+  const pct = gameStore((s) => {
+    const e = s.entitiesById.get(unit.id);
+    return e && e.type === 'unit' ? gatherProgress(e as Unit) : -1;
+  });
   if (pct <= 0) return null // only show when carrying something
   const color = barColor(pct, statusPalette(colorblind))
   return (

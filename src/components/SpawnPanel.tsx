@@ -38,9 +38,23 @@ function costLabel(unitType: string): string {
 /** Spawn panel: shows production buttons (with costs, #3) for the
  *  selected player building. Which units a building can produce lives
  *  in ProductionLogic (#5: town center produces worker/lumberjack). */
-export const SpawnPanel: React.FC<{ building: Building | null }> = ({ building }) => {
+export const SpawnPanel: React.FC = () => {
   const resources = gameStore((s) => s.playerResources);
   const rallyMode = gameStore((s) => s.rallyMode);
+  // #36: self-subscribing — no more `building` prop fed by the Scene's
+  // per-tick re-render. The production queue mutates in place, so a
+  // derived-key selector fires on enqueue/cancel/complete and keeps the
+  // queue display fresh.
+  const buildingId = gameStore((s) => s.selection.selectedBuildingId);
+  gameStore((s) => {
+    const id = s.selection.selectedBuildingId;
+    if (!id) return '';
+    const b = s.entitiesById.get(id) as Building | undefined;
+    return b ? b.productionQueue.map((q) => q.unitTypeId).join('|') : '';
+  });
+  const building = buildingId
+    ? (gameStore.getState().entitiesById.get(buildingId) as Building | undefined) ?? null
+    : null;
   if (!building) return null;
   const options = PRODUCIBLE_UNITS[building.buildingType];
   if (!options || options.length === 0) return null;

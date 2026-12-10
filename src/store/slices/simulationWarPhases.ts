@@ -28,7 +28,7 @@ export function combatPhase(ctx: TickCtx): void {
         set((state) => {
           state.entitiesById.delete(deadId)
           state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
-          return state
+          return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
         })
         return
       }
@@ -62,7 +62,12 @@ export function corpseSweepPhase(ctx: TickCtx): void {
         state.entitiesById.delete(id)
         state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
       }
-      return { ...state, unitFlashes: flashes }
+      return {
+        ...state,
+        unitFlashes: flashes,
+        // #36: corpses left the roster — bump so the layers unmount them.
+        entityVersion: corpses.length > 0 ? state.entityVersion + 1 : state.entityVersion,
+      }
     })
   }
 }

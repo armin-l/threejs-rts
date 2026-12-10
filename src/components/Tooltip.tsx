@@ -6,10 +6,26 @@
 
 import * as React from 'react'
 import { Html } from '@react-three/drei'
-import type { BaseEntity } from '../types'
+import { gameStore } from '../store/gameStore'
 import { tooltipFor } from '../systems/TooltipSystem'
 
-export const Tooltip: React.FC<{ entity: BaseEntity }> = ({ entity }) => {
+/** #36: takes an entity id and subscribes to the volatile parts of that
+ *  entity (hp / action / carried). Entities mutate in place, so this
+ *  derived-key selector is the re-render trigger that keeps the tooltip
+ *  fresh — previously the whole Scene re-rendered every tick for this. */
+export const Tooltip: React.FC<{ entityId: string }> = ({ entityId }) => {
+  gameStore((s) => {
+    const e = s.entitiesById.get(entityId)
+    if (!e) return -1
+    const action = 'action' in e ? e.action : ''
+    const inv = ('inventory' in e ? e.inventory : undefined) as
+      | { wood: number; gold: number }
+      | undefined
+    const carried = inv ? inv.wood + inv.gold : 0
+    return `${e.hp}|${action}|${carried}`
+  })
+  const entity = gameStore.getState().entitiesById.get(entityId)
+  if (!entity) return null
   const content = tooltipFor(entity)
   return (
     <Html

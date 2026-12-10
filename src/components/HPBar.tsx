@@ -13,7 +13,9 @@ interface IHPBarProps {
 
 /** Floating HP bar rendered above an entity (unit or building). */
 export const HPBar: React.FC<IHPBarProps> = ({ position, hp, maxHp, lift = 1.2 }) => {
-  const colorblind = gameStore.getState().settings.settings.accessibility.colorblindPalette === 'okabe-ito';
+  // #36: subscribe to the colourblind toggle — the bar recolours on its
+  // own subscription, independent of parent re-renders.
+  const colorblind = gameStore((s) => s.settings.settings.accessibility.colorblindPalette) === 'okabe-ito';
   const pct = Math.max(0, Math.min(1, hp / maxHp));
   if (pct >= 1) return null; // only show when damaged
   const color = barColor(pct, statusPalette(colorblind));

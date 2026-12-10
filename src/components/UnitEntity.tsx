@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as THREE from 'three';
 import { type ThreeEvent } from '@react-three/fiber';
 import { unitParts, type UnitKind } from '../systems/UnitVisuals';
 
@@ -10,34 +11,35 @@ interface IUnitProps {
   unitType?: UnitKind;
   /** Body colour (faction tint); tool accents keep their recipe colours. */
   color?: string;
-  /** #28: 0..1 emissive hit-flash intensity (1 = just hit, decays to 0). */
-  flashIntensity?: number;
-  /** #28: 0..1 death-fade progress — scales down + fades the unit out. */
-  fadeProgress?: number;
   onHover?: (hovered: boolean) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onContextMenu?: (e: ThreeEvent<MouseEvent>) => void;
+  /** #36: material refs the per-frame driver (LiveUnit) writes through —
+   *  it mutates emissive (hit flash, #28) and opacity (death fade)
+   *  imperatively, so neither effect ever triggers a React re-render.
+   *  The group transform is owned by the driver's wrapper group. */
+  matRefs?: React.RefObject<THREE.MeshStandardMaterial[]>;
 }
 
-export const UnitEntity: React.FC<IUnitProps & { position: [number, number, number] }> = ({
+/** #36: memo — all props are stable (module-constant position, useCallback
+ *  handlers, stable ref), so selection/HP re-renders of the parent never
+ *  touch the 3D tree and never re-apply the material defaults below. */
+export const UnitEntity = React.memo(function UnitEntity({
   position,
   unitType = 'worker',
   color = UNIT_COLOR,
-  flashIntensity = 0,
-  fadeProgress = 0,
   onHover,
   onClick,
   onContextMenu,
-}) => {
+  matRefs,
+}: IUnitProps & { position: [number, number, number] }) {
   const parts = unitParts(unitType);
-  // #28: clamp both drivers so bad input can never produce NaN matrices.
-  const flash = Math.min(Math.max(flashIntensity, 0), 1);
-  const fade = Math.min(Math.max(fadeProgress, 0), 1);
+  const internalMats = React.useRef<THREE.MeshStandardMaterial[]>([]);
+  const mats = matRefs ?? internalMats;
 
   return (
     <group
       position={[position[0], position[1], position[2]]}
-      scale={Math.max(1 - fade, 0.001)}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
       onClick={(e) => { e.stopPropagation(); onClick?.(e); }}
@@ -56,17 +58,19 @@ export const UnitEntity: React.FC<IUnitProps & { position: [number, number, numb
             <cylinderGeometry args={part.args as [number, number, number, number]} />
           )}
           <meshStandardMaterial
+            ref={(m) => { if (m) mats.current[i] = m; }}
             color={part.tint === 'body' ? color : part.color}
             emissive="#ffffff"
-            emissiveIntensity={flash}
-            transparent={fade > 0}
-            opacity={1 - fade}
+            /* #36: the driver owns these two from the first frame on —
+               the JSX values are only the spawn defaults (no flash,
+               fully opaque). */
+            emissiveIntensity={0}
           />
         </mesh>
       ))}
     </group>
   );
-};
+});
 
 // Default export alias matching spec name exactly
 export default UnitEntity;

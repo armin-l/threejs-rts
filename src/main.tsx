@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import * as THREE from 'three';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useThree, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { gameStore } from './store/gameStore';
 import { UnitEntity } from './components/UnitEntity';
 import { BoxSelectController, BoxSelectOverlay, consumeClickSuppression } from './components/BoxSelect';
@@ -23,31 +23,46 @@ import { TechPanel } from './components/TechPanel';
 import { ProgressBar } from './components/ProgressBar';
 import { MatchLogPanel } from './components/MatchLogPanel';
 import { OrbitCameraControl } from './components/OrbitCameraControl';
-import { factionColorSet, paletteFromColorblind } from './systems/FactionColors';
+import { factionColorSet, paletteFromColorblind, type FactionPalette } from './systems/FactionColors';
 import { flashIntensity, deathFadeProgress } from './systems/HitFeedback';
 import { effectiveGraphics } from './systems/SettingsSystem';
 import './index.css';
-import type { Building, Unit, ResourceNode as ResourceNodeEntity } from './types';
+import type { Building, Unit, ResourceNode as ResourceNodeEntity, Vector3 } from './types';
 
 // ============================================================
-// Game loop: drive tickTurn on rAF, re-render on store change
+// #36 — Render-Perf: selector subscriptions instead of the
+// whole-store subscription. Before: App and Scene each ran
+// useStoreState() (gameStore.subscribe(force)), so the ENTIRE
+// React tree re-rendered on every simulation tick (~60/s) and
+// reconciled every unit, HP bar and drei <Html> node.
+//
+// Now:
+//   - App/Scene subscribe to narrow slices (phase, resources,
+//     graphics settings) that only change discretely.
+//   - Rosters come from `entityVersion` (bumped on every entity
+//     add/remove; entitiesById itself is mutated in place).
+//   - LiveUnit drives position (#21 movement), hit flash (#28)
+//     and death fade imperatively via useFrame — React never
+//     re-renders a unit for movement or damage.
+//   - Everything that used to piggyback on the per-tick re-render
+//     (HP bars, progress bars, spawn panel, tooltip) got its own
+//     selector subscription.
 // ============================================================
-function useStoreState() {
-  const [, force] = React.useReducer((n: number) => n + 1, 0)
-  React.useEffect(() => {
-    const unsub = gameStore.subscribe(force)
-    return unsub
-  }, [])
-  return gameStore.getState()
-}
 
-const Scene: React.FC = () => {
-  const state = useStoreState()
-  const [hoveredId, setHoveredId] = React.useState<string | null>(null)
-  // #24: faction colours — the colourblind toggle recolours units,
-  // building base plates and selection rings in one go.
-  const palette = paletteFromColorblind(state.settings.settings.accessibility.colorblindPalette)
+/** Stable identity for [0,0,0] position props — lets React.memo bail out. */
+const ORIGIN: [number, number, number] = [0, 0, 0];
 
+// ============================================================
+// Static world layer: lights, sky, fog, terrain, grid.
+// Re-renders only when terrain or showGrid change — never per tick.
+// ============================================================
+const StaticLayer = React.memo(function StaticLayer({
+  terrain,
+  showGrid,
+}: {
+  terrain: React.ComponentProps<typeof TerrainTiles>['terrain'];
+  showGrid: boolean;
+}) {
   // Sun target at the map centre so the shadow camera frames the
   // whole 50×50 board instead of the world origin.
   const sunTarget = React.useMemo(() => {
@@ -55,22 +70,6 @@ const Scene: React.FC = () => {
     o.position.set(25, 0, 25)
     return o
   }, [])
-
-  // #36: partition entities in a single pass. entitiesById is mutated
-  // in place, so this runs on every tick-driven re-render; the old
-  // `[...values()].filter()` ×3 allocated three intermediate arrays per
-  // frame (3N copies + 3 spreads). One iteration cuts that to zero
-  // intermediate allocations and a third of the traversal.
-  const units: Unit[] = []
-  const buildings: Building[] = []
-  const resources: ResourceNodeEntity[] = []
-  for (const e of state.entitiesById.values()) {
-    if (e.type === 'unit') units.push(e as Unit)
-    else if (e.type === 'building') buildings.push(e as Building)
-    else if (e.type === 'resource_node') resources.push(e as ResourceNodeEntity)
-  }
-
-  const hovered = hoveredId ? state.entitiesById.get(hoveredId) ?? null : null
 
   return (
     <>
@@ -97,120 +96,371 @@ const Scene: React.FC = () => {
       {/* Sky + subtle depth fog so the board doesn't float on the page */}
       <color attach="background" args={['#16233a']} />
       <fog attach="fog" args={['#16233a', 90, 200]} />
-      <TerrainTiles terrain={state.terrain} />
-      {state.settings.settings.graphics.showGrid && <GridMap />}
-      {/* Area selection: click ground selects units within radius.
-          Centered on the map (world spans 0..50) — an origin-centered plane
-          would only cover half the map and swallow clicks on the far side. */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[25, 0.01, 25]}
-        onClick={(e) => {
-          e.stopPropagation()
-          // #9: a drag-release must not re-run click selection — the box
-          // selection already applied on pointerup.
-          if (consumeClickSuppression()) return
-          const store = gameStore.getState()
-          // #10: rally mode — the next ground click sets the rally point
-          // of the building entered into rally mode.
-          if (store.rallyMode) {
-            store.setRallyPoint(store.rallyMode, { x: e.point.x, y: 0, z: e.point.z })
-            store.setRallyMode(null)
-            return
-          }
-          if (store.buildMode) {
-            const id = store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
-            // #21: keep build mode armed on rejection — the red ghost + flash
-            // are the feedback; disarming only happens on success.
-            if (id !== null) store.setBuildMode(null)
-            return
-          }
-          store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4, e.nativeEvent.shiftKey, 'player_1')
-        }}
-        onContextMenu={(e) => {
-          // #8: right-click = smart command on the ground; cancels build mode.
-          e.stopPropagation()
-          const store = gameStore.getState()
-          if (store.buildMode) {
-            store.setBuildMode(null)
-            return
-          }
-          // #10: right-click also cancels rally placement.
-          if (store.rallyMode) {
-            store.setRallyMode(null)
-            return
-          }
-          store.rightClickCommand({ kind: 'ground', position: { x: e.point.x, z: e.point.z } })
-        }}
-        onPointerMove={(e) => {
-          // #21: build ghost follows the hovered cell while build mode is armed.
-          const store = gameStore.getState()
-          if (store.buildMode) store.updateBuildGhost(e.point)
-        }}
-        onPointerLeave={() => gameStore.getState().clearBuildGhost()}
-      >
-        <planeGeometry args={[50, 50]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
+      <TerrainTiles terrain={terrain} />
+      {showGrid && <GridMap />}
+    </>
+  )
+})
 
+// ============================================================
+// Invisible ground plane: area selection, smart commands, build
+// placement. All handlers read the store via getState() — the
+// plane itself has no props and never re-renders.
+// ============================================================
+const GroundPlane = React.memo(function GroundPlane() {
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[25, 0.01, 25]}
+      onClick={(e) => {
+        e.stopPropagation()
+        // #9: a drag-release must not re-run click selection — the box
+        // selection already applied on pointerup.
+        if (consumeClickSuppression()) return
+        const store = gameStore.getState()
+        // #10: rally mode — the next ground click sets the rally point
+        // of the building entered into rally mode.
+        if (store.rallyMode) {
+          store.setRallyPoint(store.rallyMode, { x: e.point.x, y: 0, z: e.point.z })
+          store.setRallyMode(null)
+          return
+        }
+        if (store.buildMode) {
+          const id = store.placeBuilding(store.buildMode, { x: e.point.x, y: 0, z: e.point.z })
+          // #21: keep build mode armed on rejection — the red ghost + flash
+          // are the feedback; disarming only happens on success.
+          if (id !== null) store.setBuildMode(null)
+          return
+        }
+        store.selectUnitsInArea({ x: e.point.x, z: e.point.z }, 4, e.nativeEvent.shiftKey, 'player_1')
+      }}
+      onContextMenu={(e) => {
+        // #8: right-click = smart command on the ground; cancels build mode.
+        e.stopPropagation()
+        const store = gameStore.getState()
+        if (store.buildMode) {
+          store.setBuildMode(null)
+          return
+        }
+        // #10: right-click also cancels rally placement.
+        if (store.rallyMode) {
+          store.setRallyMode(null)
+          return
+        }
+        store.rightClickCommand({ kind: 'ground', position: { x: e.point.x, z: e.point.z } })
+      }}
+      onPointerMove={(e) => {
+        // #21: build ghost follows the hovered cell while build mode is armed.
+        const store = gameStore.getState()
+        if (store.buildMode) store.updateBuildGhost(e.point)
+      }}
+      onPointerLeave={() => gameStore.getState().clearBuildGhost()}
+    >
+      <planeGeometry args={[50, 50]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </mesh>
+  )
+})
+
+// ============================================================
+// One unit: wrapper group (position/scale driven per frame),
+// memoized 3D mesh, and the overlays that need React (selection
+// ring, HP bar, progress bar). The per-frame driver owns motion
+// and the #28 hit flash / death fade — React only re-renders on
+// selection, HP or action changes of THIS unit.
+// ============================================================
+interface LiveUnitProps {
+  id: string;
+  unitType: Unit['unitType'];
+  faction: Unit['faction'];
+  palette: FactionPalette;
+  showHPBars: boolean;
+  onHoverUnit: (hovered: boolean, id: string) => void;
+}
+
+const LiveUnit = React.memo(function LiveUnit({
+  id,
+  unitType,
+  faction,
+  palette,
+  showHPBars,
+  onHoverUnit,
+}: LiveUnitProps) {
+  const wrapperRef = React.useRef<THREE.Group>(null);
+  const matRefs = React.useRef<THREE.MeshStandardMaterial[]>([]);
+  // #36: narrow subscriptions — each fires only for its own concern.
+  const selected = gameStore((s) => s.selection.selectedUnitIds.includes(id));
+  const hp = gameStore((s) => s.entitiesById.get(id)?.hp ?? -1);
+  const action = gameStore((s) => {
+    const e = s.entitiesById.get(id);
+    if (!e || e.type !== 'unit') return 'gone';
+    return (e as Unit).action;
+  });
+
+  // #36: per-frame driver — position (#21 movement), hit flash (#28)
+  // and death fade are imperative; React never re-renders the unit
+  // for motion. Pausing the sim freezes the clock, so a mid-flash
+  // pause keeps the flash visible (E2E #28 depends on this).
+  useFrame(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const s = gameStore.getState();
+    const e = s.entitiesById.get(id);
+    if (!e || e.type !== 'unit') return;
+    const u = e as Unit;
+    wrapper.position.set(u.position.x, 0, u.position.z);
+    // Clamp like the old prop-based path: bad input can never produce
+    // NaN matrices.
+    const rawFade = u.dying ? deathFadeProgress(u.dyingAt, s.matchElapsedSeconds) : 0;
+    const fade = Math.min(Math.max(rawFade, 0), 1);
+    wrapper.scale.setScalar(Math.max(1 - fade, 0.001));
+    const flash = Math.min(Math.max(flashIntensity(s.unitFlashes, id, s.matchElapsedSeconds), 0), 1);
+    const mats = matRefs.current;
+    for (let i = 0; i < mats.length; i++) {
+      const m = mats[i];
+      m.emissiveIntensity = flash;
+      m.opacity = 1 - fade;
+      const transparent = fade > 0;
+      if (m.transparent !== transparent) m.transparent = transparent;
+    }
+  });
+
+  // Stable handlers — keeps the memo on UnitEntity effective.
+  const handleHover = React.useCallback((h: boolean) => onHoverUnit(h, id), [onHoverUnit, id]);
+  const handleClick = React.useCallback((e: ThreeEvent<MouseEvent>) => {
+    // #9: swallow the click that follows a box-select drag release.
+    if (consumeClickSuppression()) return;
+    // #7: precise click selection; shift-click adds. Enemy units
+    // cannot be selected (no commanding the enemy army).
+    if (faction !== 'player_1') return;
+    gameStore.getState().selectUnits([id], e.nativeEvent.shiftKey);
+  }, [faction, id]);
+  const handleContext = React.useCallback(() => {
+    // #8: right-click on a unit — enemies are attacked by combat
+    // units, friends/neighbors are moved (resolveOrders decides).
+    gameStore.getState().rightClickCommand({ kind: 'entity', id });
+  }, [id]);
+
+  // Initial placement — read fresh at render time; from the first
+  // frame on the driver owns the transform, so re-renders (selection,
+  // HP) never snap a moving unit.
+  const init = gameStore.getState().entitiesById.get(id);
+  const unit = init && init.type === 'unit' ? (init as Unit) : null;
+  const colorSet = factionColorSet(faction, palette);
+
+  return (
+    <group ref={wrapperRef} position={unit ? [unit.position.x, 0, unit.position.z] : ORIGIN}>
+      <UnitEntity
+        unitType={unitType}
+        color={colorSet.unit}
+        position={ORIGIN}
+        matRefs={matRefs}
+        onHover={handleHover}
+        onClick={handleClick}
+        onContextMenu={handleContext}
+      />
+      {selected && <SelectionRing position={ORIGIN} color={colorSet.ring} />}
+      {showHPBars && unit && <HPBar position={ORIGIN} hp={hp} maxHp={unit.maxHp} lift={1.1} />}
+      {action === 'gathering' && unit && <ProgressBar position={ORIGIN} unit={unit} lift={1.4} />}
+    </group>
+  );
+});
+
+/** All units — re-partitions only when the roster changes (entityVersion). */
+const UnitsLayer = React.memo(function UnitsLayer({
+  palette,
+  showHPBars,
+  onHoverUnit,
+}: {
+  palette: FactionPalette;
+  showHPBars: boolean;
+  onHoverUnit: (hovered: boolean, id: string) => void;
+}) {
+  // #36: entitiesById is mutated in place — the version subscription below
+  // is what makes this layer re-render (on roster changes only, never per
+  // tick); the single-pass partition then runs on those re-renders.
+  // One iteration, zero intermediate arrays (kept from the #36-Teil).
+  gameStore((s) => s.entityVersion);
+  const units: Unit[] = [];
+  for (const e of gameStore.getState().entitiesById.values()) {
+    if (e.type === 'unit') units.push(e as Unit);
+  }
+
+  return (
+    <>
       {units.map((u) => (
-        <React.Fragment key={u.id}>
-          <UnitEntity unitType={u.unitType} color={factionColorSet(u.faction, palette).unit} position={[u.position.x, 0, u.position.z]}
-            flashIntensity={flashIntensity(state.unitFlashes, u.id, state.matchElapsedSeconds)}
-            fadeProgress={u.dying ? deathFadeProgress(u.dyingAt, state.matchElapsedSeconds) : 0}
-            onHover={(h) => setHoveredId(h ? u.id : null)} onClick={(e) => {
-            // #9: swallow the click that follows a box-select drag release.
-            if (consumeClickSuppression()) return
-            // #7: precise click selection; shift-click adds. Enemy units
-            // cannot be selected (no commanding the enemy army).
-            if (u.faction !== 'player_1') return
-            gameStore.getState().selectUnits([u.id], e.nativeEvent.shiftKey)
-          }} onContextMenu={() => {
-            // #8: right-click on a unit — enemies are attacked by combat
-            // units, friends/neighbors are moved (resolveOrders decides).
-            gameStore.getState().rightClickCommand({ kind: 'entity', id: u.id })
-          }} />
-          {state.selection.selectedUnitIds.includes(u.id) && (
-            <SelectionRing position={[u.position.x, 0, u.position.z]} color={factionColorSet(u.faction, palette).ring} />
-          )}
-          {state.settings.settings.graphics.showHPBars && <HPBar position={[u.position.x, 0, u.position.z]} hp={u.hp} maxHp={u.maxHp} lift={1.1} />}
-          {u.action === 'gathering' && <ProgressBar position={[u.position.x, 0, u.position.z]} unit={u} lift={1.4} />}
-        </React.Fragment>
+        <LiveUnit
+          key={u.id}
+          id={u.id}
+          unitType={u.unitType}
+          faction={u.faction}
+          palette={palette}
+          showHPBars={showHPBars}
+          onHoverUnit={onHoverUnit}
+        />
       ))}
-      {buildings.map((b) => (
-        <React.Fragment key={b.id}>
-          <BuildingEntity
-            buildingType={b.buildingType}
-            position={[b.position.x, 0, b.position.z]}
-            selected={state.selection.selectedBuildingId === b.id}
-            baseColor={factionColorSet(b.faction, palette).building}
-            onClick={() => gameStore.getState().selectBuilding(b.id)}
-            onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: b.id })}
-            onHover={(h) => setHoveredId(h ? b.id : null)}
-          />
-          {state.settings.settings.graphics.showHPBars && <HPBar position={[b.position.x, 1, b.position.z]} hp={b.hp} maxHp={b.maxHp} lift={2.2} />}
-          {/* #10: rally point marker of the selected building */}
-          {state.selection.selectedBuildingId === b.id && state.rallyPoints[b.id] && (
-            <SelectionRing
-              position={[state.rallyPoints[b.id].x, 0, state.rallyPoints[b.id].z]}
-              color={factionColorSet('player_1', palette).ring}
-            />
-          )}
-        </React.Fragment>
-      ))}
-      {resources.map((r) => (
-        <ResourceNode key={r.id} position={[r.position.x, 0, r.position.z]} resourceType={r.resourceType} onHover={(h) => setHoveredId(h ? r.id : null)} onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: r.id })} />
-      ))}
+    </>
+  );
+});
 
-      {hovered && <Tooltip entity={hovered} />}
+// ============================================================
+// One building: static mesh + HP bar + rally marker. Subscribes
+// to its own HP (buildings take damage — sappers get a bonus vs
+// buildings). Positions are static, so no per-frame driver.
+// ============================================================
+interface LiveBuildingProps {
+  id: string;
+  buildingType: Building['buildingType'];
+  faction: Building['faction'];
+  palette: FactionPalette;
+  showHPBars: boolean;
+  selected: boolean;
+  rallyPoint: Vector3 | null;
+  onHoverUnit: (hovered: boolean, id: string) => void;
+}
+
+const LiveBuilding = React.memo(function LiveBuilding({
+  id,
+  buildingType,
+  faction,
+  palette,
+  showHPBars,
+  selected,
+  rallyPoint,
+  onHoverUnit,
+}: LiveBuildingProps) {
+  const hp = gameStore((s) => s.entitiesById.get(id)?.hp ?? -1);
+  const handleHover = React.useCallback((h: boolean) => onHoverUnit(h, id), [onHoverUnit, id]);
+  const handleClick = React.useCallback(() => {
+    gameStore.getState().selectBuilding(id);
+  }, [id]);
+  const handleContext = React.useCallback(() => {
+    gameStore.getState().rightClickCommand({ kind: 'entity', id });
+  }, [id]);
+
+  const init = gameStore.getState().entitiesById.get(id) as Building | undefined;
+  if (!init) return null;
+
+  return (
+    <>
+      <BuildingEntity
+        buildingType={buildingType}
+        position={[init.position.x, 0, init.position.z]}
+        selected={selected}
+        baseColor={factionColorSet(faction, palette).building}
+        onClick={handleClick}
+        onContextMenu={handleContext}
+        onHover={handleHover}
+      />
+      {showHPBars && <HPBar position={[init.position.x, 1, init.position.z]} hp={hp} maxHp={init.maxHp} lift={2.2} />}
+      {/* #10: rally point marker of the selected building */}
+      {selected && rallyPoint && (
+        <SelectionRing
+          position={[rallyPoint.x, 0, rallyPoint.z]}
+          color={factionColorSet('player_1', palette).ring}
+        />
+      )}
+    </>
+  );
+});
+
+const BuildingsLayer = React.memo(function BuildingsLayer({
+  palette,
+  showHPBars,
+  onHoverUnit,
+}: {
+  palette: FactionPalette;
+  showHPBars: boolean;
+  onHoverUnit: (hovered: boolean, id: string) => void;
+}) {
+  // #36: version subscription = re-render trigger, see UnitsLayer.
+  gameStore((s) => s.entityVersion);
+  const selectedBuildingId = gameStore((s) => s.selection.selectedBuildingId);
+  const rallyPoints = gameStore((s) => s.rallyPoints);
+  const buildings: Building[] = [];
+  for (const e of gameStore.getState().entitiesById.values()) {
+    if (e.type === 'building') buildings.push(e as Building);
+  }
+
+  return (
+    <>
+      {buildings.map((b) => (
+        <LiveBuilding
+          key={b.id}
+          id={b.id}
+          buildingType={b.buildingType}
+          faction={b.faction}
+          palette={palette}
+          showHPBars={showHPBars}
+          selected={selectedBuildingId === b.id}
+          rallyPoint={selectedBuildingId === b.id ? rallyPoints[b.id] ?? null : null}
+          onHoverUnit={onHoverUnit}
+        />
+      ))}
+    </>
+  );
+});
+
+/** All resource nodes — static; re-mount only on roster changes. */
+const NodesLayer = React.memo(function NodesLayer({
+  onHoverUnit,
+}: {
+  onHoverUnit: (hovered: boolean, id: string) => void;
+}) {
+  // #36: version subscription = re-render trigger, see UnitsLayer.
+  gameStore((s) => s.entityVersion);
+  const nodes: ResourceNodeEntity[] = [];
+  for (const e of gameStore.getState().entitiesById.values()) {
+    if (e.type === 'resource_node') nodes.push(e as ResourceNodeEntity);
+  }
+
+  return (
+    <>
+      {nodes.map((r) => (
+        <ResourceNode
+          key={r.id}
+          position={[r.position.x, 0, r.position.z]}
+          resourceType={r.resourceType}
+          onHover={(h) => onHoverUnit(h, r.id)}
+          onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: r.id })}
+        />
+      ))}
+    </>
+  );
+});
+
+const Scene: React.FC = () => {
+  const [hoveredId, setHoveredId] = React.useState<string | null>(null);
+  // #36: narrow subscriptions — Scene re-renders on settings/terrain
+  // changes or hover only, never on simulation ticks.
+  const colorblind = gameStore((s) => s.settings.settings.accessibility.colorblindPalette);
+  const showGrid = gameStore((s) => s.settings.settings.graphics.showGrid);
+  const showHPBars = gameStore((s) => s.settings.settings.graphics.showHPBars);
+  const terrain = gameStore((s) => s.terrain);
+  // #24: faction colours — the colourblind toggle recolours units,
+  // building base plates and selection rings in one go.
+  const palette = React.useMemo(() => paletteFromColorblind(colorblind), [colorblind]);
+  const onHoverUnit = React.useCallback((hovered: boolean, id: string) => {
+    setHoveredId(hovered ? id : null);
+  }, []);
+
+  return (
+    <>
+      <StaticLayer terrain={terrain} showGrid={showGrid} />
+      <GroundPlane />
+      <UnitsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
+      <BuildingsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
+      <NodesLayer onHoverUnit={onHoverUnit} />
+
+      {hoveredId && <Tooltip entityId={hoveredId} />}
 
       {/* #21: build ghost preview — only renders while build mode is armed */}
       <GhostPreview />
 
-      <SpawnPanel building={state.selection.selectedBuildingId ? (state.entitiesById.get(state.selection.selectedBuildingId) as Building | undefined) ?? null : null} />
+      <SpawnPanel />
     </>
-  )
-}
+  );
+};
 
 // ============================================================
 // Test bridge: exposes the store and a world->screen projector on
@@ -318,11 +568,19 @@ class CanvasErrorBoundary extends React.Component<
 }
 
 const App: React.FC = () => {
-  const state = useStoreState()
-  const settings = state.settings.settings
+  // #36: narrow subscriptions — App re-renders on discrete concerns
+  // (phase, resources, graphics), never on simulation ticks.
+  const phase = gameStore((s) => s.phaseConfig.phase);
+  const winner = gameStore((s) => s.phaseConfig.winner);
+  const reason = gameStore((s) => s.phaseConfig.reason);
+  const wood = gameStore((s) => s.playerResources.wood);
+  const gold = gameStore((s) => s.playerResources.gold);
+  const graphics = gameStore((s) => s.settings.settings.graphics);
   // #37: quality preset + explicit toggles -> effective render flags
   // (dpr is preset-driven; shadows/antialias are tier-capped by quality).
-  const eff = effectiveGraphics(settings.graphics)
+  const eff = effectiveGraphics(graphics);
+  // Stable gl params — keeps the Canvas from re-creating renderer state.
+  const glParams = React.useMemo(() => ({ antialias: eff.antialias }), [eff.antialias]);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -366,7 +624,7 @@ const App: React.FC = () => {
         {/* #30: start centred on the 50×50 map — OrbitCameraControl sets the
             orbit target to (25,0,25) on mount; this offset (15,30,15) keeps
             the old isometric angle while framing the map centre. */}
-        <Canvas data-testid="rts-canvas" camera={{ position: [40, 30, 40], fov: 60 }} dpr={eff.dpr} shadows={eff.shadows} gl={{ antialias: eff.antialias }}>
+        <Canvas data-testid="rts-canvas" camera={{ position: [40, 30, 40], fov: 60 }} dpr={eff.dpr} shadows={eff.shadows} gl={glParams}>
           <Scene />
           <OrbitCameraControl />
           {/* #38: dev-only — production builds must not expose window.__rts */}
@@ -378,13 +636,11 @@ const App: React.FC = () => {
       <BuildMenu />
       <TechPanel />
       <MatchLogPanel />
-      {state.phaseConfig.phase === 'gameover' && (
-        <GameOverBanner winner={state.phaseConfig.winner ?? null} reason={state.phaseConfig.reason ?? null} />
-      )}
+      {phase === 'gameover' && <GameOverBanner winner={winner ?? null} reason={reason ?? null} />}
       <BoxSelectOverlay />
-      <HUDOverlaySimple wood={state.playerResources.wood} gold={state.playerResources.gold} />
+      <HUDOverlaySimple wood={wood} gold={gold} />
       <Minimap />
-      {state.phaseConfig.phase === 'menu' && <MainMenu />}
+      {phase === 'menu' && <MainMenu />}
     </div>
   )
 }

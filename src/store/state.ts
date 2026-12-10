@@ -99,6 +99,11 @@ export interface GameState {
   /** All entities keyed by id */
   entitiesById: Map<string, BaseEntity>
 
+  /** #36: bumped on every entity add/remove. entitiesById is mutated in
+   *  place (stable reference), so the render layers subscribe to this
+   *  counter to learn about roster changes. */
+  entityVersion: number
+
   /** Player resources (wood / gold counters shown on HUD) */
   playerResources: Resources
 

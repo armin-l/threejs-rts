@@ -7,12 +7,13 @@ import { defaultInventory, MAX_INVENTORY_CAPACITY, MOVE_SPEED, uid } from '../st
 import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
 import { BUILDING_HP } from '../../systems/BuildMenuLogic'
 
-export type EntitySlice = Pick<GameState, 'entitiesById' | 'addUnit' | 'addBuilding' | 'addResourceNode' | 'removeUnit' | 'updatePosition' | 'takeDamage' | 'heal' | 'evaluateWin'>
+export type EntitySlice = Pick<GameState, 'entitiesById' | 'entityVersion' | 'addUnit' | 'addBuilding' | 'addResourceNode' | 'removeUnit' | 'updatePosition' | 'takeDamage' | 'heal' | 'evaluateWin'>
 
 export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
   (set, get) => ({
     // ---- State ----
     entitiesById: new Map(),
+    entityVersion: 0, // #36: roster-change counter (see state.ts)
 
     // ---- Actions ----
     addUnit(opts = {}) {
@@ -44,6 +45,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
       set((state) => {
         const next = { ...state }
         next.entitiesById.set(id, unit)
+        next.entityVersion = next.entityVersion + 1 // #36
         return next
       })
       return id
@@ -71,7 +73,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
           deps.winConditionSystem.markTownCenterOwned(opts.faction ?? 'player_1')
         }
         deps.matchLogSystem.addEntityEvent('building_placed', building, opts.buildingType)
-        return { ...state } // #33: fresh root reference
+        return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
       })
       return id
     },
@@ -91,7 +93,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
       }
       set((state) => {
         state.entitiesById.set(id, node)
-        return { ...state } // #33: fresh root reference
+        return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
       })
       return id
     },
@@ -105,7 +107,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
         // mutating action below follows the same pattern.
         state.entitiesById.delete(id)
         state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
-        return { ...state }
+        return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
       })
     },
 
@@ -130,6 +132,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
         if (dead) {
           state.entitiesById.delete(id)
           state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
+          return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
         }
         return { ...state } // #33: fresh root reference
       })

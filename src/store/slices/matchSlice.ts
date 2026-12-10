@@ -42,6 +42,7 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
       deps.matchLogSystem.startMatch()
       set({
         entitiesById: new Map(),
+        entityVersion: 0, // #36
         playerResources: { wood: 0, gold: 0 },
         matchElapsedSeconds: 0,
         unitFlashes: {},
