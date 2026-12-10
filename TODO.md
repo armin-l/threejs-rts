@@ -106,3 +106,4 @@
 | DEC-006 | Vitest statt Jest | bereits installiert; Playwright erst für E2E in Beta | 2026-12-01 |
 | DEC-007 | Kein lokaler Multiplayer / Map Editor / Achievements | Solo-Scope, Timeline ~80-90d → ~40-50d | 2026-12-01 |
 | DEC-008 | ECS nur ab >100 Einheiten via InstancedMesh einführen | aktueller Store-Ansatz reicht für Alpha | 2026-12-01 |
+| DEC-009 | Kein Save/Load — Solo-Scope beibehalten | DEC-007-Geist; Match-Log (LocalStorage, 200-Event-Cap) deckt Alpha ab; vollen Store serialisieren (Entities/Resources/Tech/Queue + Migrationen) wäre Aufwand L ohne geforderten Nutzen — Option (a) aus #48 | 2026-12-10 |
