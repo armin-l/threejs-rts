@@ -2,7 +2,7 @@
 
 > Status synced with actual code on 2026-12-09 (Re-Sync nach Epic 1–6 / Issues #1–#30, #40, #41).
 > Scope reduced for solo project: local multiplayer, map editor, achievements, tutorial and i18n dropped.
-> Test-Stand: **344 Unit-Tests** (Vitest, 40 Files) + **41 E2E-Tests** (13 Playwright-Specs).
+> Test-Stand: **355 Unit-Tests** (Vitest, 41 Files) + **40 E2E-Tests** (13 Playwright-Specs).
 
 ## Phase P0: Projekt-Setup & Infrastruktur [🟢 done]
 

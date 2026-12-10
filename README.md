@@ -101,7 +101,7 @@ Tasten sind case-insensitive; Konflikte (doppelte Belegung) werden im Settings M
 npm run test
 ```
 
-Aktuell **344 Unit-Tests** (Vitest) + **41 E2E-Tests** über 13 Specs (Playwright/Chromium). Unit-Tests decken ab: Rendering, Combat, AISystem, Sound (inkl. Gain-Hüllkurven + Wiring, #29), Hit-Feedback (#28), Camera-Pan (#30), Tooltips, Settings (Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik. E2E-Tests decken Gameplay, Box-Select (#9), Rally (#10), Kontrollgruppen/Hotkeys (#11), Geister-Vorschau (#21), Labels (#20), Minimap (#22), Silhouetten (#23/#26), Fraktionsfarben (#24), Ressource-Visuals (#25), Kamera (#30), Game-Over, Menü und Layout ab. Baseline: `npm run lint`, `npx tsc --noEmit`, `npm run test` und `npx playwright test` müssen grün sein.
+Aktuell **355 Unit-Tests** (Vitest) + **40 E2E-Tests** über 13 Specs (Playwright/Chromium). Unit-Tests decken ab: Rendering, Combat, AISystem, Sound (inkl. Gain-Hüllkurven + Wiring, #29), Hit-Feedback (#28), Camera-Pan (#30), Tooltips, Settings (Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik. E2E-Tests decken Gameplay, Box-Select (#9), Rally (#10), Kontrollgruppen/Hotkeys (#11), Geister-Vorschau (#21), Labels (#20), Minimap (#22), Silhouetten (#23/#26), Fraktionsfarben (#24), Ressource-Visuals (#25), Kamera (#30), Game-Over, Menü und Layout ab. Baseline: `npm run lint`, `npx tsc --noEmit`, `npm run test` und `npx playwright test` müssen grün sein.
 
 ## CI
 
