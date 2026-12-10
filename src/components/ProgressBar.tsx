@@ -7,6 +7,7 @@
 import * as React from 'react'
 import { Html } from '@react-three/drei'
 import { gatherProgress, barColor, statusPalette } from '../systems/ProgressLogic'
+import { countMills } from '../systems/ProductionLogic'
 import { gameStore } from '../store/gameStore'
 import type { Unit } from '../types'
 
@@ -27,7 +28,9 @@ export const ProgressBar: React.FC<IProgressBarProps> = ({ position, unit, lift 
   // instead of the Scene's per-tick re-render.
   const pct = gameStore((s) => {
     const e = s.entitiesById.get(unit.id);
-    return e && e.type === 'unit' ? gatherProgress(e as Unit) : -1;
+    if (!e || e.type !== 'unit') return -1;
+    // #61: the bar's denominator includes the faction's mill bonus.
+    return gatherProgress(e as Unit, countMills(s.entitiesById, (e as Unit).faction));
   });
   if (pct <= 0) return null // only show when carrying something
   const color = barColor(pct, statusPalette(colorblind))

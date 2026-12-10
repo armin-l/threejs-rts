@@ -18,7 +18,7 @@ describe('TooltipSystem', () => {
     expect(t.lines).toContain('Action: attacking')
   })
 
-  it('shows carried resources for gathering units', () => {
+  it('shows carried resources for gathering units (#61: Carry line)', () => {
     const u: Unit = {
       id: 'u2', type: 'unit', unitType: 'worker', faction: 'player_1',
       position: { x: 1, y: 0, z: 1 }, hp: 100, maxHp: 100, action: 'returning',
@@ -26,7 +26,9 @@ describe('TooltipSystem', () => {
       target: null, path: [], moveSpeed: 10,
     }
     const t = tooltipFor(u)
-    expect(t.lines.some((l) => l.includes('Carrying'))).toBe(true)
+    // #61: workers show carried/effective capacity instead of the old
+    // "Carrying" breakdown.
+    expect(t.lines).toContain('Carry: 8/20')
   })
 
   it('builds building tooltip with queue count', () => {
@@ -111,5 +113,29 @@ describe('TooltipSystem — label coverage (#20)', () => {
     const t = tooltipFor(mkUnit('archer'))
     const cost = UNIT_COSTS.archer
     expect(t.lines.some((l) => l.includes('Cost') && l.includes(`${cost.wood}`) && l.includes(`${cost.gold}`))).toBe(true)
+  })
+})
+
+// ------------------------------------------------------------
+// #61: the mill's carry bonus is visible in the tooltips
+// ------------------------------------------------------------
+
+describe('TooltipSystem — mill carry bonus (#61)', () => {
+  it('worker tooltip capacity grows with owned mills', () => {
+    const w = mkUnit('worker')
+    w.inventory = { wood: 0, gold: 8 }
+    expect(tooltipFor(w, 0).lines).toContain('Carry: 8/20')
+    expect(tooltipFor(w, 1).lines).toContain('Carry: 8/25')
+    expect(tooltipFor(w, 2).lines).toContain('Carry: 8/30')
+  })
+
+  it('mill tooltip states the bonus', () => {
+    const t = tooltipFor(mkBuilding('mill'))
+    expect(t.lines.some((l) => l.includes('Bonus') && l.includes('+5'))).toBe(true)
+  })
+
+  it('non-mill buildings do not state a bonus', () => {
+    const t = tooltipFor(mkBuilding('barracks'))
+    expect(t.lines.some((l) => l.includes('Bonus'))).toBe(false)
   })
 })

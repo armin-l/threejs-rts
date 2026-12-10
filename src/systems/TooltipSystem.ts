@@ -7,7 +7,7 @@
 import type { BaseEntity, Building, ResourceNode, Unit } from '../types'
 import { buildingLabel, unitLabel } from './Labels'
 import { BUILD_COST } from './BuildMenuLogic'
-import { UNIT_COSTS } from './ProductionLogic'
+import { MILL_CAPACITY_BONUS, UNIT_COSTS, effectiveInventoryCapacity } from './ProductionLogic'
 
 export interface TooltipContent {
   title: string
@@ -23,8 +23,10 @@ function costLine(wood: number, gold: number): string | null {
   return `Cost: ${parts.join(' / ')}`
 }
 
-/** Build tooltip content for an entity (title + info lines). */
-export function tooltipFor(entity: BaseEntity): TooltipContent {
+/** Build tooltip content for an entity (title + info lines).
+ *  `millCount` (#61) — the faction's owned mills — makes the mill carry
+ *  bonus visible on gatherer tooltips. */
+export function tooltipFor(entity: BaseEntity, millCount = 0): TooltipContent {
   if (entity.type === 'unit') {
     const u = entity as Unit
     const lines = [`HP: ${u.hp}/${u.maxHp}`, `Action: ${u.action}`]
@@ -33,9 +35,16 @@ export function tooltipFor(entity: BaseEntity): TooltipContent {
       const line = costLine(cost.wood, cost.gold)
       if (line) lines.push(line)
     }
-    const carried = u.inventory.wood + u.inventory.gold
-    if (carried > 0) {
-      lines.push(`Carrying: 🪵${u.inventory.wood} 💰${u.inventory.gold}`)
+    // #61: gatherers show carried/effective capacity so the mill bonus
+    // (MILL_CAPACITY_BONUS per owned mill) is visible at a glance.
+    if (u.unitType === 'worker') {
+      const carried = u.inventory.wood + u.inventory.gold
+      lines.push(`Carry: ${carried}/${effectiveInventoryCapacity(u, millCount)}`)
+    } else {
+      const carried = u.inventory.wood + u.inventory.gold
+      if (carried > 0) {
+        lines.push(`Carrying: 🪵${u.inventory.wood} 💰${u.inventory.gold}`)
+      }
     }
     return { title: unitLabel(u.unitType), lines }
   }
@@ -43,6 +52,10 @@ export function tooltipFor(entity: BaseEntity): TooltipContent {
   if (entity.type === 'building') {
     const b = entity as Building
     const lines = [`HP: ${b.hp}/${b.maxHp}`]
+    // #61: the mill's effect — stated on the mill itself.
+    if (b.buildingType === 'mill') {
+      lines.push(`Bonus: +${MILL_CAPACITY_BONUS} carry capacity per gatherer`)
+    }
     const cost = BUILD_COST[b.buildingType]
     if (cost) {
       const line = costLine(cost.wood, cost.gold)

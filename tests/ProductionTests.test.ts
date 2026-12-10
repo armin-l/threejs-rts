@@ -10,10 +10,13 @@ import {
   canAffordUnit,
   PRODUCIBLE_UNITS,
   canProduce,
+  MILL_CAPACITY_BONUS,
+  countMills,
+  effectiveInventoryCapacity,
 } from '../src/systems/ProductionLogic'
 import { createGameStore } from '../src/store/gameStore'
 import { seedSimWorld, findEntity, simulate, type GameStore } from './helpers/simClock'
-import type { Building, Unit } from '../src/types'
+import type { BaseEntity, Building, Unit } from '../src/types'
 
 describe('ProductionLogic (pure)', () => {
   it('every producible unit type has a cost entry (#3)', () => {
@@ -131,5 +134,89 @@ describe('economy recovers after total gatherer loss (#5)', () => {
     simulate(store, 28)
     // First deposit cycle completed: income resumed
     expect(store.getState().playerResources.gold).toBeGreaterThan(150)
+  })
+})
+
+// ------------------------------------------------------------
+// #61: the mill works — +5 carry capacity per owned mill
+// ------------------------------------------------------------
+
+describe('Mill capacity bonus (pure, #61)', () => {
+  const mkWorker = (): Unit => ({
+    id: 'w1', type: 'unit', unitType: 'worker', faction: 'player_1',
+    position: { x: 1, y: 0, z: 1 }, hp: 100, maxHp: 100, action: 'gathering',
+    inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20,
+    target: null, path: [], moveSpeed: 10,
+  })
+
+  it('MILL_CAPACITY_BONUS is 5 (issue option (a))', () => {
+    expect(MILL_CAPACITY_BONUS).toBe(5)
+  })
+
+  it('effectiveInventoryCapacity adds the bonus per mill', () => {
+    const w = mkWorker()
+    expect(effectiveInventoryCapacity(w, 0)).toBe(20)
+    expect(effectiveInventoryCapacity(w, 1)).toBe(25)
+    expect(effectiveInventoryCapacity(w, 3)).toBe(35)
+  })
+
+  it('countMills counts only the faction\'s mills', () => {
+    const entities = new Map<string, BaseEntity>()
+    entities.set('m1', {
+      id: 'm1', type: 'building', buildingType: 'mill', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 500, maxHp: 500,
+      productionQueue: [], researchProgress: {},
+    } as Building)
+    entities.set('m2', {
+      id: 'm2', type: 'building', buildingType: 'mill', faction: 'neutral_ai',
+      position: { x: 9, y: 0, z: 9 }, hp: 500, maxHp: 500,
+      productionQueue: [], researchProgress: {},
+    } as Building)
+    entities.set('tc', {
+      id: 'tc', type: 'building', buildingType: 'towncenter', faction: 'player_1',
+      position: { x: 5, y: 0, z: 5 }, hp: 1500, maxHp: 1500,
+      productionQueue: [], researchProgress: {},
+    } as Building)
+    expect(countMills(entities, 'player_1')).toBe(1)
+    expect(countMills(entities, 'neutral_ai')).toBe(1)
+    expect(countMills(entities, 'player_2')).toBe(0)
+  })
+})
+
+describe('Mill carry capacity in simulation (#61)', () => {
+  /** Peak worker inventory observed across all ticks. */
+  function runAndSampleMax(store: GameStore, seconds: number): number {
+    let max = 0
+    simulate(store, seconds, {
+      onTick: (state) => {
+        for (const e of state.entitiesById.values()) {
+          if (e.type !== 'unit' || (e as Unit).unitType !== 'worker') continue
+          const carried = (e as Unit).inventory.wood + (e as Unit).inventory.gold
+          if (carried > max) max = carried
+        }
+      },
+    })
+    return max
+  }
+
+  it('without a mill, workers never exceed the base capacity of 20', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    const max = runAndSampleMax(store, 30)
+    expect(max).toBeGreaterThan(0) // sanity: gathering happened
+    expect(max).toBeLessThanOrEqual(20)
+  })
+
+  it('with a mill, workers carry past 20 up to 25', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    // (25,25) sits in the generator's forced-grass centre — always placeable.
+    const millId = store.getState().addBuilding({
+      buildingType: 'mill', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
+    })
+    expect(millId, 'mill placement failed').not.toBeNull()
+    const max = runAndSampleMax(store, 30)
+    expect(max).toBeGreaterThan(20) // the mill bonus is measurably in effect
+    expect(max).toBeLessThanOrEqual(25)
   })
 })

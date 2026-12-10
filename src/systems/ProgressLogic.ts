@@ -5,6 +5,7 @@
 // ============================================================
 
 import type { ProductionItem, Unit } from '../types'
+import { MILL_CAPACITY_BONUS } from './ProductionLogic'
 
 /** Bar colors, identical to HPBar.tsx thresholds. */
 export const BAR_COLOR_HIGH = '#4CAF50'
@@ -30,13 +31,17 @@ const clamp01 = (value: number): number => Math.max(0, Math.min(1, value))
 
 /**
  * Inventory fill fraction for a gathering unit:
- * (wood + gold) / maxInventoryCapacity, clamped to [0, 1].
+ * (wood + gold) / effective capacity, clamped to [0, 1].
  * Returns 0 when capacity is not positive.
+ * `millCount` (#61) raises the denominator by MILL_CAPACITY_BONUS per
+ * owned mill so the bar reflects the mill-boosted capacity; 0 keeps the
+ * old behaviour.
  */
-export function gatherProgress(unit: Unit): number {
-  if (unit.maxInventoryCapacity <= 0) return 0
+export function gatherProgress(unit: Unit, millCount = 0): number {
+  const cap = unit.maxInventoryCapacity + MILL_CAPACITY_BONUS * millCount
+  if (cap <= 0) return 0
   const carried = unit.inventory.wood + unit.inventory.gold
-  return clamp01(carried / unit.maxInventoryCapacity)
+  return clamp01(carried / cap)
 }
 
 /**

@@ -6,9 +6,9 @@
 import type { StoreApi } from 'zustand'
 import type { GameState, SliceDeps, WorldHandles } from '../state'
 import { GATHER_RADIUS, findBaseFor, nearestPassableCell } from '../state'
-import type { Building, ResourceNode, Unit } from '../../types'
+import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
 import { advanceUnit } from '../../systems/MovementSystem'
-import { GATHERER_UNITS } from '../../systems/ProductionLogic'
+import { GATHERER_UNITS, countMills, effectiveInventoryCapacity } from '../../systems/ProductionLogic'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
 export interface TickCtx {
   get: StoreApi<GameState>['getState']
@@ -104,6 +104,19 @@ export function gatheringPhase(ctx: TickCtx): void {
   const s = get()
   const techBonuses = techSystem.bonuses()
 
+  // #61: mill capacity bonus — counted once per faction per tick and used
+  // for every capacity check below (gather room, full-inventory return,
+  // depleted-node sweep). Dynamic: a destroyed mill removes the bonus.
+  const millsByFaction = new Map<string, number>()
+  const millCountFor = (faction: string): number => {
+    let n = millsByFaction.get(faction)
+    if (n === undefined) {
+      n = countMills(s.entitiesById, faction as FactionValue)
+      millsByFaction.set(faction, n)
+    }
+    return n
+  }
+
   // #46: route a full-inventory gatherer home to deposit. Shared by the
   // inventory-full branch below and the depleted-node sweep.
   const routeToBase = (u: Unit): void => {
@@ -124,7 +137,7 @@ export function gatheringPhase(ctx: TickCtx): void {
   }
 
   gatheringSystem.tick(s.entitiesById, s.playerResources, (u, res, amt) => {
-    const room = u.maxInventoryCapacity - (u.inventory.wood + u.inventory.gold)
+    const room = effectiveInventoryCapacity(u, millCountFor(u.faction)) - (u.inventory.wood + u.inventory.gold)
     // Tech bonus is per second too (#4), on the same dt basis.
     // #62: economy tech belongs to player_1 only — the AI must not profit.
     const rateBonus = u.faction === 'player_1' ? techBonuses.gatherRateBonus : 0
@@ -142,7 +155,7 @@ export function gatheringPhase(ctx: TickCtx): void {
     if (take <= 0) return
     if (res === 'gold') u.inventory.gold += take
     else u.inventory.wood += take
-    if (u.inventory.wood + u.inventory.gold >= u.maxInventoryCapacity) {
+    if (u.inventory.wood + u.inventory.gold >= effectiveInventoryCapacity(u, millCountFor(u.faction))) {
       routeToBase(u)
     }
   }, dt)
@@ -162,7 +175,7 @@ export function gatheringPhase(ctx: TickCtx): void {
         if (e.type !== 'unit') continue
         const g = e as Unit
         if (g.targetNodeId !== id) continue
-        if (g.inventory.wood + g.inventory.gold >= g.maxInventoryCapacity) {
+        if (g.inventory.wood + g.inventory.gold >= effectiveInventoryCapacity(g, millCountFor(g.faction))) {
           routeToBase(g)
         } else {
           g.action = 'idle'

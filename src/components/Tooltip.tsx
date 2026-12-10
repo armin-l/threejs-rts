@@ -8,6 +8,7 @@ import * as React from 'react'
 import { Html } from '@react-three/drei'
 import { gameStore } from '../store/gameStore'
 import { tooltipFor } from '../systems/TooltipSystem'
+import { countMills } from '../systems/ProductionLogic'
 
 /** #36: takes an entity id and subscribes to the volatile parts of that
  *  entity (hp / action / carried). Entities mutate in place, so this
@@ -26,7 +27,10 @@ export const Tooltip: React.FC<{ entityId: string }> = ({ entityId }) => {
   })
   const entity = gameStore.getState().entitiesById.get(entityId)
   if (!entity) return null
-  const content = tooltipFor(entity)
+  // #61: pass the entity's faction mill count so gatherer tooltips show
+  // the mill-boosted carry capacity.
+  const millCount = countMills(gameStore.getState().entitiesById, entity.faction)
+  const content = tooltipFor(entity, millCount)
   return (
     <Html
       position={[entity.position.x, entity.position.y + 2.5, entity.position.z]}
