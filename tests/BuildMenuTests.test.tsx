@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
-import { renderToString } from 'react-dom/server'
+import { render, cleanup } from '@testing-library/react'
 import {
   BUILDABLE_TYPES,
   BUILD_COST,
@@ -84,21 +84,29 @@ describe('Build menu store wiring', () => {
 })
 
 describe('BuildMenu rendering', () => {
+  // #59: client-side render instead of renderToString — the menu is now
+  // reactive (subscribes to playerResources/buildMode/uiScale); zustand's
+  // useStore serves the store-creation state under SSR, so setState would
+  // be invisible to renderToString.
   it('renders buildable types with human labels and costs (#20)', () => {
     gameStore.setState({ playerResources: { wood: 100, gold: 100 }, buildMode: null })
-    const html = renderToString(<BuildMenu />)
-    expect(html).toContain('rts-build-menu')
-    expect(html).toContain('Build')
-    for (const t of BUILDABLE_TYPES) expect(html).toContain(buildingLabel(t))
+    const { container } = render(<BuildMenu />)
+    expect(container.querySelector('.rts-build-menu')).not.toBeNull()
+    const text = container.textContent ?? ''
+    expect(text).toContain('Build')
+    for (const t of BUILDABLE_TYPES) expect(text).toContain(buildingLabel(t))
     // no raw type keys may leak into the markup (#20)
-    for (const t of BUILDABLE_TYPES) expect(html).not.toContain(`>${t}<`)
+    for (const t of BUILDABLE_TYPES) expect(container.innerHTML).not.toContain(`>${t}<`)
+    cleanup()
   })
 
   it('shows the active placement hint when build mode is armed', () => {
     gameStore.setState({ playerResources: { wood: 100, gold: 100 }, buildMode: 'barracks' })
-    const html = renderToString(<BuildMenu />)
-    expect(html).toContain('Placing')
-    expect(html).toContain(buildingLabel('barracks'))
+    const { container } = render(<BuildMenu />)
+    const text = container.textContent ?? ''
+    expect(text).toContain('Placing')
+    expect(text).toContain(buildingLabel('barracks'))
     gameStore.setState({ buildMode: null })
+    cleanup()
   })
 })

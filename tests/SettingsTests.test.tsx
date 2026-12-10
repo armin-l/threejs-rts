@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
-import { renderToString } from 'react-dom/server'
+import { render, cleanup } from '@testing-library/react'
 import {
   SettingsSystem,
   DEFAULT_SETTINGS,
@@ -256,30 +256,40 @@ describe('Settings wiring in gameStore', () => {
 })
 
 describe('SettingsPanel rendering', () => {
+  // #59: client-side render instead of renderToString — the panel is now
+  // reactive (subscribes to settingsOpen/settings), and zustand's useStore
+  // serves the store-creation state under SSR, so a setState before
+  // renderToString would be invisible. happy-dom provides the DOM; the
+  // queries stay container-scoped to avoid cross-test leakage.
   it('renders nothing when the panel is closed', () => {
     gameStore.setState({ settingsOpen: false })
-    const html = renderToString(<SettingsPanel />)
-    expect(html).toBe('')
+    const { container } = render(<SettingsPanel />)
+    expect(container.innerHTML).toBe('')
+    cleanup()
   })
 
   it('renders graphics, keybinding, and sound sections when open', () => {
     gameStore.setState({ settingsOpen: true })
-    const html = renderToString(<SettingsPanel />)
-    expect(html).toContain('rts-settings-panel')
-    expect(html).toContain('Graphics')
-    expect(html).toContain('Keybindings')
-    expect(html).toContain('Sound')
-    expect(html).toContain('pause')
+    const { container } = render(<SettingsPanel />)
+    expect(container.querySelector('#rts-settings-panel')).not.toBeNull()
+    const text = container.textContent ?? ''
+    expect(text).toContain('Graphics')
+    expect(text).toContain('Keybindings')
+    expect(text).toContain('Sound')
+    expect(text).toContain('pause')
     gameStore.setState({ settingsOpen: false })
+    cleanup()
   })
 
   it('renders the Accessibility section with UI scale and colorblind options', () => {
     gameStore.setState({ settingsOpen: true })
-    const html = renderToString(<SettingsPanel />)
-    expect(html).toContain('Accessibility')
-    expect(html).toContain('UI Scale')
-    expect(html).toContain('Colorblind palette')
+    const { container } = render(<SettingsPanel />)
+    const text = container.textContent ?? ''
+    expect(text).toContain('Accessibility')
+    expect(text).toContain('UI Scale')
+    expect(text).toContain('Colorblind palette')
     gameStore.setState({ settingsOpen: false })
+    cleanup()
   })
 
   it('setAccessibility in the store updates settings and clamps scale', () => {
@@ -293,9 +303,12 @@ describe('SettingsPanel rendering', () => {
   it('flags duplicate keybindings with the conflict style', () => {
     gameStore.setState({ settingsOpen: true })
     gameStore.getState().setKeybinding('save', 'p') // conflicts with pause
-    const html = renderToString(<SettingsPanel />)
-    expect(html).toContain('#b22222')
+    const { container } = render(<SettingsPanel />)
+    const saveInput = container.querySelector('input[aria-label="save keybinding"]')
+    // happy-dom serialises the hex colour verbatim (no rgb() rewrite).
+    expect(saveInput?.getAttribute('style')).toContain('#b22222')
     gameStore.getState().resetSettings()
     gameStore.setState({ settingsOpen: false })
+    cleanup()
   })
 })

@@ -82,10 +82,17 @@ const ACTIONS: BindableAction[] = [
 const UI_SCALE_STEPS = [1.0, 1.25, 1.5, 2.0]
 
 export const SettingsPanel: React.FC = () => {
-  const state = gameStore.getState()
-  if (!state.settingsOpen) return null
+  // #59: reactive subscriptions — this panel used to read getState() once
+  // per render and only re-rendered when App's own subscriptions (wood,
+  // gold, phase…) forced a parent re-render. Opening via ',' therefore
+  // raced the first resource deposit (~35 s) against the 15 s E2E timeout
+  // (gameplay.spec.ts:155/:734 were flaky). Same pattern as the #36
+  // selector refactor; #24's set({...state}) in settingsSlice makes the
+  // settings subscriptions fire on every change.
+  const settingsOpen = gameStore((s) => s.settingsOpen)
+  const settings = gameStore((s) => s.settings.settings)
+  if (!settingsOpen) return null
 
-  const settings = state.settings.settings
   const conflicts = new Set(keybindingConflicts(settings.keybindings))
 
   return (

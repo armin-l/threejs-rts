@@ -56,10 +56,13 @@ const BTN_DISABLED: React.CSSProperties = {
 }
 
 export const BuildMenu: React.FC = () => {
-  const state = gameStore.getState()
-  const resources = state.playerResources
-  const buildMode = state.buildMode
-  const uiScale = state.settings.settings.accessibility.uiScale
+  // #59: reactive subscriptions (was: getState() once per render). Without
+  // them the menu only updated when App re-rendered for unrelated reasons,
+  // so arming build mode never showed "Placing: …" without a coincidental
+  // re-render — gameplay.spec.ts:176 was flaky. Same pattern as #36.
+  const resources = gameStore((s) => s.playerResources)
+  const buildMode = gameStore((s) => s.buildMode)
+  const uiScale = gameStore((s) => s.settings.settings.accessibility.uiScale)
 
   const select = (type: string) => {
     if (!canAfford(resources, type as never)) return
