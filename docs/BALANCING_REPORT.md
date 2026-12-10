@@ -90,7 +90,7 @@ Endgrund 12× TC zerstört, 1× alle Gebäude.
 |-----------|---------|--------|
 | `UNIT_COMBAT_STATS` | warrior 12 dmg / 1.5 rng / 1000 ms · archer 8 / 4.0 / 1500 ms · sapper 20 / 1.5 / 2500 ms (×3 Gebäude) | `src/systems/CombatSystem.ts` |
 | `BUILDING_COMBAT_STATS` (#60) | watchtower 10 dmg / 5.0 rng / 2000 ms · fortress 16 / 4.5 / 3000 ms — nur Units als Ziel | `src/systems/CombatSystem.ts` |
-| `UNIT_COSTS` | worker 50g · warrior 60g · archer 25w+30g (#82: lumberjack entfernt) | `src/systems/ProductionLogic.ts` |
+| `UNIT_COSTS` | worker 50g · warrior 60g · archer 25w/30g · sapper 50w/70g (#63) | `src/systems/ProductionLogic.ts` |
 | `BUILD_COST` | barracks 50w/20g · bow_caserne 40w/30g · mine_fortress 30w/40g · watchtower 20w/20g · fortress 60w/60g · mill 25w/15g | `src/systems/BuildMenuLogic.ts` |
 | `BUILDING_HP` (#13) | towncenter 1500 · fortress 1200 · mine_fortress 900 · barracks 800 · bow_caserne 700 · watchtower 600 · mill 500 | `src/systems/BuildMenuLogic.ts` |
 | `GATHER_RATE` (#4) | worker 2/s — symmetrisch für Holz & Gold (#82: Resource kommt von der Node) | `src/systems/GatheringSystem.ts` |

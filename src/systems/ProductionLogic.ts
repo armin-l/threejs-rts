@@ -17,19 +17,22 @@ export interface ResourceCost {
   gold: number
 }
 
-/** Cost per producible unit type. Unknown types (e.g. sapper) have no
- *  cost entry and therefore cannot be queued. */
+/** Cost per producible unit type. Unknown types have no cost entry
+ *  and therefore cannot be queued. #63: sapper added (fortress unit). */
 export const UNIT_COSTS: Record<string, ResourceCost> = {
   worker: { wood: 0, gold: 50 },
   warrior: { wood: 0, gold: 60 },
   archer: { wood: 25, gold: 30 },
+  sapper: { wood: 50, gold: 70 },
 }
 
-/** Which building produces which unit types (#5: town center added). */
+/** Which building produces which unit types (#5: town center added,
+ *  #63: fortress produces sappers). */
 export const PRODUCIBLE_UNITS: Record<string, string[]> = {
   towncenter: ['worker'],
   barracks: ['warrior'],
   bow_caserne: ['archer'],
+  fortress: ['sapper'],
 }
 
 /** #82: unit types that may auto-assign to resource nodes. Workers are

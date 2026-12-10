@@ -38,8 +38,8 @@ describe('ProductionLogic (pure)', () => {
     expect(canAffordUnit({ wood: 100, gold: 10 }, 'worker')).toBe(false)
     // archer costs wood too
     expect(canAffordUnit({ wood: 0, gold: 1000 }, 'archer')).toBe(false)
-    // unknown unit type is never affordable
-    expect(canAffordUnit(res, 'sapper')).toBe(false)
+    // unknown unit types are never affordable (#63: sapper has a cost now)
+    expect(canAffordUnit(res, 'dragon')).toBe(false)
   })
 
   it('town center produces gatherers (#5, #82: workers gather both resources)', () => {
@@ -94,8 +94,8 @@ describe('queueProduction charges costs (#3)', () => {
     expect(store.getState().playerResources.gold).toBe(200)
   })
 
-  it('refuses unit types with no cost entry (e.g. sapper)', () => {
-    expect(store.getState().queueProduction(tc().id, 'sapper')).toBe(false)
+  it('refuses unit types with no cost entry (unknown type)', () => {
+    expect(store.getState().queueProduction(tc().id, 'dragon')).toBe(false)
     expect(store.getState().playerResources.gold).toBe(200)
   })
 })
@@ -134,6 +134,69 @@ describe('economy recovers after total gatherer loss (#5)', () => {
     simulate(store, 28)
     // First deposit cycle completed: income resumed
     expect(store.getState().playerResources.gold).toBeGreaterThan(150)
+  })
+})
+
+// ------------------------------------------------------------
+// #63: sapper is producible — the fortress builds it
+// ------------------------------------------------------------
+
+describe('Sapper production via fortress (#63)', () => {
+  it('fortress produces sapper exclusively; no other building can', () => {
+    expect(UNIT_COSTS.sapper).toEqual({ wood: 50, gold: 70 })
+    expect(canProduce('fortress', 'sapper')).toBe(true)
+    expect(canProduce('fortress', 'worker')).toBe(false)
+    expect(canProduce('fortress', 'warrior')).toBe(false)
+    expect(canProduce('barracks', 'sapper')).toBe(false)
+    expect(canProduce('towncenter', 'sapper')).toBe(false)
+  })
+
+  it('queueing a sapper at the fortress charges the cost', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    const fortressId = store.getState().addBuilding({
+      buildingType: 'fortress', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
+    })
+    expect(fortressId, 'fortress placement failed').not.toBeNull()
+    store.getState().gatherWood(100)
+    store.getState().gatherGold(100)
+
+    expect(store.getState().queueProduction(fortressId!, 'sapper')).toBe(true)
+    expect(store.getState().playerResources).toEqual({ wood: 50, gold: 30 })
+    const fortress = store.getState().entitiesById.get(fortressId!) as Building
+    expect(fortress.productionQueue.map((q) => q.unitTypeId)).toContain('sapper')
+
+    // Town center still refuses sappers even when affordable.
+    const tc = findEntity<Building>(store, (e) => e.type === 'building' && e.buildingType === 'towncenter')
+    expect(store.getState().queueProduction(tc.id, 'sapper')).toBe(false)
+  })
+
+  it('refuses a sapper the player cannot afford (no side effects)', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    const fortressId = store.getState().addBuilding({
+      buildingType: 'fortress', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
+    })!
+    expect(store.getState().queueProduction(fortressId, 'sapper')).toBe(false)
+    expect(store.getState().playerResources).toEqual({ wood: 0, gold: 0 })
+    const fortress = store.getState().entitiesById.get(fortressId) as Building
+    expect(fortress.productionQueue).toHaveLength(0)
+  })
+
+  it('a queued sapper spawns through the production phase', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    const fortressId = store.getState().addBuilding({
+      buildingType: 'fortress', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
+    })!
+    store.getState().gatherWood(100)
+    store.getState().gatherGold(100)
+    expect(store.getState().queueProduction(fortressId, 'sapper', 5)).toBe(true)
+    simulate(store, 8)
+    const sapper = [...store.getState().entitiesById.values()].find(
+      (e) => e.type === 'unit' && (e as Unit).unitType === 'sapper' && (e as Unit).faction === 'player_1',
+    )
+    expect(sapper, 'sapper never spawned').toBeDefined()
   })
 })
 

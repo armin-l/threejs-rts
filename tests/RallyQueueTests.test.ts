@@ -24,7 +24,7 @@ describe('refundForUnit (pure, #10)', () => {
     expect(QUEUE_CANCEL_REFUND_RATE).toBe(0.5)
     expect(refundForUnit('worker')).toEqual({ wood: 0, gold: 25 }) // 50g -> 25g
     expect(refundForUnit('archer')).toEqual({ wood: 12, gold: 15 }) // 25w/30g -> 12w/15g
-    expect(refundForUnit('sapper')).toEqual({ wood: 0, gold: 0 }) // not in UNIT_COSTS
+    expect(refundForUnit('sapper')).toEqual({ wood: 25, gold: 35 }) // 50w/70g -> 25w/35g (#63: sapper has a cost now)
   })
 })
 
