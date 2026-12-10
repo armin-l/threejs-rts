@@ -12,8 +12,9 @@
 //   1. PAUSIEREN, dann Duell anordnen — die Baseline entsteht ohne
 //      jeden Treffer, deterministisch.
 //   2. Ent pausieren; der Flash-Eintrag erscheint mit dem ersten
-//      Treffer und lebt genau einen Tick (~220 ms real) — Polling
-//      25 ms findet ihn sicher.
+//      Treffer und lebt genau einen Tick (~220 ms real) — ein
+//      page-seitiger Store-Subscriber (kein Polling) findet ihn
+//      synchron beim set() und kann das Fenster nie verpassen.
 //   3. Sofort wieder PAUSIEREN: die Sim-Zeit friert ein, der Flash
 //      bleibt mit Intensität 1.0 stehen (matchElapsed läuft nicht
 //      weiter) — der Screenshot zeigt ihn garantiert.
@@ -46,7 +47,12 @@ interface StateLike {
   setGraphics: (patch: Record<string, unknown>) => void;
 }
 
-type StoreBridge = { store: { getState: () => StateLike } };
+type StoreBridge = {
+  store: {
+    getState: () => StateLike;
+    subscribe: (fn: (s: StateLike) => void) => () => void;
+  };
+};
 type ProjectBridge = { project: (x: number, y: number, z: number) => { x: number; y: number } };
 
 /** Decode the PNG screenshot in-page; return the mean brightness
@@ -121,6 +127,19 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   });
   expect(ids.ordered, 'attackUnit must accept the enemy duel').toBe(true);
 
+  // Race-free flash observer: the entry lives exactly one tick, and a
+  // blocked main thread (software rendering) can starve 25 ms polling
+  // across the whole window — that was the CI flake. The subscriber
+  // fires synchronously inside set(), so it can never miss the entry.
+  await page.evaluate((id) => {
+    const w = window as unknown as { __rts: StoreBridge; __flashSeen: boolean };
+    w.__flashSeen = false;
+    w.__rts.store.subscribe((s) => {
+      if (s.unitFlashes[id] !== undefined) w.__flashSeen = true;
+    });
+    if (w.__rts.store.getState().unitFlashes[id] !== undefined) w.__flashSeen = true;
+  }, ids.dummy);
+
   const defPt = await page.evaluate((id) => {
     const b = (window as unknown as { __rts: StoreBridge & ProjectBridge }).__rts;
     const u = b.store.getState().entitiesById.get(id)!;
@@ -131,15 +150,14 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   const base = await meanBrightness(page, await page.screenshot(), defPt, 22);
   await page.screenshot({ path: testInfo.outputPath('hit-feedback-before.png') });
 
-  // 2) Resume: the first hit lands on the first tick; the flash entry
-  //    lives exactly one tick (~220 ms real at software-renderer fps).
+  // 2) Resume: the first hit lands on the first tick; the observer
+  //    installed above records the flash synchronously — no polling
+  //    window to miss.
   await page.keyboard.press('p');
   await waitPhase(page, 'playing');
-  await page.waitForFunction(
-    (id) => (window as unknown as { __rts: StoreBridge }).__rts.store.getState().unitFlashes[id] !== undefined,
-    ids.dummy,
-    { timeout: 30_000, polling: 25 },
-  );
+  await page.waitForFunction(() => (window as unknown as { __flashSeen: boolean }).__flashSeen, {
+    timeout: 30_000,
+  });
 
   // 3) Freeze again: sim time stops, the flash keeps intensity 1.0 and the
   //    next rendered frames show it — deterministic screenshot.
