@@ -97,31 +97,80 @@ export function autoGatherPhase(ctx: TickCtx): void {
 }
 
 export function gatheringPhase(ctx: TickCtx): void {
-  const { get, dt } = ctx
+  const { get, set, dt } = ctx
   const { basePathfinder, gatheringSystem, techSystem } = ctx.deps
   // 2) Gathering: accumulate into the unit's inventory; when full, return to base
   const s = get()
+  const techBonuses = techSystem.bonuses()
+
+  // #46: route a full-inventory gatherer home to deposit. Shared by the
+  // inventory-full branch below and the depleted-node sweep.
+  const routeToBase = (u: Unit): void => {
+    const base = (u.baseId ? (s.entitiesById.get(u.baseId) as Building | undefined) : undefined) ?? findBaseFor(u.faction, s.entitiesById)
+    if (base) {
+      const approach = nearestPassableCell(basePathfinder, base.position) ?? base.position
+      u.target = { ...approach }
+      u.path = basePathfinder.findPath(u.position, approach)
+      u.action = 'returning'
+    } else {
+      // No base to return to — credit the whole inventory directly so the
+      // resources are not lost (the old code credited only the last tick's
+      // take and left the unit stuck with a full inventory).
+      get().gatherGold(u.inventory.gold)
+      get().gatherWood(u.inventory.wood)
+      u.inventory = { wood: 0, gold: 0 }
+    }
+  }
+
   gatheringSystem.tick(s.entitiesById, s.playerResources, (u, res, amt) => {
     const room = u.maxInventoryCapacity - (u.inventory.wood + u.inventory.gold)
     // Tech bonus is per second too (#4), on the same dt basis.
-    const take = Math.min(amt + techSystem.bonuses().gatherRateBonus * dt, room)
+    let take = Math.min(amt + techBonuses.gatherRateBonus * dt, room)
+    // #46: a node can only give what it still holds — the take is capped by
+    // the node's remaining amount, so gathering never creates phantom
+    // resources, and the node drains by exactly what came out of it.
+    const node = u.targetNodeId ? s.entitiesById.get(u.targetNodeId) : undefined
+    if (node && node.type === 'resource_node') {
+      const rn = node as ResourceNode
+      take = Math.min(take, Math.max(0, rn.amount))
+      if (take <= 0) return
+      rn.amount = Math.max(0, rn.amount - take)
+    }
     if (take <= 0) return
     if (res === 'gold') u.inventory.gold += take
     else u.inventory.wood += take
     if (u.inventory.wood + u.inventory.gold >= u.maxInventoryCapacity) {
-      const base = (u.baseId ? (s.entitiesById.get(u.baseId) as Building | undefined) : undefined) ?? findBaseFor(u.faction, s.entitiesById)
-      if (base) {
-        const approach = nearestPassableCell(basePathfinder, base.position) ?? base.position
-        u.target = { ...approach }
-        u.path = basePathfinder.findPath(u.position, approach)
-        u.action = 'returning'
-      } else {
-        // No base to return to — credit resources directly
-        if (res === 'gold') get().gatherGold(take)
-        else get().gatherWood(take)
-      }
+      routeToBase(u)
     }
   }, dt)
+
+  // #46: sweep nodes that hit zero this tick. A depleted node leaves the
+  // world (entityVersion bump -> the renderer unmounts it); gatherers
+  // attached to it are released — full ones head home to deposit, empty
+  // ones go idle so the #5 auto-gather pass can pick a fresh node.
+  const depleted: string[] = []
+  for (const e of s.entitiesById.values()) {
+    if (e.type === 'resource_node' && (e as ResourceNode).amount <= 0) depleted.push(e.id)
+  }
+  for (const id of depleted) {
+    set((state) => {
+      state.entitiesById.delete(id)
+      for (const e of state.entitiesById.values()) {
+        if (e.type !== 'unit') continue
+        const g = e as Unit
+        if (g.targetNodeId !== id) continue
+        if (g.inventory.wood + g.inventory.gold >= g.maxInventoryCapacity) {
+          routeToBase(g)
+        } else {
+          g.action = 'idle'
+          g.targetNodeId = undefined
+          g.target = null
+          g.path = []
+        }
+      }
+      return { ...state, entityVersion: state.entityVersion + 1 } // #36
+    })
+  }
 }
 
 export function techPhase(ctx: TickCtx): void {

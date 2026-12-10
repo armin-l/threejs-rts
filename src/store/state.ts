@@ -60,6 +60,7 @@ export const BUILD_ACTION_TYPES: Record<string, BuildingTypeValue> = {
 export const MAX_INVENTORY_CAPACITY = 20  // total items before returning home
 export const MOVE_SPEED = 10              // world units per second
 export const GATHER_RADIUS = 2            // distance threshold considered "at node"
+export const DEFAULT_NODE_AMOUNT = 100    // #46: starting reserves of a fresh resource node
 
 // ---- Helper ------------------------------------------------------
 

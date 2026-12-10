@@ -3,7 +3,7 @@
  * Extracted verbatim from the former gameStore god object; behaviour unchanged.
  */
 import type { GameState, SliceCreator, SliceDeps } from '../state'
-import { defaultInventory, MAX_INVENTORY_CAPACITY, MOVE_SPEED, uid } from '../state'
+import { defaultInventory, DEFAULT_NODE_AMOUNT, MAX_INVENTORY_CAPACITY, MOVE_SPEED, uid } from '../state'
 import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
 import { BUILDING_HP } from '../../systems/BuildMenuLogic'
 
@@ -80,11 +80,16 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
 
     addResourceNode(opts) {
       const id = uid()
+      // #46: nodes carry finite reserves (maxAmount feeds the renderer's
+      // depletion scale); the gathering pass drains `amount` and removes
+      // the node once it hits zero.
+      const amount = opts.amount ?? DEFAULT_NODE_AMOUNT
       const node: ResourceNode = {
         id,
         type: 'resource_node',
         resourceType: opts.resourceType,
-        amount: opts.amount ?? 100,
+        amount,
+        maxAmount: amount,
         position: { ...opts.position },
         faction: 'neutral_ai',
         hp: 1,

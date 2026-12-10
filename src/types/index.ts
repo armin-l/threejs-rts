@@ -56,6 +56,9 @@ export interface ResourceNode extends BaseEntity {
   type: 'resource_node'
   resourceType: 'gold' | 'wood'
   amount: number
+  /** #46: reserves the node started with — the renderer scales the mesh
+   *  by amount/maxAmount (100 % → 30 %). Optional for backwards compat. */
+  maxAmount?: number
   ratePerSecond: number
 }
 

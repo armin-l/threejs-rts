@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import * as THREE from 'three';
 import { Canvas, useThree, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { gameStore } from './store/gameStore';
+import { DEFAULT_NODE_AMOUNT } from './store/state';
 import { UnitEntity } from './components/UnitEntity';
 import { BoxSelectController, BoxSelectOverlay, consumeClickSuppression } from './components/BoxSelect';
 import { SelectionRing } from './components/SelectionRing';
@@ -401,6 +402,56 @@ const BuildingsLayer = React.memo(function BuildingsLayer({
   );
 });
 
+// ============================================================
+// #46: one resource node — mesh from ResourceVisuals, scaled by
+// its remaining amount (100 % → 30 %). The amount is read by a
+// per-frame useFrame driver (same pattern as LiveUnit): draining
+// a node never re-renders React; the roster subscription in
+// NodesLayer below only fires when a node appears/disappears.
+// ============================================================
+const NODE_MIN_SCALE = 0.3;
+
+const LiveResourceNode = React.memo(function LiveResourceNode({
+  id,
+  resourceType,
+  onHoverUnit,
+}: {
+  id: string;
+  resourceType: 'gold' | 'wood';
+  onHoverUnit: (hovered: boolean, id: string) => void;
+}) {
+  const groupRef = React.useRef<THREE.Group>(null);
+  const init = gameStore.getState().entitiesById.get(id) as ResourceNodeEntity | undefined;
+  const handleHover = React.useCallback((h: boolean) => onHoverUnit(h, id), [onHoverUnit, id]);
+  const handleContext = React.useCallback(() => {
+    gameStore.getState().rightClickCommand({ kind: 'entity', id });
+  }, [id]);
+
+  useFrame(() => {
+    const g = groupRef.current;
+    if (!g) return;
+    const e = gameStore.getState().entitiesById.get(id);
+    if (!e || e.type !== 'resource_node') return;
+    const node = e as ResourceNodeEntity;
+    const max = node.maxAmount && node.maxAmount > 0 ? node.maxAmount : DEFAULT_NODE_AMOUNT;
+    const frac = Math.min(Math.max(node.amount / max, 0), 1);
+    const scale = NODE_MIN_SCALE + (1 - NODE_MIN_SCALE) * frac;
+    if (Number.isFinite(scale)) g.scale.setScalar(scale);
+  });
+
+  if (!init) return null;
+  return (
+    <group ref={groupRef} position={[init.position.x, 0, init.position.z]}>
+      <ResourceNode
+        position={ORIGIN}
+        resourceType={resourceType}
+        onHover={handleHover}
+        onContextMenu={handleContext}
+      />
+    </group>
+  );
+});
+
 /** All resource nodes — static; re-mount only on roster changes. */
 const NodesLayer = React.memo(function NodesLayer({
   onHoverUnit,
@@ -408,6 +459,8 @@ const NodesLayer = React.memo(function NodesLayer({
   onHoverUnit: (hovered: boolean, id: string) => void;
 }) {
   // #36: version subscription = re-render trigger, see UnitsLayer.
+  // #46: depletion shrinks nodes via the per-frame driver inside
+  // LiveResourceNode — no re-render needed for amount changes.
   gameStore((s) => s.entityVersion);
   const nodes: ResourceNodeEntity[] = [];
   for (const e of gameStore.getState().entitiesById.values()) {
@@ -417,12 +470,11 @@ const NodesLayer = React.memo(function NodesLayer({
   return (
     <>
       {nodes.map((r) => (
-        <ResourceNode
+        <LiveResourceNode
           key={r.id}
-          position={[r.position.x, 0, r.position.z]}
+          id={r.id}
           resourceType={r.resourceType}
-          onHover={(h) => onHoverUnit(h, r.id)}
-          onContextMenu={() => gameStore.getState().rightClickCommand({ kind: 'entity', id: r.id })}
+          onHoverUnit={onHoverUnit}
         />
       ))}
     </>
