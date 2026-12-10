@@ -12,7 +12,8 @@ import { ResourceNode } from './components/ResourceNode';
 import { HUDOverlaySimple, GameOverBanner } from './components/HUDOverlay';
 import { Minimap } from './components/Minimap';
 import { MainMenu } from './components/MainMenu';
-import { HPBar } from './components/HPBar';
+import { ConstructionBar, HPBar } from './components/HPBar';
+import { constructionProgress } from './systems/BuildMenuLogic';
 import { TerrainTiles } from './components/TerrainTiles';
 import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
@@ -331,6 +332,14 @@ const LiveBuilding = React.memo(function LiveBuilding({
   onHoverUnit,
 }: LiveBuildingProps) {
   const hp = gameStore((s) => s.entitiesById.get(id)?.hp ?? -1);
+  // #64: construction progress for sites — null when the building is done
+  // (or gone), so finished buildings render no progress bar.
+  const construction = gameStore((s) => {
+    const e = s.entitiesById.get(id);
+    if (!e || e.type !== 'building') return null;
+    const b = e as Building;
+    return b.state === 'site' ? constructionProgress(b) : null;
+  });
   const handleHover = React.useCallback((h: boolean) => onHoverUnit(h, id), [onHoverUnit, id]);
   const handleClick = React.useCallback(() => {
     gameStore.getState().selectBuilding(id);
@@ -354,6 +363,10 @@ const LiveBuilding = React.memo(function LiveBuilding({
         onHover={handleHover}
       />
       {showHPBars && <HPBar position={[init.position.x, 1, init.position.z]} hp={hp} maxHp={init.maxHp} lift={2.2} />}
+      {/* #64: construction progress over rising sites */}
+      {showHPBars && construction !== null && (
+        <ConstructionBar position={[init.position.x, 1, init.position.z]} progress={construction} lift={2.9} />
+      )}
       {/* #10: rally point marker of the selected building */}
       {selected && rallyPoint && (
         <SelectionRing

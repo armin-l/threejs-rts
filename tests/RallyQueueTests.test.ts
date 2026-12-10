@@ -125,6 +125,7 @@ describe('Queue cancel (#10)', () => {
       buildingType: 'bow_caserne',
       position: { x: 36, y: 0, z: 24 },
       faction: 'player_1',
+      instant: true, // #64: this test is about queue refunds, not construction
     })
     expect(caserne).toBeTruthy()
     store.getState().gatherGold(500)

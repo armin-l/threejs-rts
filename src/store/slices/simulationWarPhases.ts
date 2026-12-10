@@ -153,6 +153,24 @@ export function aiPhase(ctx: TickCtx): void {
   }
 }
 
+export function constructionPhase(ctx: TickCtx): void {
+  const { get, dt } = ctx
+  // #64: advance construction sites — drain buildRemaining by the sim dt;
+  // on completion the building goes to full HP. Sites are attacked like
+  // any building (combatPhase) but stay non-functional until finished.
+  for (const e of Array.from(get().entitiesById.values())) {
+    if (e.type !== 'building') continue
+    const b = e as Building
+    if (b.state !== 'site') continue
+    b.buildRemaining = (b.buildRemaining ?? 0) - dt
+    if (b.buildRemaining <= 0) {
+      b.state = 'done'
+      b.buildRemaining = 0
+      b.hp = b.maxHp
+    }
+  }
+}
+
 export function productionPhase(ctx: TickCtx): void {
   const { get, dt } = ctx
   const { matchLogSystem, basePathfinder } = ctx.deps
@@ -160,6 +178,9 @@ export function productionPhase(ctx: TickCtx): void {
   for (const e of Array.from(get().entitiesById.values())) {
     if (e.type !== 'building') continue
     const b = e as Building
+    // #64: construction sites don't train — the gate covers the AI's
+    // direct queue pushes as well (queueProduction refuses sites too).
+    if (b.state === 'site') continue
     if (b.productionQueue.length === 0) continue
     for (const item of b.productionQueue) {
       item.elapsedSeconds += dt

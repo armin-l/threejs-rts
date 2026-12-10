@@ -39,3 +39,33 @@ export const HPBar: React.FC<IHPBarProps> = ({ position, hp, maxHp, lift = 1.2 }
 };
 
 export default HPBar;
+
+interface IConstructionBarProps {
+  position: [number, number, number];
+  /** Construction fraction 0..1 (BuildMenuLogic.constructionProgress). */
+  progress: number;
+  /** Vertical offset above the entity for the bar */
+  lift?: number;
+}
+
+/** #64: floating construction-progress bar shown over a site. */
+export const ConstructionBar: React.FC<IConstructionBarProps> = ({ position, progress, lift = 1.2 }) => {
+  const pct = Math.max(0, Math.min(1, progress));
+  return (
+    <Html position={[position[0], position[1] + lift, position[2]]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
+      <div data-testid="rts-construction-bar" style={{
+        width: '34px', height: '5px',
+        background: 'rgba(0,0,0,0.55)',
+        borderRadius: '3px',
+        overflow: 'hidden',
+        pointerEvents: 'none',
+      }}>
+        <div style={{
+          width: `${pct * 100}%`, height: '100%',
+          background: '#6ec6ff',
+          borderRadius: '3px',
+        }} />
+      </div>
+    </Html>
+  );
+};

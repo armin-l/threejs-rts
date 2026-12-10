@@ -49,6 +49,12 @@ export interface Building extends BaseEntity {
   buildingType: BuildingTypeValue
   productionQueue: ProductionItem[]
   researchProgress: Record<string, number>
+  /** #64: construction state — 'site' = under construction (attackable,
+   *  not functional), 'done' = finished. Undefined counts as 'done' so
+   *  hand-built fixtures and test entities stay complete buildings. */
+  state?: 'site' | 'done'
+  /** #64: seconds of construction left (only meaningful while 'site'). */
+  buildRemaining?: number
 }
 
 /** Resource node as used by gameStore */

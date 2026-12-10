@@ -5,7 +5,7 @@
 // affordability check. Rendering lives in components/BuildMenu.tsx.
 // ============================================================
 
-import type { BuildingTypeValue, Resources, Vector3 } from '../types'
+import type { Building, BuildingTypeValue, Resources, Vector3 } from '../types'
 
 /** Building types the player can place from scratch.
  *  Towncenter is the starting HQ and is NOT buildable. */
@@ -50,6 +50,39 @@ export function canAfford(resources: Resources, type: BuildingTypeValue): boolea
 /** True if `type` is placeable from the build menu. */
 export function isBuildable(type: BuildingTypeValue): boolean {
   return BUILDABLE_TYPES.includes(type)
+}
+
+// ------------------------------------------------------------
+// #64: construction — buildings are placed as a site (Baustelle)
+// and finish after BUILD_SECONDS of sim time. While a site: 25 % HP
+// (attackable, counter-play), no production/mill/base function.
+// ------------------------------------------------------------
+
+/** Construction time per building type, in sim seconds. */
+export const BUILD_SECONDS: Record<BuildingTypeValue, number> = {
+  mill:          10,
+  watchtower:    10,
+  barracks:      15,
+  bow_caserne:   15,
+  fortress:      20,
+  mine_fortress: 20,
+  towncenter:    30,
+}
+
+/** A site starts at this fraction of the building's max HP. */
+export const SITE_HP_FRACTION = 0.25
+
+/** Cancelling a site refunds this fraction of the build cost
+ *  (same pattern as QUEUE_CANCEL_REFUND_RATE for units). */
+export const CONSTRUCTION_CANCEL_REFUND_RATE = 0.5
+
+/** Construction fraction 0..1 for a building; 1 for finished ones. */
+export function constructionProgress(b: Building): number {
+  if (b.state !== 'site') return 1
+  const total = BUILD_SECONDS[b.buildingType] ?? 0
+  if (total <= 0) return 1
+  const remaining = b.buildRemaining ?? total
+  return Math.min(1, Math.max(0, 1 - remaining / total))
 }
 
 // ------------------------------------------------------------

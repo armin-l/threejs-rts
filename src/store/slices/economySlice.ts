@@ -56,6 +56,8 @@ export const createEconomySlice = (deps: SliceDeps): SliceCreator<EconomySlice> 
       // #3: production costs resources — charged when queued, refused
       // (with no side effects) when the building cannot make the unit
       // or the player cannot afford it.
+      // #64: a construction site can't train anything until it's done.
+      if (building.state === 'site') return false
       if (!canProduce(building.buildingType, unitTypeId)) return false
       if (!canAffordUnit(get().playerResources, unitTypeId)) return false
       const cost = unitCost(unitTypeId)!

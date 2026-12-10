@@ -65,11 +65,13 @@ export const QUEUE_CANCEL_REFUND_RATE = 0.5
  *  the mill takes the bonus away again. */
 export const MILL_CAPACITY_BONUS = 5
 
-/** #61: count the faction's mills in the entity map. */
+/** #61: count the faction's mills in the entity map.
+ *  #64: construction-site mills don't count — the bonus only applies
+ *  once the mill is finished. */
 export function countMills(entities: Map<string, BaseEntity>, faction: FactionValue): number {
   let n = 0
   for (const e of entities.values()) {
-    if (e.type === 'building' && e.faction === faction && (e as Building).buildingType === 'mill') n++
+    if (e.type === 'building' && e.faction === faction && (e as Building).buildingType === 'mill' && (e as Building).state !== 'site') n++
   }
   return n
 }

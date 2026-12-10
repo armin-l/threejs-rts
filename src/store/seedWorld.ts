@@ -16,7 +16,7 @@ interface TerrainLike { snapshot(): { passable: boolean }[][] }
 export interface SeedWorldState {
   entitiesById: Map<string, BaseEntity>
   terrain: TerrainLike
-  addBuilding(opts: { buildingType: BuildingTypeValue; position: Vector3; faction?: FactionValue }): string | null
+  addBuilding(opts: { buildingType: BuildingTypeValue; position: Vector3; faction?: FactionValue; instant?: boolean }): string | null
   addResourceNode(opts: { position: Vector3; resourceType: 'gold' | 'wood'; amount?: number }): string
   addUnit(opts?: Partial<Unit>): string
   moveUnit(unitId: string, target: Vector3, targetNodeId?: string): void
@@ -75,8 +75,10 @@ function findPassableCellNear(
 /** Seed the initial match world into the given (store) state.
  *  Call exactly once per match — from module setup AND from resetMatch(). */
 export function seedWorld(store: SeedWorldState): void {
-  store.addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 } })
-  store.addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 } })
+  // #64: starting bases are pre-built (instant) — no ghost-building
+  // window when a match loads.
+  store.addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 }, instant: true })
+  store.addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 }, instant: true })
 
   const goldNode = store.addResourceNode({ position: { x: 12, y: 0, z: 28 }, resourceType: 'gold' })
   const woodNode = store.addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
@@ -95,10 +97,10 @@ export function seedWorld(store: SeedWorldState): void {
   // the player victorious, and AISystem would have nothing to produce from.
   const aiTcSpot = findFarPassableCell(store.terrain, 16, 16)
   if (aiTcSpot) {
-    store.addBuilding({ buildingType: 'towncenter', position: aiTcSpot, faction: 'neutral_ai' })
+    store.addBuilding({ buildingType: 'towncenter', position: aiTcSpot, faction: 'neutral_ai', instant: true })
     const aiBarracksSpot = findPassableCellNear(store.terrain, aiTcSpot.x, aiTcSpot.z, 2, 6)
     if (aiBarracksSpot) {
-      store.addBuilding({ buildingType: 'barracks', position: aiBarracksSpot, faction: 'neutral_ai' })
+      store.addBuilding({ buildingType: 'barracks', position: aiBarracksSpot, faction: 'neutral_ai', instant: true })
     }
   }
 }

@@ -96,8 +96,9 @@ function farthestPassableCell(
  */
 export function seedSimWorld(store: GameStore): void {
   const s = () => store.getState()
-  s().addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 } })
-  s().addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 } })
+  // #64: starting bases are pre-built (instant), like seedWorld.
+  s().addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 }, instant: true })
+  s().addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 }, instant: true })
   const goldNode = s().addResourceNode({ position: { x: 12, y: 0, z: 28 }, resourceType: 'gold' })
   const woodNode = s().addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
 
@@ -110,7 +111,7 @@ export function seedSimWorld(store: GameStore): void {
 
   const aiSpot = farthestPassableCell(s().terrain, 16, 16)
   if (aiSpot) {
-    s().addBuilding({ buildingType: 'towncenter', position: aiSpot, faction: 'neutral_ai' })
+    s().addBuilding({ buildingType: 'towncenter', position: aiSpot, faction: 'neutral_ai', instant: true })
   }
 }
 

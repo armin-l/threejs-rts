@@ -70,14 +70,19 @@ export function uid(): string { return `entity_${++nextEntityIndex}_${Date.now()
 
 /** Find a home base (town center preferred) for a faction */
 export function findBaseFor(faction: FactionValue, entities: Map<string, BaseEntity>): Building | null {
-  let fallback: Building | null = null
+  // #64: sites don't function as a base — a finished building is always
+  // preferred; a site is only a last resort so workers still have a
+  // deposit target while an expansion TC is rising.
+  let anyDone: Building | null = null
+  let anySite: Building | null = null
   for (const e of entities.values()) {
     if (e.type !== 'building' || e.faction !== faction) continue
     const b = e as Building
-    if (b.buildingType === 'towncenter') return b
-    fallback = fallback ?? b
+    if (b.buildingType === 'towncenter' && b.state !== 'site') return b
+    if (b.state === 'site') anySite = anySite ?? b
+    else anyDone = anyDone ?? b
   }
-  return fallback
+  return anyDone ?? anySite
 }
 
 /** Nearest passable cell adjacent to a (blocked) building cell */
@@ -138,7 +143,7 @@ export interface GameState {
   /* ===== MUTATORS (actions) ====================================== */
 
   addUnit: (opts?: Partial<Unit>) => string
-  addBuilding: (opts: { buildingType: BuildingTypeValue; position: Vector3; faction?: FactionValue }) => string | null
+  addBuilding: (opts: { buildingType: BuildingTypeValue; position: Vector3; faction?: FactionValue; instant?: boolean }) => string | null
   addResourceNode: (opts: { position: Vector3; resourceType: 'gold' | 'wood'; amount?: number }) => string
   removeUnit: (id: string) => void
   updatePosition: (unitId: string, pos: Vector3) => void
@@ -221,6 +226,8 @@ export interface GameState {
   rallyMode: string | null
   setBuildMode: (type: BuildingTypeValue | null) => void
   placeBuilding: (type: BuildingTypeValue, position: Vector3) => string | null
+  /** #64: cancel a player construction site; refunds half the build cost */
+  cancelConstruction: (buildingId: string) => boolean
   /** #21: build ghost — hovered cell + validity verdict (null = no ghost) */
   buildGhost: { cell: Vector3; ok: boolean; reason: PlacementReason | null } | null
   /** #21: last rejected placement attempt — drives the red flash */

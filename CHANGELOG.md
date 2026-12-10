@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Construction sites (#64, DEC-013): freshly placed buildings are now construction sites — 25 % HP (attackable counter-play), no production, no mill bonus, no base function — and rise to full HP after per-type `BUILD_SECONDS` (10–30 sim seconds). Sites show a blue construction bar + tooltip countdown; the spawn panel offers cancel with 50 % refund; starting bases are seeded pre-built (`instant: true`). Covered by a new `ConstructionTests` suite (13 tests).
 - Playwright E2E suite: **13 specs / 41 tests** (`gameplay`, `menu`, `minimap`, `gameover`, `camera`, `ghost`, `layout`, `labels`, `building-silhouettes`, `faction-colors`, `hit-feedback`, `resource-visuals`, `unit-silhouettes`) with a `window.__rts` test bridge (store access + world→screen projection). Run locally with `npm run test:e2e`; CI runs it in the `e2e` job.
 - Accessibility: UI scaling up to 200% (Settings → Accessibility → UI Scale: 100/125/150/200%), applied to all DOM overlays (HUD, Build menu, Settings panel, Match log panel) via CSS zoom so layout and pointer hit-testing stay correct.
 - Accessibility: colorblind-safe status bar palette (Okabe-Ito: blue/orange/vermillion) for HP bars and gathering progress bars, toggleable in Settings → Accessibility.

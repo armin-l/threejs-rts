@@ -15,6 +15,7 @@ import {
   effectiveInventoryCapacity,
 } from '../src/systems/ProductionLogic'
 import { createGameStore } from '../src/store/gameStore'
+import { BUILD_SECONDS } from '../src/systems/BuildMenuLogic'
 import { seedSimWorld, findEntity, simulate, type GameStore } from './helpers/simClock'
 import type { BaseEntity, Building, Unit } from '../src/types'
 
@@ -158,11 +159,14 @@ describe('Sapper production via fortress (#63)', () => {
       buildingType: 'fortress', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
     })
     expect(fortressId, 'fortress placement failed').not.toBeNull()
+    // #64: the fortress rises first — a site cannot train anything.
+    simulate(store, BUILD_SECONDS.fortress + 1)
+    const before = { ...store.getState().playerResources }
     store.getState().gatherWood(100)
     store.getState().gatherGold(100)
 
     expect(store.getState().queueProduction(fortressId!, 'sapper')).toBe(true)
-    expect(store.getState().playerResources).toEqual({ wood: 50, gold: 30 })
+    expect(store.getState().playerResources).toEqual({ wood: before.wood + 100 - 50, gold: before.gold + 100 - 70 })
     const fortress = store.getState().entitiesById.get(fortressId!) as Building
     expect(fortress.productionQueue.map((q) => q.unitTypeId)).toContain('sapper')
 
@@ -177,6 +181,10 @@ describe('Sapper production via fortress (#63)', () => {
     const fortressId = store.getState().addBuilding({
       buildingType: 'fortress', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
     })!
+    // #64: finish construction so the refusal under test is the
+    // affordability path, not the site gate.
+    simulate(store, BUILD_SECONDS.fortress + 1)
+    store.setState({ playerResources: { wood: 0, gold: 0 } })
     expect(store.getState().queueProduction(fortressId, 'sapper')).toBe(false)
     expect(store.getState().playerResources).toEqual({ wood: 0, gold: 0 })
     const fortress = store.getState().entitiesById.get(fortressId) as Building
@@ -189,6 +197,8 @@ describe('Sapper production via fortress (#63)', () => {
     const fortressId = store.getState().addBuilding({
       buildingType: 'fortress', faction: 'player_1', position: { x: 25, y: 0, z: 25 },
     })!
+    // #64: construction first, then queue + spawn.
+    simulate(store, BUILD_SECONDS.fortress + 1)
     store.getState().gatherWood(100)
     store.getState().gatherGold(100)
     expect(store.getState().queueProduction(fortressId, 'sapper', 5)).toBe(true)

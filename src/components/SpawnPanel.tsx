@@ -51,12 +51,46 @@ export const SpawnPanel: React.FC = () => {
     const id = s.selection.selectedBuildingId;
     if (!id) return '';
     const b = s.entitiesById.get(id) as Building | undefined;
-    return b ? b.productionQueue.map((q) => q.unitTypeId).join('|') : '';
+    // #64: state is part of the derived key so the panel flips from the
+    // construction view to the production buttons the moment a site ends.
+    return b ? `${b.state ?? 'done'}|${b.productionQueue.map((q) => q.unitTypeId).join('|')}` : '';
   });
   const building = buildingId
     ? (gameStore.getState().entitiesById.get(buildingId) as Building | undefined) ?? null
     : null;
   if (!building) return null;
+
+  // #64: construction site — no production UI, just cancel (50 % refund).
+  if (building.state === 'site') {
+    return (
+      <Html position={[building.position.x, building.position.y + 3, building.position.z]} center zIndexRange={[150, 0]}>
+        <div data-testid="rts-spawn-panel" style={{
+          padding: '8px 12px',
+          backgroundColor: 'rgba(15,15,25,0.85)',
+          backdropFilter: 'blur(8px)',
+          borderRadius: '8px',
+          color: '#e0e0e0',
+          fontFamily: 'monospace',
+          minWidth: '120px',
+          boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
+        }}>
+          <div data-testid="rts-spawn-panel-title" style={{ fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
+            {buildingLabel(building.buildingType)}
+          </div>
+          <div style={{ fontSize: '11px', opacity: 0.85, marginBottom: '6px' }}>Under construction…</div>
+          <button
+            data-testid="cancel-construction"
+            title="Cancel construction (50% refund)"
+            style={{ ...BTN_STYLE, background: 'rgba(120,30,30,0.7)' }}
+            onClick={() => gameStore.getState().cancelConstruction(building.id)}
+          >
+            Cancel (50% refund)
+          </button>
+        </div>
+      </Html>
+    );
+  }
+
   const options = PRODUCIBLE_UNITS[building.buildingType];
   if (!options || options.length === 0) return null;
 

@@ -52,6 +52,10 @@ export function tooltipFor(entity: BaseEntity, millCount = 0): TooltipContent {
   if (entity.type === 'building') {
     const b = entity as Building
     const lines = [`HP: ${b.hp}/${b.maxHp}`]
+    // #64: construction sites state their remaining build time.
+    if (b.state === 'site') {
+      lines.push(`Under construction: ${Math.max(0, Math.ceil(b.buildRemaining ?? 0))}s left`)
+    }
     // #61: the mill's effect — stated on the mill itself.
     if (b.buildingType === 'mill') {
       lines.push(`Bonus: +${MILL_CAPACITY_BONUS} carry capacity per gatherer`)

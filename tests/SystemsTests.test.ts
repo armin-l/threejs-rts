@@ -5,7 +5,7 @@ import { advanceUnit } from '../src/systems/MovementSystem'
 import { GatheringSystem } from '../src/systems/GatheringSystem'
 import { TerrainGenerator } from '../src/systems/TerrainGenerator'
 import { TechTreeSystem, TECH_TREE, MAX_TIERS } from '../src/systems/TechTreeSystem'
-import { BUILDING_HP } from '../src/systems/BuildMenuLogic'
+import { BUILDING_HP, BUILD_SECONDS, SITE_HP_FRACTION } from '../src/systems/BuildMenuLogic'
 import { createGameStore } from '../src/store/gameStore'
 import { seedSimWorld } from './helpers/simClock'
 import { UNIT_COSTS } from '../src/systems/ProductionLogic'
@@ -105,7 +105,8 @@ describe('Building selection + spawn queue', () => {
     let b: string | null = null
     for (let r = 2; r < 48 && !b; r++) {
       for (let c = 2; c < 48 && !b; c++) {
-        b = s.addBuilding({ buildingType: 'barracks', position: { x: c + 0.5, y: 0, z: r + 0.5 } })
+        // #64: instant — this test is about the queue/cost, not construction.
+        b = s.addBuilding({ buildingType: 'barracks', position: { x: c + 0.5, y: 0, z: r + 0.5 }, instant: true })
       }
     }
     expect(b).not.toBeNull()
@@ -413,6 +414,10 @@ describe('Building HP per type (#13)', () => {
     expect(millId).toBeTruthy()
     const mill = store.getState().entitiesById.get(millId!) as Building
     expect(mill.maxHp).toBe(BUILDING_HP.mill)
-    expect(mill.hp).toBe(BUILDING_HP.mill)
+    // #64: a fresh building is a construction site — it starts at the
+    // site HP fraction and rises to full maxHp when construction ends.
+    expect(mill.state).toBe('site')
+    expect(mill.hp).toBe(Math.max(1, Math.round(BUILDING_HP.mill * SITE_HP_FRACTION)))
+    expect(mill.buildRemaining).toBe(BUILD_SECONDS.mill)
   })
 })

@@ -3,9 +3,10 @@
  * Extracted verbatim from the former gameStore god object; behaviour unchanged.
  */
 import type { GameState, SliceCreator, SliceDeps } from '../state'
-import { BUILD_COST, canAfford, evaluatePlacement, isBuildable } from '../../systems/BuildMenuLogic'
+import { BUILD_COST, CONSTRUCTION_CANCEL_REFUND_RATE, canAfford, evaluatePlacement, isBuildable } from '../../systems/BuildMenuLogic'
+import type { Building } from '../../types'
 
-export type BuildSlice = Pick<GameState, 'buildMode' | 'rallyPoints' | 'rallyMode' | 'buildGhost' | 'lastPlacementReject' | 'setBuildMode' | 'placeBuilding' | 'updateBuildGhost' | 'clearBuildGhost' | 'setRallyPoint' | 'setRallyMode'>
+export type BuildSlice = Pick<GameState, 'buildMode' | 'rallyPoints' | 'rallyMode' | 'buildGhost' | 'lastPlacementReject' | 'setBuildMode' | 'placeBuilding' | 'cancelConstruction' | 'updateBuildGhost' | 'clearBuildGhost' | 'setRallyPoint' | 'setRallyMode'>
 
 export const createBuildSlice = (deps: SliceDeps): SliceCreator<BuildSlice> =>
   (set, get) => ({
@@ -47,6 +48,29 @@ export const createBuildSlice = (deps: SliceDeps): SliceCreator<BuildSlice> =>
         return reject()
       }
       return id
+    },
+
+    /** #64: cancel one of the player's construction sites — refunds half
+     *  of the build cost (same pattern as QUEUE_CANCEL_REFUND_RATE). */
+    cancelConstruction(buildingId) {
+      const e = get().entitiesById.get(buildingId)
+      if (!e || e.type !== 'building') return false
+      const b = e as Building
+      if (b.faction !== 'player_1' || b.state !== 'site') return false
+      const cost = BUILD_COST[b.buildingType]
+      if (cost) {
+        get().gatherWood(Math.floor(cost.wood * CONSTRUCTION_CANCEL_REFUND_RATE))
+        get().gatherGold(Math.floor(cost.gold * CONSTRUCTION_CANCEL_REFUND_RATE))
+      }
+      deps.placementSystem.remove(buildingId)
+      set((state) => {
+        state.entitiesById.delete(buildingId)
+        if (state.selection.selectedBuildingId === buildingId) {
+          state.selection.selectedBuildingId = null
+        }
+        return { ...state, entityVersion: state.entityVersion + 1 }
+      })
+      return true
     },
 
     /** #21: hover tracking for the build ghost. Snaps to the cell centre and

@@ -5,7 +5,7 @@
 import type { GameState, SliceCreator, SliceDeps } from '../state'
 import { defaultInventory, DEFAULT_NODE_AMOUNT, MAX_INVENTORY_CAPACITY, MOVE_SPEED, uid } from '../state'
 import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
-import { BUILDING_HP } from '../../systems/BuildMenuLogic'
+import { BUILDING_HP, BUILD_SECONDS, SITE_HP_FRACTION } from '../../systems/BuildMenuLogic'
 
 export type EntitySlice = Pick<GameState, 'entitiesById' | 'entityVersion' | 'addUnit' | 'addBuilding' | 'addResourceNode' | 'removeUnit' | 'updatePosition' | 'takeDamage' | 'heal' | 'evaluateWin'>
 
@@ -63,16 +63,24 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
       // #62: defense-tech bonus is player_1-only (see addUnit).
       const techBonus = faction === 'player_1' ? deps.techSystem.bonuses().buildingHpBonus : 0
 
+      const maxHp = BUILDING_HP[opts.buildingType] + techBonus
+      // #64: freshly placed buildings are construction sites — 25 % HP
+      // (attackable) and no function until construction finishes. The
+      // seeder passes `instant: true` for starting bases (they predate
+      // the match; no ghost-building window on load).
+      const instant = opts.instant === true
       const building: Building = {
         id,
         type: 'building',
         buildingType: opts.buildingType,
         faction,
         position: { ...opts.position },
-        hp: BUILDING_HP[opts.buildingType] + techBonus,
-        maxHp: BUILDING_HP[opts.buildingType] + techBonus,
+        hp: instant ? maxHp : Math.max(1, Math.round(maxHp * SITE_HP_FRACTION)),
+        maxHp,
         productionQueue: [],
         researchProgress: {},
+        state: instant ? 'done' : 'site',
+        buildRemaining: instant ? 0 : BUILD_SECONDS[opts.buildingType],
       }
 
       set((state) => {

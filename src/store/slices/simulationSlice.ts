@@ -6,7 +6,7 @@
 import type { GameState, SliceCreator, SliceDeps, WorldHandles } from '../state'
 import type { TickCtx } from './simulationPhases'
 import { movementPhase, autoGatherPhase, gatheringPhase, techPhase } from './simulationPhases'
-import { combatPhase, projectilePhase, corpseSweepPhase, aiPhase, productionPhase, winConditionPhase } from './simulationWarPhases'
+import { combatPhase, projectilePhase, corpseSweepPhase, aiPhase, constructionPhase, productionPhase, winConditionPhase } from './simulationWarPhases'
 
 export type SimulationSlice = Pick<GameState, 'unitFlashes' | 'projectiles' | 'tickTurn'>
 
@@ -38,6 +38,7 @@ export const createSimulationSlice = (deps: SliceDeps, world: WorldHandles): Sli
       combatPhase(ctx)
       projectilePhase(ctx) // #47: land arrows whose flight time elapsed
       corpseSweepPhase(ctx)
+      constructionPhase(ctx) // #64: sites rise before the AI/production acts
       aiPhase(ctx)
       productionPhase(ctx)
       winConditionPhase(ctx)
