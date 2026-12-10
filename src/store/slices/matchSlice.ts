@@ -1,0 +1,116 @@
+/**
+ * #35: matchSlice slice — match lifecycle, phase, AI roster, hotkey dispatch.
+ * Extracted verbatim from the former gameStore god object; behaviour unchanged.
+ */
+import type { GameState, SliceCreator, SliceDeps, WorldHandles } from '../state'
+import { BUILD_ACTION_TYPES } from '../state'
+import { AISystem } from '../../systems/AISystem'
+import { resolveBinding } from '../../systems/SettingsSystem'
+import { techUiSnapshot } from '../../systems/TechTreeSystem'
+import { TerrainGenerator } from '../../systems/TerrainGenerator'
+import { seedWorld } from '../seedWorld'
+
+export type MatchSlice = Pick<GameState, 'turnState' | 'phaseConfig' | 'matchElapsedSeconds' | 'aiSystems' | 'aiDifficulty' | 'pathfinder' | 'pathGrid' | 'terrain' | 'resetMatch' | 'startMatch' | 'handleKey'>
+
+export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCreator<MatchSlice> =>
+  (set, get) => ({
+    // ---- State ----
+    matchElapsedSeconds: 0,
+    turnState: { turnCount: 0, tickTimestampMs: Date.now() },
+    // #19: The app boots into the menu phase (startInMenu); bare stores
+    // (unit tests, sim harness) keep the instant 'playing' start. In the menu
+    // phase tickTurn() is frozen — nothing simulates until Start is clicked.
+    phaseConfig: { phase: deps.startInMenu ? ('menu' as const) : ('playing' as const) },
+    pathGrid: deps.basePathfinder.toPublic(),
+    terrain: world.terrain,
+    aiSystems: world.aiSystems,
+    aiDifficulty: world.aiSystems[0]?.difficulty ?? 'normal',
+    pathfinder: deps.basePathfinder,
+
+    // ---- Actions ----
+    /** #18: Full match restart — systems forget match history, the world is
+     *  re-seeded; settings and terrain (map) are kept. */
+    resetMatch() {
+      deps.winConditionSystem.reset()
+      deps.techSystem.reset()
+      deps.combatSystem.reset()
+      for (const ai of world.aiSystems) ai.reset()
+      // Rebuild the pathfinding grid from the (kept) terrain — stale building
+      // blocks from the ended match would otherwise leak into the new one.
+      deps.basePathfinder.reset()
+      world.terrain.applyToPathfinder(deps.basePathfinder)
+      deps.matchLogSystem.startMatch()
+      set({
+        entitiesById: new Map(),
+        playerResources: { wood: 0, gold: 0 },
+        matchElapsedSeconds: 0,
+        unitFlashes: {},
+        selection: { selectedUnitIds: [] },
+        turnState: { turnCount: 0, tickTimestampMs: Date.now() },
+        phaseConfig: { phase: 'playing' as const },
+        buildMode: null,
+        buildGhost: null,
+        lastPlacementReject: null,
+        rallyPoints: {},
+        rallyMode: null,
+        controlGroups: {},
+        cameraFocus: null,
+        settingsOpen: false,
+        techUi: techUiSnapshot(deps.techSystem.getState()),
+        // #19: roster/terrain may have been swapped by startMatch() before
+        // this reset ran — publish the current closure values.
+        aiSystems: world.aiSystems,
+        aiDifficulty: world.aiSystems[0]?.difficulty ?? 'normal',
+        pathGrid: deps.basePathfinder.toPublic(),
+        terrain: world.terrain,
+      })
+      seedWorld(get())
+    },
+
+    /** #19: Start a fresh match from the main menu. Adjusts the closure
+     *  roster/terrain first, then reuses the full resetMatch() machinery.
+     *  Custom AI rosters (sim harness) are never replaced. */
+    startMatch(opts) {
+      const difficulty = opts?.difficulty
+      if (difficulty && !deps.hasCustomAi) world.aiSystems = [new AISystem(difficulty)]
+      const seed = opts?.seed
+      if (seed !== undefined && Number.isFinite(seed) && seed !== world.terrain.seed) {
+        world.terrain = new TerrainGenerator(50, 1, seed)
+      }
+      get().resetMatch()
+    },
+
+    handleKey(pressedKey, mods) {
+      const action = resolveBinding(get().settings.settings.keybindings, pressedKey)
+      if (action === 'pause') {
+        set((state) => {
+          // #33: pure transition — publish a fresh root reference instead
+          // of mutating the live state object and returning it unchanged.
+          const phase = state.phaseConfig.phase
+          if (phase === 'playing') return { ...state, phaseConfig: { ...state.phaseConfig, phase: 'paused' } }
+          if (phase === 'paused') return { ...state, phaseConfig: { ...state.phaseConfig, phase: 'playing' } }
+          return state
+        })
+      } else if (action === 'deselect') {
+        get().deselectAll()
+      } else if (action === 'settings') {
+        get().toggleSettings()
+      } else if (action === 'save') {
+        get().saveSettings()
+      } else if (action === 'goto_base') {
+        get().gotoBase()
+      } else if (action && action.startsWith('build_')) {
+        // #11: build hotkeys — pressing the same key again cancels.
+        const type = BUILD_ACTION_TYPES[action]
+        if (type) get().setBuildMode(get().buildMode === type ? null : type)
+      } else if (action && action.startsWith('spawn_')) {
+        get().spawnSelected(Number(action.slice('spawn_'.length)) - 1)
+      } else if (action && action.startsWith('group_')) {
+        // #11: Ctrl+digit assigns the selection, digit recalls the group.
+        const n = Number(action.slice('group_'.length))
+        if (mods?.ctrl) get().assignControlGroup(n)
+        else get().recallControlGroup(n)
+      }
+      return action
+    },
+  })

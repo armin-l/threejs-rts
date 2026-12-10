@@ -1,0 +1,155 @@
+/**
+ * #35: entitySlice slice — entities, damage/heal, win evaluation.
+ * Extracted verbatim from the former gameStore god object; behaviour unchanged.
+ */
+import type { GameState, SliceCreator, SliceDeps } from '../state'
+import { defaultInventory, MAX_INVENTORY_CAPACITY, MOVE_SPEED, uid } from '../state'
+import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
+import { BUILDING_HP } from '../../systems/BuildMenuLogic'
+
+export type EntitySlice = Pick<GameState, 'entitiesById' | 'addUnit' | 'addBuilding' | 'addResourceNode' | 'removeUnit' | 'updatePosition' | 'takeDamage' | 'heal' | 'evaluateWin'>
+
+export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
+  (set, get) => ({
+    // ---- State ----
+    entitiesById: new Map(),
+
+    // ---- Actions ----
+    addUnit(opts = {}) {
+      const id = uid()
+      const unitType = opts.unitType || 'worker'
+      const faction: FactionValue = opts.faction || 'player_1'
+      const position = opts.position ?? { x: 0, y: 0, z: 0 }
+
+      const unit: Unit = {
+        id,
+        type: 'unit',
+        unitType,
+        faction,
+        position: { ...position },
+        hp: opts.hp ?? 100,
+        maxHp: (opts.maxHp ?? 100) + deps.techSystem.bonuses().unitHpBonus,
+        action: 'idle',
+        inventory: defaultInventory(),
+        target: null,
+        path: [],
+        moveSpeed: MOVE_SPEED,
+        attackDamage: opts.attackDamage,
+        attackRange: opts.attackRange,
+        baseId: opts.baseId,
+        maxInventoryCapacity: MAX_INVENTORY_CAPACITY,
+        gatherRate: opts.gatherRate,
+      }
+
+      set((state) => {
+        const next = { ...state }
+        next.entitiesById.set(id, unit)
+        return next
+      })
+      return id
+    },
+
+    addBuilding(opts) {
+      const id = uid()
+      if (!deps.placementSystem.place(id, opts.position)) return null
+
+      const building: Building = {
+        id,
+        type: 'building',
+        buildingType: opts.buildingType,
+        faction: opts.faction ?? 'player_1',
+        position: { ...opts.position },
+        hp: BUILDING_HP[opts.buildingType] + deps.techSystem.bonuses().buildingHpBonus,
+        maxHp: BUILDING_HP[opts.buildingType] + deps.techSystem.bonuses().buildingHpBonus,
+        productionQueue: [],
+        researchProgress: {},
+      }
+
+      set((state) => {
+        state.entitiesById.set(id, building)
+        if (opts.buildingType === 'towncenter') {
+          deps.winConditionSystem.markTownCenterOwned(opts.faction ?? 'player_1')
+        }
+        deps.matchLogSystem.addEntityEvent('building_placed', building, opts.buildingType)
+        return { ...state } // #33: fresh root reference
+      })
+      return id
+    },
+
+    addResourceNode(opts) {
+      const id = uid()
+      const node: ResourceNode = {
+        id,
+        type: 'resource_node',
+        resourceType: opts.resourceType,
+        amount: opts.amount ?? 100,
+        position: { ...opts.position },
+        faction: 'neutral_ai',
+        hp: 1,
+        maxHp: 1,
+        ratePerSecond: opts.resourceType === 'gold' ? 5 : 2,
+      }
+      set((state) => {
+        state.entitiesById.set(id, node)
+        return { ...state } // #33: fresh root reference
+      })
+      return id
+    },
+
+    removeUnit(id) {
+      set((state) => {
+        // #33: mutations stay in place — tickTurn's `prev` snapshot shares
+        // these objects — but the action now returns a NEW root reference,
+        // so subscribers (Scene, panels) update immediately instead of
+        // relying on tickTurn's final set({turnState}). Every other
+        // mutating action below follows the same pattern.
+        state.entitiesById.delete(id)
+        state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
+        return { ...state }
+      })
+    },
+
+    updatePosition(unitId, pos) {
+      set((state) => {
+        const e = state.entitiesById.get(unitId)
+        if (e && 'target' in e) {
+          (e as Unit).position = { ...pos }
+          return { ...state } // #33: fresh root reference
+        }
+        return state
+      })
+    },
+
+    takeDamage(id, amount) {
+      let dead = false
+      set((state) => {
+        const e = state.entitiesById.get(id)
+        if (!e) return state
+        e.hp = Math.max(e.hp - amount, 0)
+        dead = e.hp <= 0
+        if (dead) {
+          state.entitiesById.delete(id)
+          state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
+        }
+        return { ...state } // #33: fresh root reference
+      })
+      return dead
+    },
+
+    heal(id, amount) {
+      set((state) => {
+        const e = state.entitiesById.get(id)
+        if (!e) return state
+        e.hp = Math.min(e.hp + amount, e.maxHp)
+        return { ...state } // #33: fresh root reference
+      })
+    },
+
+    evaluateWin() {
+      const s = get()
+      return deps.winConditionSystem.evaluate(s.entitiesById, undefined, {
+        elapsedSeconds: s.matchElapsedSeconds,
+        resourcesByFaction: { player_1: s.playerResources.wood + s.playerResources.gold },
+      })
+    },
+  })

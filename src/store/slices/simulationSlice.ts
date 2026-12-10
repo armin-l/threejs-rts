@@ -1,0 +1,50 @@
+/**
+ * #35: simulationSlice — the tickTurn orchestrator.
+ * The nine simulation phases live in simulationPhases.ts /
+ * simulationWarPhases.ts; tickTurn keeps guards, dt and the turn bookkeeping.
+ */
+import type { GameState, SliceCreator, SliceDeps, WorldHandles } from '../state'
+import type { TickCtx } from './simulationPhases'
+import { movementPhase, autoGatherPhase, gatheringPhase, techPhase } from './simulationPhases'
+import { combatPhase, corpseSweepPhase, aiPhase, productionPhase, winConditionPhase } from './simulationWarPhases'
+
+export type SimulationSlice = Pick<GameState, 'unitFlashes' | 'tickTurn'>
+
+export const createSimulationSlice = (deps: SliceDeps, world: WorldHandles): SliceCreator<SimulationSlice> =>
+  (set, get) => ({
+    // ---- State ----
+    unitFlashes: {},
+
+    // ---- Actions ----
+    tickTurn() {
+      const prev = get()
+      if (prev.phaseConfig.phase === 'gameover') return
+      if (prev.phaseConfig.phase === 'paused') return
+      // #19: the simulation is frozen until the player starts from the menu.
+      if (prev.phaseConfig.phase === 'menu') return
+      // dt clamped to [16ms, 100ms]: a long stall (tab switch, GC pause)
+      // must not teleport units or fast-forward the whole simulation (#6).
+      const dt = Math.min(Math.max((Date.now() - prev.turnState.tickTimestampMs) / 1000, 0.016), 0.1)
+
+      // #16: accumulate game time — feeds the optional win-condition time limit.
+      set((s) => ({ matchElapsedSeconds: s.matchElapsedSeconds + dt }))
+
+      const ctx: TickCtx = { get, set, dt, prev, deps, world }
+      movementPhase(ctx)
+      autoGatherPhase(ctx)
+      gatheringPhase(ctx)
+      techPhase(ctx)
+      combatPhase(ctx)
+      corpseSweepPhase(ctx)
+      aiPhase(ctx)
+      productionPhase(ctx)
+      winConditionPhase(ctx)
+
+      set((state) => ({
+        turnState: {
+          turnCount: state.turnState.turnCount + 1,
+          tickTimestampMs: Date.now(),
+        },
+      }))
+    },
+  })

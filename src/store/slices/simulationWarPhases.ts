@@ -1,0 +1,152 @@
+/**
+ * #35: tickTurn phases — simulationWarPhases.ts.
+ * Bodies extracted verbatim from the old tickTurn; they receive everything
+ * through the TickCtx handle instead of closure variables.
+ */
+import { nearestPassableCell } from '../state'
+import type { Building, Unit } from '../../types'
+import { fadedCorpses, markDying, pruneFlashes, startFlash } from '../../systems/HitFeedback'
+import type { TickCtx } from './simulationPhases'
+export function combatPhase(ctx: TickCtx): void {
+  const { get, set } = ctx
+  const { soundSystem, matchLogSystem, basePathfinder, placementSystem, combatSystem } = ctx.deps
+  // 3) Combat: resolve attacks/cooldowns
+  const c = get()
+  combatSystem.tick(c.entitiesById, basePathfinder, Date.now(), {
+    onHit: (targetId, attackerId, damage) => {
+      soundSystem.play(damage >= 15 ? 'kill' : 'hit')
+      // #28: hit flash — the defender's material pops emissive for
+      // ~100 ms of SIM time (freezes while paused, like everything else).
+      set((state) => ({ unitFlashes: startFlash(state.unitFlashes, targetId, state.matchElapsedSeconds) }))
+    },
+    onKill: (deadId) => {
+      const dead = get().entitiesById.get(deadId)
+      if (dead) matchLogSystem.addEntityEvent('kill', dead, `${dead.type} destroyed`)
+      if (dead && dead.type === 'building') {
+        // Buildings keep the instant delete (no fade recipe yet).
+        placementSystem.remove(deadId)
+        set((state) => {
+          state.entitiesById.delete(deadId)
+          state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+          return state
+        })
+        return
+      }
+      // #28: units fade out — mark dying (state reset so no system picks
+      // the corpse back up), drop its flash entry, sweep in tickTurn.
+      set((state) => {
+        const u = state.entitiesById.get(deadId)
+        if (u && u.type === 'unit') markDying(u as Unit, state.matchElapsedSeconds)
+        state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+        if (state.unitFlashes[deadId] !== undefined) {
+          const rest = { ...state.unitFlashes }
+          delete rest[deadId]
+          return { ...state, unitFlashes: rest }
+        }
+        return state
+      })
+    },
+  })
+}
+
+export function corpseSweepPhase(ctx: TickCtx): void {
+  const { get, set } = ctx
+  // #28: sweep fully faded corpses and prune expired hit flashes — the
+  // flash/corpse state must not leak over a long match (acceptance).
+  const simNow = get().matchElapsedSeconds
+  const corpses = fadedCorpses(get().entitiesById.values(), simNow)
+  const flashes = pruneFlashes(get().unitFlashes, simNow)
+  if (corpses.length > 0 || flashes !== get().unitFlashes) {
+    set((state) => {
+      for (const id of corpses) {
+        state.entitiesById.delete(id)
+        state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
+      }
+      return { ...state, unitFlashes: flashes }
+    })
+  }
+}
+
+export function aiPhase(ctx: TickCtx): void {
+  const { get, dt, prev, world } = ctx
+  const { placementSystem } = ctx.deps
+  // 4) AI: per system — enqueue production, decide targets for idle
+  // combat units, then run the expansion cycle (#14). addBuilding runs
+  // the placement guard, so water/mountain cells are rejected; the
+  // timer only resets on a successful build.
+  for (const aiSystem of world.aiSystems) {
+    aiSystem.enqueueProduction(prev.entitiesById)
+    aiSystem.tick(prev.entitiesById)
+
+    const plannedType = aiSystem.planNextBuilding(prev.entitiesById, dt)
+    if (!plannedType) continue
+    const aiTc = [...get().entitiesById.values()].find(
+      (e) =>
+        e.type === 'building' &&
+        e.faction === aiSystem.faction &&
+        (e as Building).buildingType === 'towncenter',
+    )
+    if (!aiTc) {
+      aiSystem.confirmBuild() // no TC to expand from — don't stall the timer
+      continue
+    }
+    const spot = placementSystem.nearestFreeSpot(aiTc.position)
+    const builtId = spot
+      ? get().addBuilding({ buildingType: plannedType, position: spot, faction: aiSystem.faction })
+      : null
+    if (builtId) {
+      aiSystem.confirmBuild()
+      // addBuilding already logs 'building_placed' for the entity.
+    }
+  }
+}
+
+export function productionPhase(ctx: TickCtx): void {
+  const { get, dt } = ctx
+  const { matchLogSystem, basePathfinder } = ctx.deps
+  // 5) Production: advance queues and spawn completed units
+  for (const e of Array.from(get().entitiesById.values())) {
+    if (e.type !== 'building') continue
+    const b = e as Building
+    if (b.productionQueue.length === 0) continue
+    for (const item of b.productionQueue) {
+      item.elapsedSeconds += dt
+      if (item.elapsedSeconds >= item.buildTimeSeconds && !item.completedAt) {
+        item.completedAt = Date.now()
+        const spawnPos = nearestPassableCell(basePathfinder, b.position) ?? { ...b.position }
+        const newUnitId = get().addUnit({
+          unitType: (item.unitTypeId ?? 'warrior') as Unit['unitType'],
+          faction: b.faction,
+          position: spawnPos,
+          baseId: b.id,
+        })
+        // #10: a building with a rally point sends its fresh units there.
+        const rally = get().rallyPoints[b.id]
+        if (rally) get().moveUnit(newUnitId, rally)
+        matchLogSystem.addEntityEvent('unit_spawned', b, item.unitTypeId ?? 'warrior')
+      }
+    }
+    b.productionQueue = b.productionQueue.filter((i) => i.completedAt === undefined)
+  }
+}
+
+export function winConditionPhase(ctx: TickCtx): void {
+  const { get, set } = ctx
+  const { soundSystem, matchLogSystem, winConditionSystem } = ctx.deps
+  // 6) Win condition
+  const winState = get()
+  const result = winConditionSystem.evaluate(winState.entitiesById, undefined, {
+    elapsedSeconds: winState.matchElapsedSeconds,
+    resourcesByFaction: { player_1: winState.playerResources.wood + winState.playerResources.gold },
+  })
+  if (result.winner) {
+    matchLogSystem.add('match_end', result.winner, result.reason ?? 'match ended')
+    matchLogSystem.save()
+    // #29: deep tone when the match decides.
+    soundSystem.play('gameover')
+    set((state) => {
+      state.phaseConfig = { phase: 'gameover', winner: result.winner, reason: result.reason }
+      return state
+    })
+  }
+}
