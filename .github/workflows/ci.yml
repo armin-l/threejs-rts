@@ -19,7 +19,15 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
-      - run: npm run test
+      - run: npm test
+      # #44: bundle-size budget gate (hard fail) + dead-code report (warning-only
+      # until the IMPROVEMENT_PLAN §7.1 cleanup lands — `knip --production` is
+      # what catches test-only "dead" code that plain lint/knip default misses).
+      - run: npm run build
+      - run: npm run check:bundle
+      - name: Dead-code report (knip)
+        run: npm run check:dead
+        continue-on-error: true
 
   e2e:
     runs-on: ubuntu-latest

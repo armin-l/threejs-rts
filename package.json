@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "sim": "esbuild scripts/botSim.ts --bundle --platform=node --format=cjs --outfile=scripts/dist/botSim.cjs --log-level=warning && node scripts/dist/botSim.cjs",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check:dead": "knip --production"
   },
   "dependencies": {
     "@react-three/drei": "^9.105.0",
@@ -20,7 +22,6 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.164.0",
-    "uuid": "^9.0.1",
     "zustand": "^4.5.2"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "eslint": "^8.56.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "happy-dom": "^14.0.0",
+    "knip": "^6.55.0",
     "playwright": "^1.65.2",
     "typescript": "~5.3.3",
     "vite": "^5.1.0",
