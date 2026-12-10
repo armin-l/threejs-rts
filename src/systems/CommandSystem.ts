@@ -12,7 +12,7 @@
 
 import type { BaseEntity, FactionValue, Unit } from '../types'
 import { UNIT_COMBAT_STATS } from './CombatSystem'
-import { GATHERER_PREFERRED_NODE } from './ProductionLogic'
+import { GATHERER_UNITS } from './ProductionLogic'
 
 export type CommandTarget =
   | { kind: 'ground'; position: { x: number; z: number } }
@@ -24,7 +24,9 @@ export type UnitOrder =
   | { unitId: string; kind: 'gather'; nodeId: string; position: { x: number; y: number; z: number } }
 
 const COMBAT_UNIT_TYPES: ReadonlySet<string> = new Set(Object.keys(UNIT_COMBAT_STATS))
-const GATHERER_UNIT_TYPES: ReadonlySet<string> = new Set(Object.keys(GATHERER_PREFERRED_NODE))
+// #82: gatherers are the GATHERER_UNITS set — the node's resourceType
+// decides what a gather order harvests, not the unit type.
+const GATHERER_UNIT_TYPES: ReadonlySet<string> = GATHERER_UNITS
 
 export function resolveOrders(
   selectedIds: string[],

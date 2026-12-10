@@ -37,7 +37,8 @@ function costLabel(unitType: string): string {
 
 /** Spawn panel: shows production buttons (with costs, #3) for the
  *  selected player building. Which units a building can produce lives
- *  in ProductionLogic (#5: town center produces worker/lumberjack). */
+ *  in ProductionLogic (#5: town center produces workers; #82: they
+ *  gather wood and gold). */
 export const SpawnPanel: React.FC = () => {
   const resources = gameStore((s) => s.playerResources);
   const rallyMode = gameStore((s) => s.rallyMode);

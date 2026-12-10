@@ -22,7 +22,6 @@ const ALL_BUILDING_TYPES: Building['buildingType'][] = [
 
 const ALL_UNIT_TYPES: Unit['unitType'][] = [
   'worker',
-  'lumberjack',
   'warrior',
   'archer',
   'sapper',
@@ -58,6 +57,6 @@ describe('central label map (#20)', () => {
 
   it('defaults to English — the current UI language', () => {
     expect(buildingLabel('watchtower')).toBe('Watchtower')
-    expect(unitLabel('lumberjack')).toBe('Lumberjack')
+    expect(unitLabel('worker')).toBe('Worker')
   })
 })

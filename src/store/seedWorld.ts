@@ -81,9 +81,10 @@ export function seedWorld(store: SeedWorldState): void {
   const goldNode = store.addResourceNode({ position: { x: 12, y: 0, z: 28 }, resourceType: 'gold' })
   const woodNode = store.addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
 
-  // Spawn two workers and send them to gather
+  // Spawn two workers and send them to gather (#82: workers harvest
+  // either resource — the node type decides)
   const u1 = store.addUnit({ unitType: 'worker', position: { x: 8, y: 0, z: 8 } })
-  const u2 = store.addUnit({ unitType: 'lumberjack', position: { x: 24, y: 0, z: 16 } })
+  const u2 = store.addUnit({ unitType: 'worker', position: { x: 24, y: 0, z: 16 } })
 
   const node1 = store.entitiesById.get(goldNode)!
   const node2 = store.entitiesById.get(woodNode)!

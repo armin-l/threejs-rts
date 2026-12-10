@@ -8,7 +8,7 @@ import type { GameState, SliceDeps, WorldHandles } from '../state'
 import { GATHER_RADIUS, findBaseFor, nearestPassableCell } from '../state'
 import type { Building, ResourceNode, Unit } from '../../types'
 import { advanceUnit } from '../../systems/MovementSystem'
-import { GATHERER_PREFERRED_NODE } from '../../systems/ProductionLogic'
+import { GATHERER_UNITS } from '../../systems/ProductionLogic'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
 export interface TickCtx {
   get: StoreApi<GameState>['getState']
@@ -70,23 +70,24 @@ export function movementPhase(ctx: TickCtx): void {
 
 export function autoGatherPhase(ctx: TickCtx): void {
   const { get } = ctx
-  // 1b) Auto-assign idle gatherers (#5): respawned workers/lumberjacks
-  // must resume the economy without a command layer (which does not
-  // exist yet). When commands land (Epic 2), an explicit stop order
-  // will clear targetNodeId so this pass skips such units.
+  // 1b) Auto-assign idle gatherers (#5): respawned workers must resume the
+  // economy without a command layer (which does not exist yet). When
+  // commands land (Epic 2), an explicit stop order will clear targetNodeId
+  // so this pass skips such units. #82: workers harvest ANY node type —
+  // the nearest node wins (DEC-011: no gold-first preference).
   for (const e of Array.from(get().entitiesById.values())) {
     if (e.type !== 'unit') continue
     const u = e as Unit
     if (u.action !== 'idle' || u.targetNodeId || u.noAutoGather) continue
-    const want = GATHERER_PREFERRED_NODE[u.unitType]
-    if (!want) continue
+    if (!GATHERER_UNITS.has(u.unitType)) continue
     let bestId: string | null = null
     let bestD = Infinity
     for (const n of get().entitiesById.values()) {
       if (n.type !== 'resource_node') continue
-      const node = n as ResourceNode
-      if (node.resourceType !== want) continue
-      const d = Math.hypot(node.position.x - u.position.x, node.position.z - u.position.z)
+      const d = Math.hypot(
+        (n as ResourceNode).position.x - u.position.x,
+        (n as ResourceNode).position.z - u.position.z,
+      )
       if (d < bestD) { bestD = d; bestId = n.id }
     }
     if (bestId) {
@@ -125,7 +126,9 @@ export function gatheringPhase(ctx: TickCtx): void {
   gatheringSystem.tick(s.entitiesById, s.playerResources, (u, res, amt) => {
     const room = u.maxInventoryCapacity - (u.inventory.wood + u.inventory.gold)
     // Tech bonus is per second too (#4), on the same dt basis.
-    let take = Math.min(amt + techBonuses.gatherRateBonus * dt, room)
+    // #62: economy tech belongs to player_1 only — the AI must not profit.
+    const rateBonus = u.faction === 'player_1' ? techBonuses.gatherRateBonus : 0
+    let take = Math.min(amt + rateBonus * dt, room)
     // #46: a node can only give what it still holds — the take is capped by
     // the node's remaining amount, so gathering never creates phantom
     // resources, and the node drains by exactly what came out of it.
@@ -186,5 +189,22 @@ export function techPhase(ctx: TickCtx): void {
     matchLogSystem.add('tech_researched', 'player_1', `${completedTier.path} tier ${completedTier.tier}`)
     // #29: chime when a research tier completes.
     soundSystem.play('tech_researched')
+    // #62: retroactive application — existing player_1 entities gain the
+    // new tier's HP bonus immediately (spawn-time-only bonuses would make
+    // late research useless). Bonuses are per completed tier (#62: +1 HP
+    // per tier), so one tier completion = +1 max HP for the matching kind.
+    if (completedTier.path === 'military' || completedTier.path === 'defense') {
+      const wantUnits = completedTier.path === 'military'
+      set((state) => {
+        for (const e of state.entitiesById.values()) {
+          if (e.faction !== 'player_1') continue // #62: player-only
+          if (e.type === 'unit' && (e as Unit).dying) continue // #28: no corpse revives
+          if (wantUnits ? e.type !== 'unit' : e.type !== 'building') continue
+          e.maxHp += 1
+          e.hp += 1 // hp was <= maxHp before, so it stays <= the new maxHp
+        }
+        return { ...state } // #33: fresh root reference
+      })
+    }
   }
 }

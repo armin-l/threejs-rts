@@ -31,7 +31,6 @@ export const BUILDING_LABELS: Record<Building['buildingType'], LabelEntry> = {
 
 export const UNIT_LABELS: Record<Unit['unitType'], LabelEntry> = {
   worker: { de: 'Arbeiter', en: 'Worker' },
-  lumberjack: { de: 'Holzfäller', en: 'Lumberjack' },
   warrior: { de: 'Krieger', en: 'Warrior' },
   archer: { de: 'Bogenschütze', en: 'Archer' },
   sapper: { de: 'Pionier', en: 'Sapper' },

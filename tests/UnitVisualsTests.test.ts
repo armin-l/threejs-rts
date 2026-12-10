@@ -1,17 +1,16 @@
 // ============================================================
 // Three.js RTS — Unit silhouette recipes (#26, Epic 5)
 //
-// Contract: every store unit type ('worker' | 'lumberjack' |
-// 'warrior' | 'archer' | 'sapper') gets a distinct prism
-// silhouette — one body part (faction-tinted) + one accent tool
-// part. The accent colours are the E2E pixel discriminators and
-// must stay pairwise far apart.
+// Contract: every store unit type ('worker' | 'warrior' | 'archer' |
+// 'sapper') gets a distinct prism silhouette — one body part
+// (faction-tinted) + one accent tool part. The accent colours are
+// the E2E pixel discriminators and must stay pairwise far apart.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
 import { unitParts, UNIT_ACCENTS, UNIT_KINDS, type UnitKind } from '../src/systems/UnitVisuals'
 
-const ALL: UnitKind[] = ['worker', 'lumberjack', 'warrior', 'archer', 'sapper']
+const ALL: UnitKind[] = ['worker', 'warrior', 'archer', 'sapper']
 
 /** Body dimensions as [w, h, d]. */
 function bodyDims(kind: UnitKind): [number, number, number] {
@@ -25,7 +24,7 @@ function accent(kind: UnitKind) {
 }
 
 describe('unit silhouette recipes (#26)', () => {
-  it('covers all five store unit types', () => {
+  it('covers all four store unit types', () => {
     expect([...UNIT_KINDS].sort()).toEqual([...ALL].sort())
   })
 
@@ -44,7 +43,6 @@ describe('unit silhouette recipes (#26)', () => {
     expect(bodyDims('sapper')[1]).toBeLessThan(bodyDims('worker')[1]) // sapper lowest
     expect(bodyDims('archer')[0]).toBeLessThan(bodyDims('warrior')[0]) // archer slimmest
     expect(bodyDims('archer')[1]).toBeGreaterThan(bodyDims('warrior')[1]) // archer tallest
-    expect(bodyDims('lumberjack')[1]).toBeGreaterThan(bodyDims('worker')[1])
   })
 
   it('silhouette signatures are pairwise unique', () => {

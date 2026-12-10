@@ -143,7 +143,7 @@ test('boots into a running match with a working economy', async ({ page }) => {
   expect(initial.unitCount).toBeGreaterThanOrEqual(2)
   await expect(page.locator('#rts-hud-overlay')).toBeVisible()
 
-  // Seeded worker + lumberjack gather and deposit -> resources grow.
+  // Seeded workers gather and deposit -> resources grow (#82: both types).
   await expect
     .poll(async () => (await snapshot(page)).wood + (await snapshot(page)).gold, {
       timeout: 45_000,
@@ -764,7 +764,7 @@ test('workers respawn at the town center and restart the economy (#5)', async ({
     }
     const s = w.__rts!.store.getState()
     for (const [id, e] of Array.from(s.entitiesById.entries())) {
-      if (e.type === 'unit' && (e.unitType === 'worker' || e.unitType === 'lumberjack')) {
+      if (e.type === 'unit' && (e as { unitType?: string }).unitType === 'worker') {
         s.removeUnit(id)
       }
     }

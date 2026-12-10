@@ -3,18 +3,18 @@
 //
 // Strategy:
 //  1. pause, hide DOM overlays, spawn one unit of each store type
-//     ('worker' | 'lumberjack' | 'warrior' | 'archer' | 'sapper')
+//     ('worker' | 'warrior' | 'archer' | 'sapper')
 //     in a row on open ground (noAutoGather + pause keeps them at
 //     their spawn points), centre the camera on the row and zoom
 //     in with the wheel,
 //  2. project every unit centre, screenshot once, decode in-page
-//     and count the five accent-tool discriminator colours inside
+//     and count the four accent-tool discriminator colours inside
 //     a box around each unit:
 //       box[i]: own accent ≥ threshold, every other accent ≤ 2.
 //
 // Accent albedos come from UNIT_ACCENTS (UnitVisuals.ts); refs
 // below are ~0.85× albedo estimates (scene lights darken) —
-// calibrated against the rendered pixels, TOL 40 keeps the five
+// calibrated against the rendered pixels, TOL 40 keeps the four
 // discriminators mutually exclusive (pairwise ≥ 88 rendered).
 // Unit-level part contracts: tests/UnitVisualsTests.
 // ============================================================
@@ -26,15 +26,14 @@ const BOX = 24 // ±px box around the projected unit centre (tools sit
 // offset from the body centre — a too-tight crop clips them)
 const TOL = 40 // RGB distance — see header note
 
-/** Spawn row: five kinds, 4u apart on open ground (z=32). */
-const KINDS = ['worker', 'lumberjack', 'warrior', 'archer', 'sapper'] as const
+/** Spawn row: four kinds, 4u apart on open ground (z=32). */
+const KINDS = ['worker', 'warrior', 'archer', 'sapper'] as const
 const ROW_Z = 32
 const rowX = (i: number) => 14 + i * 4
 
 /** Accent discriminator refs (~0.85× UNIT_ACCENTS albedo). */
 const REFS: [number, number, number][] = [
   [197, 164, 95], // worker wedge, #E8C170
-  [196, 107, 29], // lumberjack axe, #E67E22
   [181, 184, 187], // warrior sword, #D5D8DC
   [217, 38, 127], // archer bow, #FF2D95 rendered at ~0.85x
   [121, 58, 147], // sapper barrel, #8E44AD
@@ -71,7 +70,7 @@ async function decodeCounts(page: Page, buf: Buffer, points: { x: number; y: num
   )
 }
 
-test('five unit types render distinct silhouettes (#26)', async ({ page }) => {
+test('four unit types render distinct silhouettes (#26)', async ({ page }) => {
   await gotoAndStart(page)
   await page.keyboard.press('p') // pause: deterministic scene, no auto-gather walks
   await page.waitForTimeout(300)

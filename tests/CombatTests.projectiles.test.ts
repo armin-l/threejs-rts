@@ -164,7 +164,7 @@ describe('CombatSystem — projectile attacks (#47)', () => {
 describe('Projectile store integration (#47)', () => {
   /** Bare store (no AI roster) + one archer ordered onto a target 2 units
    *  away (→ 100 ms flight at the floor). `target: 'building'` places an
-   *  enemy town center, `'unit'` a neutral lumberjack (no combat stats,
+   *  enemy town center, `'unit'` a neutral worker (no combat stats,
    *  never fights back). */
   function setupDuel(target: 'building' | 'unit' = 'building') {
     const store = createGameStore(undefined, { aiSystems: [] })
@@ -178,7 +178,7 @@ describe('Projectile store integration (#47)', () => {
     const targetId =
       target === 'building'
         ? s().addBuilding({ buildingType: 'towncenter', faction: 'neutral_ai', position: pos })
-        : s().addUnit({ unitType: 'lumberjack', faction: 'neutral_ai', position: pos })
+        : s().addUnit({ unitType: 'worker', faction: 'neutral_ai', position: pos })
     expect(targetId, 'target placement failed — test world invalid').not.toBeNull()
     expect(s().attackUnit(archerId, targetId!), 'attack order must be accepted').toBe(true)
     return { store, archerId, targetId: targetId! }

@@ -9,11 +9,10 @@
 // archer slim+tall, warrior the biggest body.
 // ============================================================
 
-export type UnitKind = 'worker' | 'lumberjack' | 'warrior' | 'archer' | 'sapper'
+export type UnitKind = 'worker' | 'warrior' | 'archer' | 'sapper'
 
 export const UNIT_KINDS: readonly UnitKind[] = [
   'worker',
-  'lumberjack',
   'warrior',
   'archer',
   'sapper',
@@ -32,7 +31,6 @@ export interface UnitPart {
 /** Accent tool colours — pairwise >= 70 apart (E2E discriminators). */
 export const UNIT_ACCENTS: Record<UnitKind, string> = {
   worker: '#E8C170', // sandy tool wedge
-  lumberjack: '#E67E22', // orange axe
   warrior: '#D5D8DC', // steel sword
   archer: '#FF2D95', // hot pink bow — teal collided with lit blue body faces
   sapper: '#8E44AD', // violet powder barrel — far from every accent
@@ -43,7 +41,6 @@ export const UNIT_ACCENTS: Record<UnitKind, string> = {
 /** Body dimensions [w, h, d] per type — size encodes the role. */
 const BODY_DIMS: Record<UnitKind, [number, number, number]> = {
   worker: [0.45, 0.6, 0.45],
-  lumberjack: [0.55, 0.75, 0.55],
   warrior: [0.6, 0.85, 0.6],
   archer: [0.35, 0.9, 0.35],
   sapper: [0.65, 0.5, 0.65],
@@ -57,14 +54,6 @@ const TOOLS: Record<UnitKind, UnitPart> = {
     rotation: [0, 0, -0.5],
     tint: 'accent',
     color: UNIT_ACCENTS.worker,
-  },
-  lumberjack: {
-    geometry: 'box',
-    args: [0.6, 0.34, 0.34],
-    position: [-0.42, 0.62, 0],
-    rotation: [0, 0, 0.6],
-    tint: 'accent',
-    color: UNIT_ACCENTS.lumberjack,
   },
   warrior: {
     geometry: 'box',

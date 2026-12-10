@@ -39,15 +39,15 @@ describe('ProductionLogic (pure)', () => {
     expect(canAffordUnit(res, 'sapper')).toBe(false)
   })
 
-  it('town center produces gatherers (#5)', () => {
+  it('town center produces gatherers (#5, #82: workers gather both resources)', () => {
     expect(canProduce('towncenter', 'worker')).toBe(true)
-    expect(canProduce('towncenter', 'lumberjack')).toBe(true)
+    expect(canProduce('towncenter', 'lumberjack')).toBe(false) // type removed (#82)
     expect(PRODUCIBLE_UNITS.towncenter).toContain('worker')
   })
 
   it('military buildings cannot produce gatherers', () => {
     expect(canProduce('barracks', 'worker')).toBe(false)
-    expect(canProduce('bow_caserne', 'lumberjack')).toBe(false)
+    expect(canProduce('bow_caserne', 'worker')).toBe(false)
     expect(canProduce('barracks', 'warrior')).toBe(true)
   })
 })
@@ -105,7 +105,7 @@ describe('economy recovers after total gatherer loss (#5)', () => {
 
     // Kill every gatherer — the classic "unsaveable" state from #5
     for (const [id, e] of Array.from(store.getState().entitiesById.entries())) {
-      if (e.type === 'unit' && (e.unitType === 'worker' || e.unitType === 'lumberjack')) {
+      if (e.type === 'unit' && (e as Unit).unitType === 'worker') {
         store.getState().removeUnit(id)
       }
     }

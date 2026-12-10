@@ -7,7 +7,7 @@ import { gotoAndStart } from '../helpers/appSession'
 const BUILDABLE_LABELS = ['Barracks', 'Bow Caserne', 'Mine Fortress', 'Watchtower', 'Fortress', 'Mill']
 /** Raw type keys — case-sensitive: labels are title case, keys are not. */
 const RAW_BUILDING_KEYS = ['towncenter', 'barracks', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill']
-const RAW_UNIT_KEYS = ['worker', 'lumberjack', 'warrior', 'archer', 'sapper']
+const RAW_UNIT_KEYS = ['worker', 'warrior', 'archer', 'sapper']
 
 type Bridge = {
   store: {

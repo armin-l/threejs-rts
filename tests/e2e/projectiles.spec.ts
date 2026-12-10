@@ -116,11 +116,11 @@ test('archer arrow is visible in flight and the damage lands after the flight ti
     const b = (window as unknown as { __rts: StoreBridge & ProjectBridge }).__rts;
     const s = b.store.getState();
     // Archer at the proven duel spot, dummy 3 units north → flight
-    // 150 ms (3 / PROJECTILE_SPEED 20). The dummy is a lumberjack
+    // 150 ms (3 / PROJECTILE_SPEED 20). The dummy is a worker
     // (no combat stats, the AI never commands it) with noAutoGather
     // so it stands exactly where it spawned (pattern from #28).
     const archer = s.addUnit({ unitType: 'archer', faction: 'player_1', position: { x: 25, y: 0, z: 20 } });
-    const dummy = s.addUnit({ unitType: 'lumberjack', faction: 'neutral_ai', position: { x: 25, y: 0, z: 23 } });
+    const dummy = s.addUnit({ unitType: 'worker', faction: 'neutral_ai', position: { x: 25, y: 0, z: 23 } });
     (b.store.getState().entitiesById.get(dummy) as { noAutoGather?: boolean }).noAutoGather = true;
     const ordered = b.store.getState().attackUnit(archer, dummy);
     const dummyHp = (b.store.getState().entitiesById.get(dummy) as EntityLike).hp;

@@ -62,7 +62,7 @@ const ALL_BUILDING_TYPES: Building['buildingType'][] = [
   'towncenter', 'barracks', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill',
 ]
 const ALL_UNIT_TYPES: Unit['unitType'][] = [
-  'worker', 'lumberjack', 'warrior', 'archer', 'sapper',
+  'worker', 'warrior', 'archer', 'sapper',
 ]
 
 function mkBuilding(buildingType: Building['buildingType']): Building {

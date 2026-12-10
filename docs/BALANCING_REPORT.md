@@ -89,10 +89,10 @@ Endgrund 12× TC zerstört, 1× alle Gebäude.
 | Parameter | Wert(e) | Quelle |
 |-----------|---------|--------|
 | `UNIT_COMBAT_STATS` | warrior 12 dmg / 1.5 rng / 1000 ms · archer 8 / 4.0 / 1500 ms · sapper 20 / 1.5 / 2500 ms (×3 Gebäude) | `src/systems/CombatSystem.ts` |
-| `UNIT_COSTS` | worker 50g · lumberjack 50g · warrior 60g · archer 25w+30g | `src/systems/ProductionLogic.ts` |
+| `UNIT_COSTS` | worker 50g · warrior 60g · archer 25w+30g (#82: lumberjack entfernt) | `src/systems/ProductionLogic.ts` |
 | `BUILD_COST` | barracks 50w/20g · bow_caserne 40w/30g · mine_fortress 30w/40g · watchtower 20w/20g · fortress 60w/60g · mill 25w/15g | `src/systems/BuildMenuLogic.ts` |
 | `BUILDING_HP` (#13) | towncenter 1500 · fortress 1200 · mine_fortress 900 · barracks 800 · bow_caserne 700 · watchtower 600 · mill 500 | `src/systems/BuildMenuLogic.ts` |
-| `GATHER_RATE` (#4) | worker 2 g/s · lumberjack 2 w/s | `src/systems/GatheringSystem.ts` |
+| `GATHER_RATE` (#4) | worker 2/s — symmetrisch für Holz & Gold (#82: Resource kommt von der Node) | `src/systems/GatheringSystem.ts` |
 | AI `BUILD_TIME` | easy 30 s / normal 20 s / hard 10 s | `src/systems/AISystem.ts` |
 | AI `DAMAGE_MULT` | easy 0.7 / normal 1.0 / hard 1.3 | `src/systems/AISystem.ts` |
 | AI Expansion | Intervall 90/60/30 s, Cap 6 Gebäude | `src/systems/AISystem.ts` |

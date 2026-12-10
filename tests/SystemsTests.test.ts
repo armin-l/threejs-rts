@@ -11,7 +11,7 @@ import { seedSimWorld } from './helpers/simClock'
 import { UNIT_COSTS } from '../src/systems/ProductionLogic'
 import { gameStore } from '../src/store/gameStore'
 import type { Building } from '../src/types'
-import type { Unit } from '../src/types'
+import type { BaseEntity, ResourceNode, Unit } from '../src/types'
 
 const pos = (x: number, z: number) => ({ x, y: 0, z })
 
@@ -271,25 +271,38 @@ describe('MovementSystem', () => {
 })
 
 describe('GatheringSystem', () => {
-  it('worker gathers gold, lumberjack gathers wood', () => {
+  // #82: the resource comes from the target node, never the unit type.
+  function gatherMap(unitType: 'worker' | 'warrior', nodeResource: 'gold' | 'wood'): Map<string, Unit> {
+    const nodes = new Map<string, BaseEntity>()
+    nodes.set('node', {
+      id: 'node', type: 'resource_node', resourceType: nodeResource,
+      position: { x: 5, y: 0, z: 5 }, amount: 100, maxAmount: 100, ratePerSecond: 2,
+    } as ResourceNode)
     const units = new Map<string, Unit>()
     units.set('u1', {
-      id: 'u1', type: 'unit', unitType: 'worker', faction: 'player_1',
-      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
-      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+      id: 'u1', type: 'unit', unitType, faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100, moveSpeed: 10,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [],
+      action: 'gathering', targetNodeId: 'node',
     })
-    units.set('u2', {
-      id: 'u2', type: 'unit', unitType: 'lumberjack', faction: 'player_1',
-      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
-      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
-    })
+    const m = new Map<string, BaseEntity>(units)
+    for (const [k, v] of nodes) m.set(k, v)
+    return m as unknown as Map<string, Unit>
+  }
 
+  it('#82: a worker on a gold node gathers gold', () => {
     const gathered: Array<[string, number]> = []
-    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
+    new GatheringSystem().tick(gatherMap('worker', 'gold') as never, { wood: 0, gold: 0 }, (_u, res, amt) => {
       gathered.push([res, amt])
     }, 1)
-
     expect(gathered).toContainEqual(['gold', 2])
+  })
+
+  it('#82: a worker on a wood node gathers wood (the old lumberjack rule)', () => {
+    const gathered: Array<[string, number]> = []
+    new GatheringSystem().tick(gatherMap('worker', 'wood') as never, { wood: 0, gold: 0 }, (_u, res, amt) => {
+      gathered.push([res, amt])
+    }, 1)
     expect(gathered).toContainEqual(['wood', 2])
   })
 
@@ -344,25 +357,30 @@ describe('GatheringSystem', () => {
   })
 
   it('scales yield by dt — half a second yields rate/2, not the flat rate (#4)', () => {
-    const units = new Map<string, Unit>()
-    units.set('u1', {
-      id: 'u1', type: 'unit', unitType: 'worker', faction: 'player_1',
-      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
-      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
+    const units = new Map<string, BaseEntity>()
+    units.set('gold', {
+      id: 'gold', type: 'resource_node', resourceType: 'gold',
+      position: { x: 5, y: 0, z: 5 }, amount: 100, maxAmount: 100, ratePerSecond: 2,
+    } as ResourceNode)
+    units.set('wood', {
+      id: 'wood', type: 'resource_node', resourceType: 'wood',
+      position: { x: -5, y: 0, z: 5 }, amount: 100, maxAmount: 100, ratePerSecond: 2,
+    } as ResourceNode)
+    const mkWorker = (id: string, node: string): Unit => ({
+      id, type: 'unit', unitType: 'worker', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100, moveSpeed: 10,
+      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [],
+      action: 'gathering', targetNodeId: node,
     })
-    units.set('u2', {
-      id: 'u2', type: 'unit', unitType: 'lumberjack', faction: 'player_1',
-      position: { x: 0, y: 0, z: 0 }, hp: 100, maxHp: 100,
-      inventory: { wood: 0, gold: 0 }, maxInventoryCapacity: 20, target: null, path: [], action: 'gathering',
-    })
+    units.set('u1', mkWorker('u1', 'gold'))
+    units.set('u2', mkWorker('u2', 'wood'))
 
     const gathered: Array<[string, number]> = []
-    // 4th arg (dt) does not exist yet — this test is the RED phase of #4.
-    new GatheringSystem().tick(units, { wood: 0, gold: 0 }, (_u, res, amt) => {
+    new GatheringSystem().tick(units as Map<string, Unit>, { wood: 0, gold: 0 }, (_u, res, amt) => {
       gathered.push([res, amt])
     }, 0.5)
 
-    // worker 2 gold/s and lumberjack 2 wood/s × 0.5s = 1 each
+    // #82: both workers gather at 2/s × 0.5s = 1 — resource from the node
     expect(gathered).toContainEqual(['gold', 1])
     expect(gathered).toContainEqual(['wood', 1])
   })

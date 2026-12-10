@@ -42,14 +42,14 @@ describe('Production regression (#3: units were free / cost not deducted)', () =
 })
 
 describe('Production regression (#5: the TC could not train gatherers)', () => {
-  it('the town center produces workers and lumberjacks', () => {
+  it('the town center produces workers (#82: gatherers are one type)', () => {
     const store: GameStore = createGameStore()
     seedSimWorld(store)
     store.getState().gatherGold(200)
     const tc = findBuilding(store, 'towncenter')
 
     expect(store.getState().queueProduction(tc.id, 'worker')).toBe(true)
-    expect(store.getState().queueProduction(tc.id, 'lumberjack')).toBe(true)
+    expect(store.getState().queueProduction(tc.id, 'worker')).toBe(true)
     // 2 × 50g deducted
     expect(store.getState().playerResources.gold).toBe(200 - 2 * UNIT_COSTS.worker.gold)
   })

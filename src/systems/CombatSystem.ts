@@ -39,7 +39,8 @@ function approachCell(pf: GridPathfinder, from: Vector3, target: Vector3): Vecto
   return { x: best[1] * pf.cellSize + pf.cellSize / 2, y: 0, z: best[0] * pf.cellSize + pf.cellSize / 2 }
 }
 
-/** Default combat stats per unit type (workers/lumberjacks don't fight) */
+/** Default combat stats per unit type (#82: workers don't fight —
+ *  the lumberjack type was merged into the worker) */
 export const UNIT_COMBAT_STATS: Record<string, { damage: number; range: number; cooldownMs: number; projectile?: boolean }> = {
   warrior:    { damage: 12, range: 1.5, cooldownMs: 1000 },
   archer:     { damage: 8,  range: 4.0, cooldownMs: 1500, projectile: true }, // #47: arrow with travel time

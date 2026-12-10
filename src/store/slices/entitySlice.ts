@@ -22,6 +22,10 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
       const faction: FactionValue = opts.faction || 'player_1'
       const position = opts.position ?? { x: 0, y: 0, z: 0 }
 
+      // #62: tech bonuses belong to player_1 only — the AI never researches,
+      // so it must not receive free HP from the player's tech tree.
+      const techBonus = faction === 'player_1' ? deps.techSystem.bonuses().unitHpBonus : 0
+
       const unit: Unit = {
         id,
         type: 'unit',
@@ -29,7 +33,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
         faction,
         position: { ...position },
         hp: opts.hp ?? 100,
-        maxHp: (opts.maxHp ?? 100) + deps.techSystem.bonuses().unitHpBonus,
+        maxHp: (opts.maxHp ?? 100) + techBonus,
         action: 'idle',
         inventory: defaultInventory(),
         target: null,
@@ -55,14 +59,18 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
       const id = uid()
       if (!deps.placementSystem.place(id, opts.position)) return null
 
+      const faction = opts.faction ?? 'player_1'
+      // #62: defense-tech bonus is player_1-only (see addUnit).
+      const techBonus = faction === 'player_1' ? deps.techSystem.bonuses().buildingHpBonus : 0
+
       const building: Building = {
         id,
         type: 'building',
         buildingType: opts.buildingType,
-        faction: opts.faction ?? 'player_1',
+        faction,
         position: { ...opts.position },
-        hp: BUILDING_HP[opts.buildingType] + deps.techSystem.bonuses().buildingHpBonus,
-        maxHp: BUILDING_HP[opts.buildingType] + deps.techSystem.bonuses().buildingHpBonus,
+        hp: BUILDING_HP[opts.buildingType] + techBonus,
+        maxHp: BUILDING_HP[opts.buildingType] + techBonus,
         productionQueue: [],
         researchProgress: {},
       }
@@ -70,7 +78,7 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
       set((state) => {
         state.entitiesById.set(id, building)
         if (opts.buildingType === 'towncenter') {
-          deps.winConditionSystem.markTownCenterOwned(opts.faction ?? 'player_1')
+          deps.winConditionSystem.markTownCenterOwned(faction)
         }
         deps.matchLogSystem.addEntityEvent('building_placed', building, opts.buildingType)
         return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36

@@ -1,7 +1,9 @@
 // ============================================================
 // Three.js RTS Game — Production Logic (pure, no store access)
 // #3: unit production costs resources (charged when queued).
-// #5: the town center produces gatherers (worker/lumberjack).
+// #5: the town center produces gatherers.
+// #82: the lumberjack type is gone — workers gather wood AND
+// gold (the target node's resourceType decides).
 // Values are a first balancing pass — Epic 3 (#15) will tune
 // them with simulation data.
 // ============================================================
@@ -15,25 +17,20 @@ export interface ResourceCost {
  *  cost entry and therefore cannot be queued. */
 export const UNIT_COSTS: Record<string, ResourceCost> = {
   worker: { wood: 0, gold: 50 },
-  lumberjack: { wood: 0, gold: 50 },
   warrior: { wood: 0, gold: 60 },
   archer: { wood: 25, gold: 30 },
 }
 
 /** Which building produces which unit types (#5: town center added). */
 export const PRODUCIBLE_UNITS: Record<string, string[]> = {
-  towncenter: ['worker', 'lumberjack'],
+  towncenter: ['worker'],
   barracks: ['warrior'],
   bow_caserne: ['archer'],
 }
 
-/** Preferred resource node per gatherer unit type — used by the
- *  auto-assignment pass so respawned workers resume the economy
- *  without a command layer (#5). */
-export const GATHERER_PREFERRED_NODE: Record<string, 'gold' | 'wood'> = {
-  worker: 'gold',
-  lumberjack: 'wood',
-}
+/** #82: unit types that may auto-assign to resource nodes. Workers are
+ *  the only gatherer — the node's resourceType decides what they harvest. */
+export const GATHERER_UNITS = new Set(['worker'])
 
 export function unitCost(unitTypeId: string): ResourceCost | null {
   return UNIT_COSTS[unitTypeId] ?? null

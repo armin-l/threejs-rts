@@ -20,7 +20,7 @@ export interface BaseEntity {
 /** Unit as used by gameStore (grid path + gather rate included) */
 export interface Unit extends BaseEntity {
   type: 'unit'
-  unitType: 'worker' | 'lumberjack' | 'warrior' | 'archer' | 'sapper'
+  unitType: 'worker' | 'warrior' | 'archer' | 'sapper'
   action: UnitActionType
   inventory: Inventory
   target: Vector3 | null

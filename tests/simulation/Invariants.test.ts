@@ -8,10 +8,9 @@
 import { describe, it, expect } from 'vitest'
 import { createGameStore } from '../../src/store/gameStore'
 import { simulate, seedSimWorld, type GameStore } from '../helpers/simClock'
-import { GATHERER_PREFERRED_NODE } from '../../src/systems/ProductionLogic'
-import type { ResourceNode, Unit } from '../../src/types'
+import type { Unit } from '../../src/types'
 
-const GATHERERS = new Set(['worker', 'lumberjack'])
+const GATHERERS = new Set(['worker'])
 /** A gather cycle is ~12.6s (10s gather + walks); 45s is generous. */
 const MAX_SAME_ACTION_SECONDS = 45
 
@@ -53,9 +52,9 @@ describe('Economy invariants (#40)', () => {
     simulate(store, 180, {
       onTick: (state) => {
         const now = state.turnState.tickTimestampMs
-        const nodeOfType = (want: 'gold' | 'wood'): boolean => {
+        const anyNode = (): boolean => {
           for (const n of state.entitiesById.values()) {
-            if (n.type === 'resource_node' && (n as ResourceNode).resourceType === want) return true
+            if (n.type === 'resource_node') return true
           }
           return false
         }
@@ -65,8 +64,8 @@ describe('Economy invariants (#40)', () => {
           if (!GATHERERS.has(u.unitType)) continue
           if (u.action === 'idle') {
             if (!idleSince.has(u.id)) idleSince.set(u.id, now)
-            const want = GATHERER_PREFERRED_NODE[u.unitType]
-            if (want && nodeOfType(want) && (now - idleSince.get(u.id)!) / 1000 > 5) {
+            // #82: auto-gather picks the nearest node of ANY type.
+            if (anyNode() && (now - idleSince.get(u.id)!) / 1000 > 5) {
               violations++ // auto-gather failed to reassign a live node
               idleSince.set(u.id, now) // report once
             }

@@ -91,9 +91,8 @@ function farthestPassableCell(
 
 /**
  * Seed a world equivalent to main.tsx's seedWorld: player town center +
- * barracks, gold and wood nodes, one worker and one lumberjack on gather
- * orders, and an AI town center so the win condition does not end the match
- * immediately.
+ * barracks, gold and wood nodes, two workers on gather orders, and an
+ * AI town center so the win condition does not end the match immediately.
  */
 export function seedSimWorld(store: GameStore): void {
   const s = () => store.getState()
@@ -103,7 +102,7 @@ export function seedSimWorld(store: GameStore): void {
   const woodNode = s().addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
 
   const u1 = s().addUnit({ unitType: 'worker', position: { x: 8, y: 0, z: 8 } })
-  const u2 = s().addUnit({ unitType: 'lumberjack', position: { x: 24, y: 0, z: 16 } })
+  const u2 = s().addUnit({ unitType: 'worker', position: { x: 24, y: 0, z: 16 } })
   const node1 = store.getState().entitiesById.get(goldNode)!
   const node2 = store.getState().entitiesById.get(woodNode)!
   s().moveUnit(u1, node1.position, goldNode)

@@ -16,7 +16,7 @@ export interface IUnitEntity {
   position: Vec2;
   name?: string;
   /** Silhouette kind (#26); defaults to 'worker' when absent. */
-  unitType?: 'worker' | 'lumberjack' | 'warrior' | 'archer' | 'sapper';
+  unitType?: 'worker' | 'warrior' | 'archer' | 'sapper';
 }
 
 /** BuildingEntity – composed from the per-type silhouette recipe (#23) */

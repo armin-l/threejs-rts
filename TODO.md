@@ -107,3 +107,5 @@
 | DEC-007 | Kein lokaler Multiplayer / Map Editor / Achievements | Solo-Scope, Timeline ~80-90d → ~40-50d | 2026-12-01 |
 | DEC-008 | ECS nur ab >100 Einheiten via InstancedMesh einführen | aktueller Store-Ansatz reicht für Alpha | 2026-12-01 |
 | DEC-009 | Kein Save/Load — Solo-Scope beibehalten | DEC-007-Geist; Match-Log (LocalStorage, 200-Event-Cap) deckt Alpha ab; vollen Store serialisieren (Entities/Resources/Tech/Queue + Migrationen) wäre Aufwand L ohne geforderten Nutzen — Option (a) aus #48 | 2026-12-10 |
+| DEC-010 | Tech-Boni strikt `player_1`-only + retroaktiv bei Tier-Abschluss | #62: KI forschte nie, erhielt aber gratis HP/Gather-Rate-Boni. Boni gelten nur für player_1-Entities; abgeschlossene Tiers erhöhen bestehende player_1-Units/Gebäude je +1 maxHp/hp (Spawn-only hätte späte Forschung wertlos gemacht) | 2026-12-10 |
+| DEC-011 | Auto-Gather: nächste Node beliebigen Typs, kein Gold-first | #82: Gather-Resource kommt aus `node.resourceType`, nicht aus dem Unit-Typ; `lumberjack` entfällt. Idle Worker wählen die nächste Node unabhängig vom Typ (kein Gold-first) — einfachste Regel, kein Pref-Rating nötig | 2026-12-10 |

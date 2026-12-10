@@ -331,7 +331,7 @@ describe('#28 store wiring — dying mark, flash drop, sweep', () => {
     seedSimWorld(store)
     const s = () => store.getState()
 
-    const dummy = s().addUnit({ unitType: 'lumberjack', faction: 'neutral_ai', position: { x: 20, y: 0, z: 20 } })
+    const dummy = s().addUnit({ unitType: 'worker', faction: 'neutral_ai', position: { x: 20, y: 0, z: 20 } })
     ;(s().entitiesById.get(dummy) as { noAutoGather?: boolean }).noAutoGather = true
     const killer = s().addUnit({ unitType: 'warrior', faction: 'player_1', position: { x: 20, y: 0, z: 21 } })
     expect(s().attackUnit(killer, dummy)).toBe(true)

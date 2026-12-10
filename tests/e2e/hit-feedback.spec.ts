@@ -122,7 +122,7 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
       unitType: 'warrior', faction: 'player_1',
       position: { x: 25, y: 0, z: 20 }, attackDamage: 34,
     });
-    const dummy = s.addUnit({ unitType: 'lumberjack', faction: 'neutral_ai', position: { x: 25, y: 0, z: 21 } });
+    const dummy = s.addUnit({ unitType: 'worker', faction: 'neutral_ai', position: { x: 25, y: 0, z: 21 } });
     (b.store.getState().entitiesById.get(dummy) as { noAutoGather?: boolean }).noAutoGather = true;
     const ordered = b.store.getState().attackUnit(attacker, dummy);
     return { attacker, dummy, ordered };
