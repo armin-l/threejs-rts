@@ -4,7 +4,7 @@
 // deal damage on cooldown, targets die at 0 HP.
 // ============================================================
 
-import type { Unit, BaseEntity, Vector3 } from '../types'
+import type { Unit, Building, BaseEntity, Vector3 } from '../types'
 
 interface GridPathfinder {
   findPath(from: Vector3, to: Vector3): Vector3[]
@@ -48,6 +48,16 @@ export const UNIT_COMBAT_STATS: Record<string, { damage: number; range: number; 
 }
 
 const SAPPER_BUILDING_MULT = 3
+
+/** #60: defensive buildings fight back — the watchtower is the fast,
+ *  cheap answer to rushing units; the fortress hits harder but swings
+ *  slower. Buildings never move and only shoot the nearest enemy UNIT
+ *  in range (defense role — they do not siege). Values checked with
+ *  `npm run sim` before publish (issue acceptance). */
+export const BUILDING_COMBAT_STATS: Record<string, { damage: number; range: number; cooldownMs: number }> = {
+  watchtower: { damage: 10, range: 5.0, cooldownMs: 2000 },
+  fortress:   { damage: 16, range: 4.5, cooldownMs: 3000 },
+}
 
 /** #47: world units per second for projectiles — at the archer's 4.0 range
  *  that is a ~200 ms flight, the issue's suggested travel time. */
@@ -183,6 +193,35 @@ export class CombatSystem {
         u.action = 'idle'
         u.target = null
         u.targetId = undefined
+      }
+    }
+
+    // #60: defensive buildings shoot the nearest living enemy unit in
+    // range. They never move and never target same-faction entities
+    // (#12 boundary). Corpses (hp <= 0) are skipped so a dying unit
+    // cannot be double-killed.
+    for (const e of Array.from(entities.values())) {
+      if (e.type !== 'building') continue
+      const b = e as Building
+      const stats = BUILDING_COMBAT_STATS[b.buildingType]
+      if (!stats) continue
+      let best: Unit | null = null
+      let bestD = Infinity
+      for (const o of entities.values()) {
+        if (o.type !== 'unit' || o.faction === b.faction || o.hp <= 0) continue
+        const d = Math.hypot(o.position.x - b.position.x, o.position.z - b.position.z)
+        if (d <= stats.range && d < bestD) { bestD = d; best = o as Unit }
+      }
+      if (!best) continue
+      const last = this.lastAttackAt.get(b.id)
+      if (last !== undefined && nowMs - last < stats.cooldownMs) continue
+      this.lastAttackAt.set(b.id, nowMs)
+      best.hp = Math.max(best.hp - stats.damage, 0)
+      events.onHit?.(best.id, b.id, stats.damage)
+      if (best.hp <= 0) {
+        // Same kill contract as unit combat: the store's onKill marks the
+        // unit dying and fades it out (#28).
+        events.onKill?.(best.id, b.id)
       }
     }
   }
