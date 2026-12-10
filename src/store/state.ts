@@ -21,6 +21,7 @@ import type {
   PhaseConfig,
   PathfindingGrid,
   Unit,
+  Projectile,
 } from '../types'
 import type { FlashMap } from '../systems/HitFeedback'
 import type { AStarPathfinder } from '../systems/AStarPathfinder'
@@ -113,6 +114,9 @@ export interface GameState {
 
   /** #28: entityId -> hit-flash expiry in sim seconds; pruned every tick. */
   unitFlashes: FlashMap
+
+  /** #47: in-flight projectiles — damage lands after the flight time. */
+  projectiles: Projectile[]
 
   /** Currently selected unit ids */
   selection: UnitSelection

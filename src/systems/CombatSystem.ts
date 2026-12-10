@@ -40,17 +40,34 @@ function approachCell(pf: GridPathfinder, from: Vector3, target: Vector3): Vecto
 }
 
 /** Default combat stats per unit type (workers/lumberjacks don't fight) */
-export const UNIT_COMBAT_STATS: Record<string, { damage: number; range: number; cooldownMs: number }> = {
+export const UNIT_COMBAT_STATS: Record<string, { damage: number; range: number; cooldownMs: number; projectile?: boolean }> = {
   warrior:    { damage: 12, range: 1.5, cooldownMs: 1000 },
-  archer:     { damage: 8,  range: 4.0, cooldownMs: 1500 },
+  archer:     { damage: 8,  range: 4.0, cooldownMs: 1500, projectile: true }, // #47: arrow with travel time
   sapper:     { damage: 20, range: 1.5, cooldownMs: 2500 }, // bonus vs buildings
 }
 
 const SAPPER_BUILDING_MULT = 3
 
+/** #47: world units per second for projectiles — at the archer's 4.0 range
+ *  that is a ~200 ms flight, the issue's suggested travel time. */
+export const PROJECTILE_SPEED = 20
+
+/** #47: payload of a ranged shot — the store turns it into a Projectile. */
+export interface ProjectileLaunch {
+  sourceId: string
+  targetId: string
+  from: Vector3
+  to: Vector3
+  damage: number
+  durationMs: number
+}
+
 export interface CombatEvents {
   onKill?: (entityId: string, attackerId: string) => void
   onHit?: (targetId: string, attackerId: string, damage: number) => void
+  /** #47: ranged units launch a projectile instead of dealing instant
+   *  damage — the store schedules the impact after `durationMs`. */
+  onProjectile?: (launch: ProjectileLaunch) => void
 }
 
 export class CombatSystem {
@@ -138,6 +155,21 @@ export class CombatSystem {
 
       let dmg = u.attackDamage ?? stats.damage
       if (u.unitType === 'sapper' && target.type === 'building') dmg *= SAPPER_BUILDING_MULT
+
+      if (stats.projectile) {
+        // #47: ranged attack — no instant damage. The store spawns the arrow
+        // and projectilePhase applies the hit after the flight time
+        // (distance / PROJECTILE_SPEED), so the renderer can show it fly.
+        events.onProjectile?.({
+          sourceId: u.id,
+          targetId: target.id,
+          from: { ...u.position },
+          to: { ...target.position },
+          damage: dmg,
+          durationMs: Math.max(100, (dist / PROJECTILE_SPEED) * 1000),
+        })
+        continue
+      }
 
       target.hp = Math.max(target.hp - dmg, 0)
       events.onHit?.(target.id, u.id, dmg)

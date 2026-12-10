@@ -62,6 +62,24 @@ export interface ResourceNode extends BaseEntity {
   ratePerSecond: number
 }
 
+/** #47: in-flight projectile — ranged attacks no longer deal instant
+ *  damage: the arrow flies for `durationMs` and the impact is resolved by
+ *  projectilePhase. Time base is matchElapsedSeconds (sim time), so the
+ *  flight freezes while the sim is paused and survives the dt clamp. */
+export interface Projectile {
+  id: string
+  sourceId: string
+  targetId: string
+  /** Launch position (shooter at fire time). */
+  from: Vector3
+  /** Impact point (target position at fire time — ballistic, no homing). */
+  to: Vector3
+  /** matchElapsedSeconds when the shot was fired. */
+  launchedAtS: number
+  durationMs: number
+  damage: number
+}
+
 /** Store helper shapes */
 export interface Resources { wood: number; gold: number }
 export interface UnitSelection { selectedUnitIds: string[]; selectedBuildingId?: string }

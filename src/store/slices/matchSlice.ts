@@ -46,6 +46,7 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
         playerResources: { wood: 0, gold: 0 },
         matchElapsedSeconds: 0,
         unitFlashes: {},
+        projectiles: [], // #47
         selection: { selectedUnitIds: [] },
         turnState: { turnCount: 0, tickTimestampMs: Date.now() },
         phaseConfig: { phase: 'playing' as const },

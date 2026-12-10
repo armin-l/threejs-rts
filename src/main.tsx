@@ -481,6 +481,56 @@ const NodesLayer = React.memo(function NodesLayer({
   );
 });
 
+// ============================================================
+// #47: in-flight projectiles — one InstancedMesh pool with fixed
+// capacity (zero mount/unmount churn): every frame the layer reads
+// the live list and writes one matrix per arrow along a slight arc.
+// Time base is matchElapsedSeconds, so the flight freezes while the
+// sim is paused — same contract as the hit flashes (#28). The layer
+// never subscribes to the store for movement; spawns/landings only
+// change `mesh.count` inside the frame loop.
+// ============================================================
+const PROJECTILE_POOL = 128;
+const PROJECTILE_ARC = 0.4;
+
+const ProjectilesLayer = React.memo(function ProjectilesLayer() {
+  const meshRef = React.useRef<THREE.InstancedMesh>(null);
+  const dummy = React.useMemo(() => new THREE.Object3D(), []);
+
+  useFrame(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const { projectiles, matchElapsedSeconds } = gameStore.getState();
+    let n = 0;
+    for (const p of projectiles) {
+      if (n >= PROJECTILE_POOL) break;
+      const t = Math.min(Math.max(((matchElapsedSeconds - p.launchedAtS) * 1000) / p.durationMs, 0), 1);
+      dummy.position.set(
+        p.from.x + (p.to.x - p.from.x) * t,
+        p.from.y + (p.to.y - p.from.y) * t + PROJECTILE_ARC * Math.sin(Math.PI * t),
+        p.from.z + (p.to.z - p.from.z) * t,
+      );
+      dummy.updateMatrix();
+      mesh.setMatrixAt(n, dummy.matrix);
+      n += 1;
+    }
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, PROJECTILE_POOL]}
+      frustumCulled={false}
+      raycast={() => null}
+    >
+      <sphereGeometry args={[0.2, 8, 6]} />
+      <meshBasicMaterial color="#ffe9a8" toneMapped={false} />
+    </instancedMesh>
+  );
+});
+
 const Scene: React.FC = () => {
   const [hoveredId, setHoveredId] = React.useState<string | null>(null);
   // #36: narrow subscriptions — Scene re-renders on settings/terrain
@@ -503,6 +553,9 @@ const Scene: React.FC = () => {
       <UnitsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
       <BuildingsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
       <NodesLayer onHoverUnit={onHoverUnit} />
+
+      {/* #47: arrows in flight — pooled InstancedMesh, per-frame driver */}
+      <ProjectilesLayer />
 
       {hoveredId && <Tooltip entityId={hoveredId} />}
 

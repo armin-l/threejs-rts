@@ -3,13 +3,47 @@
  * Bodies extracted verbatim from the old tickTurn; they receive everything
  * through the TickCtx handle instead of closure variables.
  */
-import { nearestPassableCell } from '../state'
-import type { Building, Unit } from '../../types'
+import { nearestPassableCell, uid } from '../state'
+import type { Building, Unit, Projectile } from '../../types'
 import { fadedCorpses, markDying, pruneFlashes, startFlash } from '../../systems/HitFeedback'
 import type { TickCtx } from './simulationPhases'
+
+/** #28/#47: shared kill resolution — direct hits (combatPhase onKill) and
+ *  projectile impacts use the exact same cleanup so neither path can leak
+ *  (buildings delete instantly + bump entityVersion, units fade out). */
+function applyKill(ctx: TickCtx, deadId: string): void {
+  const { get, set } = ctx
+  const { matchLogSystem, placementSystem } = ctx.deps
+  const dead = get().entitiesById.get(deadId)
+  if (dead) matchLogSystem.addEntityEvent('kill', dead, `${dead.type} destroyed`)
+  if (dead && dead.type === 'building') {
+    // Buildings keep the instant delete (no fade recipe yet).
+    placementSystem.remove(deadId)
+    set((state) => {
+      state.entitiesById.delete(deadId)
+      state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+      return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
+    })
+    return
+  }
+  // #28: units fade out — mark dying (state reset so no system picks
+  // the corpse back up), drop its flash entry, sweep in tickTurn.
+  set((state) => {
+    const u = state.entitiesById.get(deadId)
+    if (u && u.type === 'unit') markDying(u as Unit, state.matchElapsedSeconds)
+    state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
+    if (state.unitFlashes[deadId] !== undefined) {
+      const rest = { ...state.unitFlashes }
+      delete rest[deadId]
+      return { ...state, unitFlashes: rest }
+    }
+    return state
+  })
+}
+
 export function combatPhase(ctx: TickCtx): void {
   const { get, set } = ctx
-  const { soundSystem, matchLogSystem, basePathfinder, placementSystem, combatSystem } = ctx.deps
+  const { soundSystem, basePathfinder, combatSystem } = ctx.deps
   // 3) Combat: resolve attacks/cooldowns
   const c = get()
   combatSystem.tick(c.entitiesById, basePathfinder, Date.now(), {
@@ -19,34 +53,47 @@ export function combatPhase(ctx: TickCtx): void {
       // ~100 ms of SIM time (freezes while paused, like everything else).
       set((state) => ({ unitFlashes: startFlash(state.unitFlashes, targetId, state.matchElapsedSeconds) }))
     },
-    onKill: (deadId) => {
-      const dead = get().entitiesById.get(deadId)
-      if (dead) matchLogSystem.addEntityEvent('kill', dead, `${dead.type} destroyed`)
-      if (dead && dead.type === 'building') {
-        // Buildings keep the instant delete (no fade recipe yet).
-        placementSystem.remove(deadId)
-        set((state) => {
-          state.entitiesById.delete(deadId)
-          state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
-          return { ...state, entityVersion: state.entityVersion + 1 } // #33 + #36
-        })
-        return
-      }
-      // #28: units fade out — mark dying (state reset so no system picks
-      // the corpse back up), drop its flash entry, sweep in tickTurn.
-      set((state) => {
-        const u = state.entitiesById.get(deadId)
-        if (u && u.type === 'unit') markDying(u as Unit, state.matchElapsedSeconds)
-        state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== deadId)
-        if (state.unitFlashes[deadId] !== undefined) {
-          const rest = { ...state.unitFlashes }
-          delete rest[deadId]
-          return { ...state, unitFlashes: rest }
-        }
-        return state
-      })
+    onKill: (deadId) => applyKill(ctx, deadId),
+    onProjectile: (launch) => {
+      // #47: ranged shot — schedule the arrow. Damage lands in
+      // projectilePhase after the flight time; the time base is
+      // matchElapsedSeconds (sim time), so pausing freezes the flight and
+      // the dt clamp can't teleport the impact.
+      const launchedAtS = get().matchElapsedSeconds
+      set((state) => ({
+        projectiles: [...state.projectiles, { ...launch, id: uid(), launchedAtS }],
+      }))
     },
   })
+}
+
+export function projectilePhase(ctx: TickCtx): void {
+  const { get, set } = ctx
+  const { soundSystem } = ctx.deps
+  // #47: land arrows whose flight time has elapsed. Hits resolve exactly
+  // like direct combat (same sound/flash/kill rules), just delayed — the
+  // shot is ballistic: it hits the target wherever the target is now.
+  const inFlight = get().projectiles
+  if (inFlight.length === 0) return
+  const simS = get().matchElapsedSeconds
+  const landed: Projectile[] = []
+  const remaining: Projectile[] = []
+  for (const p of inFlight) {
+    if (simS >= p.launchedAtS + p.durationMs / 1000) landed.push(p)
+    else remaining.push(p)
+  }
+  if (landed.length === 0) return
+  set(() => ({ projectiles: remaining }))
+
+  for (const p of landed) {
+    const target = get().entitiesById.get(p.targetId)
+    // Target gone (or already a corpse) mid-flight → the shot fizzles.
+    if (!target || target.hp <= 0) continue
+    target.hp = Math.max(target.hp - p.damage, 0)
+    soundSystem.play(p.damage >= 15 ? 'kill' : 'hit')
+    set((state) => ({ unitFlashes: startFlash(state.unitFlashes, p.targetId, state.matchElapsedSeconds) }))
+    if (target.hp <= 0) applyKill(ctx, p.targetId)
+  }
 }
 
 export function corpseSweepPhase(ctx: TickCtx): void {
