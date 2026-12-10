@@ -315,9 +315,14 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
 
     removeUnit(id) {
       set((state) => {
+        // #33: mutations stay in place — tickTurn's `prev` snapshot shares
+        // these objects — but the action now returns a NEW root reference,
+        // so subscribers (Scene, panels) update immediately instead of
+        // relying on tickTurn's final set({turnState}). Every other
+        // mutating action below follows the same pattern.
         state.entitiesById.delete(id)
         state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
-        return state
+        return { ...state }
       })
     },
 
@@ -326,6 +331,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         const e = state.entitiesById.get(unitId)
         if (e && 'target' in e) {
           (e as Unit).position = { ...pos }
+          return { ...state } // #33: fresh root reference
         }
         return state
       })
@@ -340,7 +346,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         u.target = target ? { ...target } : null
         u.path = target ? basePathfinder.findPath(u.position, target) : []
         u.action = 'moving'
-        return state
+        return { ...state } // #33: fresh root reference
       })
     },
 
@@ -356,7 +362,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         u.noAutoGather = targetNodeId === undefined
         u.path = basePathfinder.findPath(u.position, target)
         u.action = 'moving'
-        return state
+        return { ...state } // #33: fresh root reference
       })
       soundSystem.play('move')
     },
@@ -380,7 +386,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         u.targetId = targetId
         u.path = basePathfinder.findPath(u.position, t.position)
         u.action = 'attacking'
-        return state
+        return { ...state } // #33: fresh root reference
       })
       return true
     },
@@ -421,7 +427,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
             u.path = []
           }
         }
-        return state
+        return { ...state } // #33: fresh root reference
       })
     },
 
@@ -436,7 +442,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
           state.entitiesById.delete(id)
           state.selection.selectedUnitIds = state.selection.selectedUnitIds.filter((x) => x !== id)
         }
-        return state
+        return { ...state } // #33: fresh root reference
       })
       return dead
     },
@@ -446,7 +452,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
         const e = state.entitiesById.get(id)
         if (!e) return state
         e.hp = Math.min(e.hp + amount, e.maxHp)
-        return state
+        return { ...state } // #33: fresh root reference
       })
     },
 
@@ -570,7 +576,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
           winConditionSystem.markTownCenterOwned(opts.faction ?? 'player_1')
         }
         matchLogSystem.addEntityEvent('building_placed', building, opts.buildingType)
-        return state
+        return { ...state } // #33: fresh root reference
       })
       return id
     },
@@ -590,7 +596,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       }
       set((state) => {
         state.entitiesById.set(id, node)
-        return state
+        return { ...state } // #33: fresh root reference
       })
       return id
     },
@@ -680,9 +686,11 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
       const action = resolveBinding(get().settings.settings.keybindings, pressedKey)
       if (action === 'pause') {
         set((state) => {
+          // #33: pure transition — publish a fresh root reference instead
+          // of mutating the live state object and returning it unchanged.
           const phase = state.phaseConfig.phase
-          if (phase === 'playing') state.phaseConfig = { ...state.phaseConfig, phase: 'paused' }
-          else if (phase === 'paused') state.phaseConfig = { ...state.phaseConfig, phase: 'playing' }
+          if (phase === 'playing') return { ...state, phaseConfig: { ...state.phaseConfig, phase: 'paused' } }
+          if (phase === 'paused') return { ...state, phaseConfig: { ...state.phaseConfig, phase: 'playing' } }
           return state
         })
       } else if (action === 'deselect') {
