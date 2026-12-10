@@ -215,7 +215,8 @@ const Scene: React.FC = () => {
 // ============================================================
 // Test bridge: exposes the store and a world->screen projector on
 // window.__rts so E2E tests (Playwright) can assert state and click
-// precise 3D positions. Harmless in production, no gameplay effect.
+// precise 3D positions. #38: mounted only under import.meta.env.DEV,
+// so the production bundle never exposes the cheat surface.
 // ============================================================
 interface RtsDebugBridge {
   store: typeof gameStore
@@ -368,7 +369,8 @@ const App: React.FC = () => {
         <Canvas data-testid="rts-canvas" camera={{ position: [40, 30, 40], fov: 60 }} dpr={eff.dpr} shadows={eff.shadows} gl={{ antialias: eff.antialias }}>
           <Scene />
           <OrbitCameraControl />
-          <TestBridge />
+          {/* #38: dev-only — production builds must not expose window.__rts */}
+          {import.meta.env.DEV && <TestBridge />}
           <BoxSelectController />
         </Canvas>
       </CanvasErrorBoundary>
