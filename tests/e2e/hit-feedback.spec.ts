@@ -15,9 +15,10 @@
 //      Treffer und lebt genau einen Tick (~220 ms real) — ein
 //      page-seitiger Store-Subscriber (kein Polling) findet ihn
 //      synchron beim set() und kann das Fenster nie verpassen.
-//   3. Sofort wieder PAUSIEREN: die Sim-Zeit friert ein, der Flash
-//      bleibt mit Intensität 1.0 stehen (matchElapsed läuft nicht
-//      weiter) — der Screenshot zeigt ihn garantiert.
+//   3. Der Subscriber pausiert die Sim synchron zum Treffer: die
+//      Sim-Zeit friert ein, der Flash bleibt mit Intensität 1.0
+//      stehen — der Screenshot zeigt ihn garantiert (kein Sweep-Rennen
+//      mit dem nächsten Tick, der ~220 ms entfernt ist).
 //   4. Ent pausieren: die restlichen Treffer töten den Dummy, der
 //      Tick-Sweep entfernt die Leiche nach der Fade-Window.
 //
@@ -45,6 +46,7 @@ interface StateLike {
   addUnit: (opts: Record<string, unknown>) => string;
   attackUnit: (unitId: string, targetId: string) => boolean;
   setGraphics: (patch: Record<string, unknown>) => void;
+  handleKey: (key: string) => void;
 }
 
 type StoreBridge = {
@@ -128,14 +130,21 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   expect(ids.ordered, 'attackUnit must accept the enemy duel').toBe(true);
 
   // Race-free flash observer: the entry lives exactly one tick, and a
-  // blocked main thread (software rendering) can starve 25 ms polling
+  // blocked main thread (software rendering) can starve any polling
   // across the whole window — that was the CI flake. The subscriber
   // fires synchronously inside set(), so it can never miss the entry.
+  // On first sight it pauses the sim RIGHT THERE: sim time freezes, the
+  // flash keeps intensity 1.0 and the next tick's sweep can never prune
+  // it before the screenshot (the pause no longer depends on a round
+  // trip through waitForFunction + keydown, which lost that race).
   await page.evaluate((id) => {
     const w = window as unknown as { __rts: StoreBridge; __flashSeen: boolean };
     w.__flashSeen = false;
     w.__rts.store.subscribe((s) => {
-      if (s.unitFlashes[id] !== undefined) w.__flashSeen = true;
+      if (s.unitFlashes[id] !== undefined && !w.__flashSeen) {
+        w.__flashSeen = true;
+        w.__rts.store.getState().handleKey('p');
+      }
     });
     if (w.__rts.store.getState().unitFlashes[id] !== undefined) w.__flashSeen = true;
   }, ids.dummy);
@@ -150,18 +159,21 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   const base = await meanBrightness(page, await page.screenshot(), defPt, 22);
   await page.screenshot({ path: testInfo.outputPath('hit-feedback-before.png') });
 
-  // 2) Resume: the first hit lands on the first tick; the observer
-  //    installed above records the flash synchronously — no polling
-  //    window to miss.
+  // 2) Resume. NO waitPhase('playing') in between: the observer pauses
+  //    synchronously on the first hit, and at ~4.5 FPS resume + hit +
+  //    observer-pause can collapse into a single frame — the 'playing'
+  //    phase may never be observable between two rAF polls (that was the
+  //    local timeout). __flashSeen is the real proof the sim ran: the
+  //    hit could only land while the phase was 'playing'.
   await page.keyboard.press('p');
-  await waitPhase(page, 'playing');
   await page.waitForFunction(() => (window as unknown as { __flashSeen: boolean }).__flashSeen, {
     timeout: 30_000,
   });
 
-  // 3) Freeze again: sim time stops, the flash keeps intensity 1.0 and the
-  //    next rendered frames show it — deterministic screenshot.
-  await page.keyboard.press('p');
+  // 3) The observer already paused the sim synchronously at the hit —
+  //    the flash keeps intensity 1.0 and the next rendered frames show
+  //    it. waitPhase('paused') is just the confirmation (resolves at
+  //    once); NO keypress here, that would resume the sim again.
   await waitPhase(page, 'paused');
   await page.waitForTimeout(600);
 
