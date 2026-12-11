@@ -105,15 +105,22 @@ test('banner stays in the viewport when the camera looks away', async ({ page })
   })
   await page.waitForTimeout(400)
 
-  // Sanity: the camera really moved — the world point above the new orbit
-  // target (300,12,300) now projects close to the viewport centre.
-  const vp = page.viewportSize()!
-  const anchorAfter = await page.evaluate(() => {
-    const w = window as unknown as { __rts?: Bridge }
-    return w.__rts!.project(300, 12, 300)
-  })
-  const distToCentre = Math.hypot(anchorAfter.x - vp.width / 2, anchorAfter.y - vp.height / 2)
-  expect(distToCentre).toBeLessThan(300)
+  // Sanity: the camera really moved. DEC-017: the old projection sanity (the
+  // point above the target projects near the viewport centre) assumed the
+  // camera could follow the target out to ~300 units; #79 made the zoom bound
+  // span-proportional (maxCameraDistanceFor(50) = 120), so the camera now
+  // STOPS at the clamp and the far world point no longer projects inside the
+  // viewport. Assert the orbit state instead — the target moved to the focus
+  // point, which is the fact this test actually depends on.
+  const vp = page.viewportSize()!;
+  const target = await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { getCameraTarget(): { x: number; y: number; z: number } };
+    };
+    return w.__rts!.getCameraTarget();
+  });
+  expect(target.x).toBeCloseTo(300, 6);
+  expect(target.z).toBeCloseTo(300, 6);
 
   // The banner is viewport-fixed: still visible, fully on screen, and stays
   // in the middle region of the viewport (independent of the anchor).

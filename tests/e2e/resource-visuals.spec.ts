@@ -34,6 +34,18 @@ const REFS: [number, number, number][] = [
   [214, 183, 47], // #FFD700 crystal, rendered
 ]
 
+/**
+ * #79 gold criterion: warm and highly saturated — r > g > b, S = (r-b)/r >= 0.7,
+ * r >= 40. The old RGB-distance reference (tol 60) only matched the
+ * tone-mapped-bright core of the crystals (~12 px): headless software
+ * rendering shades the small octahedra to dark golden-browns (S >= 0.85,
+ * hue 16-50 deg) that miss the fixed reference. The saturation form covers
+ * both the bright CI tones and the dark software tones, while trunk brown
+ * (#8B7355: S ~ 0.4, grass blue-greens: r is not the max, sky: b max, UI red
+ * bars: g/r ~ 0.3 AND b/r ~ 0.35 -> excluded) stays out of the wood box.
+ * Implemented inline in decodeCounts (page context cannot close over this).
+ */
+
 async function decodeCounts(page: Page, buf: Buffer, points: { x: number; y: number }[]) {
   const b64 = buf.toString('base64')
   return page.evaluate(
@@ -54,9 +66,10 @@ async function decodeCounts(page: Page, buf: Buffer, points: { x: number; y: num
             const r = px[i]
             const g = px[i + 1]
             const b = px[i + 2]
-            refs.forEach((ref, k) => {
-              if (Math.hypot(r - ref[0], g - ref[1], b - ref[2]) <= tols[k]) counts[k]++
-            })
+            // #79: green by reference distance, gold by the saturation form
+            // (see isGoldPixel note above; inlined here for the page context).
+            if (Math.hypot(r - refs[0][0], g - refs[0][1], b - refs[0][2]) <= tols[0]) counts[0]++
+            else if (r >= 40 && r > g && g > b && (r - b) / r >= 0.7) counts[1]++
           }
         }
         return { green: counts[0], gold: counts[1] }
@@ -68,8 +81,13 @@ async function decodeCounts(page: Page, buf: Buffer, points: { x: number; y: num
 
 test('wood nodes render as trees and gold nodes as crystals (#25)', async ({ page }) => {
   await gotoAndStart(page)
+  // No quality pin here (unlike hit-feedback #37): the discriminator colours
+  // below were measured under the default render settings — pinning quality
+  // to 'low' darkens the small crystals below the colour tolerance (probe run
+  // 2026-12-11: only ~7 gold pixels inside TOL 60 at quality low, vs. the ≥25
+  // contract). The fixed waits below still cover a composited frame.
   await page.keyboard.press('p') // pause: deterministic scene
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(1500) // #79: >= 1 composited frame at ~2 fps
 
   // DOM overlays (minimap/HUD) must not leak pixels into the crops.
   await page.evaluate(() => {
@@ -101,12 +119,16 @@ test('wood nodes render as trees and gold nodes as crystals (#25)', async ({ pag
   await page.waitForTimeout(400) // camera one-shot settles
 
   // 2) Zoom in so the small nodes cover enough pixels for the check.
+  // #79: OrbitControls applies a FIXED 0.95 dolly factor per wheel event, so
+  // 7 events reach ~24 cells distance (from the calibrated start view). The
+  // mirror-pair layout puts the sampled nodes up to ~12 cells off-centre;
+  // half-view ~14 cells still contains both projections (checked below).
   await page.mouse.move(550, 350)
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.mouse.wheel(0, -200)
-    await page.waitForTimeout(120)
+    await page.waitForTimeout(80)
   }
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(1500) // #79: the screenshot must show a frame composited AFTER the zoom
 
   // 3) Project both node centres; both must be on screen.
   const pts = await page.evaluate(

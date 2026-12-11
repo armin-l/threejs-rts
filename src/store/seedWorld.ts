@@ -18,11 +18,14 @@
 // ============================================================
 
 import type { BaseEntity, BuildingTypeValue, FactionValue, Unit, Vector3 } from '../types'
+import { planResourceNodes } from '../systems/ResourcePlacer'
 
 interface TerrainLike {
   snapshot(): { passable: boolean }[][]
   /** Terrain cell lookup — present on TerrainGenerator (row = z, col = x). */
   cellAt(row: number, col: number): { passable: boolean } | null
+  /** Terrain seed (#79: deterministic amount stream for the resource plan). */
+  seed: number
 }
 
 /** The subset of the store state seedWorld touches. Structured typing keeps
@@ -128,26 +131,6 @@ function placeBuilding(
   return null
 }
 
-/** Nearest reachable, unoccupied cell to `preferred` within [minD, maxD]
- *  of the town center. */
-function findNodeSpot(
-  store: SeedWorldState,
-  preferred: Cell,
-  tc: Cell,
-  mask: Uint8Array,
-  occupied: Set<string>,
-  minD: number,
-  maxD: number,
-): Cell | null {
-  const cols = store.terrain.snapshot()[0]?.length ?? 0
-  const candidates = passableCells(store.terrain)
-    .filter((c) => mask[c.z * cols + c.x] === 1 && !occupied.has(cellKey(c)))
-    .map((c) => ({ c, dTc: dist(c, tc), dPref: dist(c, preferred) }))
-    .filter(({ dTc }) => dTc >= minD && dTc <= maxD)
-    .sort((a, b) => a.dPref - b.dPref || a.dTc - b.dTc || a.c.x - b.c.x || a.c.z - b.c.z)
-  return candidates[0]?.c ?? null
-}
-
 /** Cell of a placed entity, for occupancy tracking. */
 function cellOf(e: BaseEntity | undefined): Cell | null {
   if (!e) return null
@@ -200,21 +183,35 @@ export function seedWorld(store: SeedWorldState): void {
   const mask = reachableMask(terrain, tc.z, tc.x)
   const reachable = (c: Cell): boolean => mask[c.z * cols + c.x] === 1
 
-  // 5) Resource nodes — preferred (12,28) gold / (28,12) wood, snapped to
-  //    the nearest reachable cell within [6, 26] of the TC. Each node is
-  //    registered as occupied before the next search so the two never
-  //    share a cell.
-  const goldSpot = findNodeSpot(store, { x: 12, z: 28 }, tc, mask, occupied, 6, 26)
-  if (goldSpot) occupied.add(cellKey(goldSpot))
-  const woodSpot = findNodeSpot(store, { x: 28, z: 12 }, tc, mask, occupied, 6, 26)
-  if (woodSpot) occupied.add(cellKey(woodSpot))
-
-  const goldNode = goldSpot
-    ? store.addResourceNode({ position: { x: goldSpot.x, y: 0, z: goldSpot.z }, resourceType: 'gold' })
-    : null
-  const woodNode = woodSpot
-    ? store.addResourceNode({ position: { x: woodSpot.x, y: 0, z: woodSpot.z }, resourceType: 'wood' })
-    : null
+  // 5) Resource nodes — #79: area-proportional, mirror-symmetric plan
+  //    (ResourcePlacer) replacing the old "exactly 2 nodes × 100" seed
+  //    that starved the economy after a couple of deposit cycles.
+  //    Unreachable cells are pre-marked occupied so every planned twin
+  //    lands inside the TC's reachable component (#77 invariant) — the
+  //    placer skips a pair when either mirror cell is unavailable.
+  const unavailable = new Set(occupied)
+  for (let z = 0; z < cells.length; z++) {
+    for (let x = 0; x < cols; x++) {
+      if (!mask[z * cols + x]) unavailable.add(`${x},${z}`)
+    }
+  }
+  const plans = planResourceNodes(
+    terrain,
+    { seed: terrain.seed, anchor: { x: tc.x, z: tc.z } },
+    unavailable,
+  )
+  let goldNode: string | null = null
+  let woodNode: string | null = null
+  for (const plan of plans) {
+    const id = store.addResourceNode({
+      position: { x: plan.x, y: 0, z: plan.z },
+      resourceType: plan.type,
+      amount: plan.amount,
+    })
+    occupied.add(cellKey({ x: plan.x, z: plan.z }))
+    if (plan.type === 'gold' && goldNode === null) goldNode = id
+    if (plan.type === 'wood' && woodNode === null) woodNode = id
+  }
 
   // 6) Two workers on reachable cells next to the TC, each sent to a node
   //    (#82: workers harvest either resource — the node type decides).

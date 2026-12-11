@@ -5,7 +5,7 @@
 // ============================================================
 
 import { test, expect, type Page } from '@playwright/test'
-import { gotoAndStart } from '../helpers/appSession'
+import { driveSim, gotoAndStart } from '../helpers/appSession'
 
 // ---- Test-bridge typings (mirrors RtsDebugBridge in main.tsx) ----
 
@@ -169,12 +169,12 @@ test('boots into a running match with a working economy', async ({ page }) => {
   await expect(page.locator('#rts-hud-overlay')).toBeVisible()
 
   // Seeded workers gather and deposit -> resources grow (#82: both types).
-  await expect
-    .poll(async () => (await snapshot(page)).wood + (await snapshot(page)).gold, {
-      timeout: 45_000,
-      message: 'resources should accumulate from gathering',
-    })
-    .toBeGreaterThan(0)
+  // #79: drive sim time through the bridge instead of wall-clock polling —
+  // headless software rendering runs ~2 fps, so the old 45 s window covered
+  // only ~10 s of sim time (dt clamp!), less than one gather+deposit cycle.
+  await driveSim(page, 40)
+  const grown = await snapshot(page)
+  expect(grown.wood + grown.gold, 'resources should accumulate from gathering').toBeGreaterThan(0)
 })
 
 test('settings panel opens via keybinding and toggles graphics', async ({ page }) => {
@@ -295,12 +295,13 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
   await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
 
   // … and after the build time the unit actually spawns.
-  await expect
-    .poll(async () => (await snapshot(page)).unitCount, {
-      timeout: 30_000,
-      message: 'warrior should spawn after production completes',
-    })
-    .toBeGreaterThan(unitsBefore)
+  // #79: drive sim time through the bridge (see economy test) — 40 s of sim
+  // comfortably covers the 10 s production regardless of render fps.
+  await driveSim(page, 40)
+  expect(
+    (await snapshot(page)).unitCount,
+    'warrior should spawn after production completes',
+  ).toBeGreaterThan(unitsBefore)
 })
 
 test('clicking a unit selects it; shift-click adds; ground click deselects (#7)', async ({ page }) => {
@@ -676,28 +677,44 @@ test('rally point routes spawned units; queue cancel refunds (#10)', async ({ pa
   await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
   await page.keyboard.press('p') // resume
 
-  await expect
-    .poll(
-      async () =>
-        page.evaluate((id) => {
-          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
-          const s = w.__rts!.store.getState()
-          let ok = false
-          s.entitiesById.forEach((e) => {
-            const u = e as unknown as {
-              baseId?: string
-              action?: string
-              target?: { x: number; z: number } | null
-            }
-            if (e.type === 'unit' && u.baseId === id && u.action === 'moving' && u.target) {
-              ok = Math.abs(u.target.x - 35) < 1.5 && Math.abs(u.target.z - 15) < 1.5
-            }
-          })
-          return ok
-        }, tcId),
-      { timeout: 30_000, message: 'spawned worker should walk to the rally point' },
-    )
-    .toBe(true)
+  // #79: deterministic sim time via the bridge (driveSim rationale). The
+  // predicate observes the walk MID-flight (action 'moving' + rally target),
+  // so evaluate it after every tick and accept "was true at any tick" — same
+  // semantics as the old poll, independent of render fps.
+  const sawRally = await page.evaluate((id) => {
+    const w = window as unknown as {
+      __rts?: {
+        store: {
+          getState(): {
+            entitiesById: Map<string, unknown>
+            tickTurn(): void
+          }
+        }
+      }
+    }
+    const seen = (s: { entitiesById: Map<string, unknown> }) => {
+      let ok = false
+      s.entitiesById.forEach((value) => {
+        const u = value as unknown as {
+          type?: string
+          baseId?: string
+          action?: string
+          target?: { x: number; z: number } | null
+        }
+        if (u.type === 'unit' && u.baseId === id && u.action === 'moving' && u.target) {
+          ok = Math.abs(u.target.x - 35) < 1.5 && Math.abs(u.target.z - 15) < 1.5
+        }
+      })
+      return ok
+    }
+    for (let i = 0; i < 4000; i++) {
+      const s = w.__rts!.store.getState()
+      if (seen(s)) return true
+      s.tickTurn()
+    }
+    return false
+  }, tcId)
+  expect(sawRally, 'spawned worker should walk to the rally point').toBe(true)
 })
 
 test('control groups and build/goto hotkeys work end to end (#11)', async ({ page }) => {
@@ -833,14 +850,19 @@ test('workers respawn at the town center and restart the economy (#5)', async ({
   await workerBtn.click()
   await expect(page.getByTestId('queue-cancel-0')).toBeVisible()
 
-  // The worker spawns, gets auto-assigned to a gold node and deposits ->
+  // The worker spawns, gets auto-assigned to a node and deposits ->
   // income resumes above the post-cost balance (200 - 50 + deposit).
-  await expect
-    .poll(async () => (await snapshot(page)).gold, {
-      timeout: 60_000,
-      message: 'income should resume after the worker respawns (#5)',
-    })
-    .toBeGreaterThan(150)
+  // #79: deterministic sim time via the bridge (see economy test) — respawn
+  // timer + walk + first deposit fit comfortably in 60 s of sim.
+  // #82 (DEC-011): the worker harvests ANY node type — on the pinned seed
+  // the nearest node is a wood node, so the assertion tracks total income,
+  // not gold alone (mirrors the economy test's wood + gold check).
+  await driveSim(page, 60)
+  const resumed = await snapshot(page)
+  expect(
+    resumed.wood + resumed.gold,
+    'income should resume after the worker respawns (#5)',
+  ).toBeGreaterThan(150)
 })
 
 test('pause key freezes the simulation and resumes it', async ({ page }) => {

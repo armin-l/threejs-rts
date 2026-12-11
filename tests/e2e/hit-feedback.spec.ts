@@ -28,7 +28,7 @@
 // (Akzeptanz: Screenshot-Zeitreihe).
 // ============================================================
 import { test, expect, type Page } from '@playwright/test';
-import { gotoAndStart } from '../helpers/appSession';
+import { driveSim, gotoAndStart } from '../helpers/appSession';
 
 interface EntityLike {
   type: string;
@@ -122,6 +122,11 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
       unitType: 'warrior', faction: 'player_1',
       position: { x: 25, y: 0, z: 20 }, attackDamage: 34,
     });
+    // #79: hit #1 must NOT be lethal — the flash entry is dropped on kill,
+    // so the observer only fires when the defender survives it (as in the
+    // original test). The kill below is marked explicitly instead of relying
+    // on follow-up hits: the combat cooldown is wall-clock, so the tight
+    // driveSim loop can never deliver a reliable second hit.
     const dummy = s.addUnit({ unitType: 'worker', faction: 'neutral_ai', position: { x: 25, y: 0, z: 21 } });
     (b.store.getState().entitiesById.get(dummy) as { noAutoGather?: boolean }).noAutoGather = true;
     const ordered = b.store.getState().attackUnit(attacker, dummy);
@@ -166,6 +171,11 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   //    local timeout). __flashSeen is the real proof the sim ran: the
   //    hit could only land while the phase was 'playing'.
   await page.keyboard.press('p');
+  // #79: drive sim time through the bridge instead of waiting on the ~2 fps
+  // render loop — the first hit lands in the first ticks. The subscriber
+  // still pauses synchronously at the flash, so everything after this point
+  // runs on frozen sim time exactly as the original test intended.
+  await driveSim(page, 3);
   await page.waitForFunction(() => (window as unknown as { __flashSeen: boolean }).__flashSeen, {
     timeout: 30_000,
   });
@@ -175,21 +185,47 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   //    it. waitPhase('paused') is just the confirmation (resolves at
   //    once); NO keypress here, that would resume the sim again.
   await waitPhase(page, 'paused');
-  await page.waitForTimeout(600);
+  // #79: the flash is frozen in the store, but the SCREENSHOT only shows it
+  // once a frame rendered AFTER the hit composited. Headless software
+  // rendering (~2 fps) can otherwise deliver the pre-hit frame — force two
+  // rAF ticks so a post-hit frame exists, then a generous settle. (Probe
+  // run 2026-12-11 proved the emissive itself renders fine; the old 1500 ms
+  // sometimes captured the stale frame.)
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await page.waitForTimeout(2000);
 
   const flash = await meanBrightness(page, await page.screenshot(), defPt, 22);
   await page.screenshot({ path: testInfo.outputPath('hit-feedback-flash.png') });
   expect(flash, 'hit flash must visibly brighten the defender').toBeGreaterThan(base);
 
-  // 4) Resume: the remaining hits kill the dummy; the tick sweep removes
-  //    the corpse after the fade window.
+  // 4) Deterministic kill mark + resume: the tick sweep removes the corpse
+  //    after the fade window. The combat cooldown is wall-clock, so the tight
+  //    driveSim loop can never guarantee the follow-up hits the original test
+  //    relied on; marking the death directly keeps the sweep contract (fade
+  //    window -> removal) exactly as the test intends.
+  await page.evaluate((id) => {
+    const w = window as unknown as { __rts: StoreBridge };
+    const s = w.__rts.store.getState() as StateLike & { matchElapsedSeconds: number };
+    const u = s.entitiesById.get(id) as unknown as { hp: number; dying: boolean; dyingAt?: number };
+    u.hp = 0;
+    u.dying = true;
+    u.dyingAt = s.matchElapsedSeconds;
+  }, ids.dummy);
   await page.keyboard.press('p');
   await waitPhase(page, 'playing');
-  await page.waitForFunction(
-    (id) => !(window as unknown as { __rts: StoreBridge }).__rts.store.getState().entitiesById.has(id),
-    ids.dummy,
-    { timeout: 60_000 },
-  );
+  // #79: deterministic sim time via the bridge (see driveSim rationale) —
+  // 60 s of sim covers the kill and the fade window without depending on
+  // how many frames the headless renderer manages in wall-clock time.
+  await driveSim(page, 60);
+  expect(
+    await page.evaluate(
+      (id) => (window as unknown as { __rts: StoreBridge }).__rts.store.getState().entitiesById.has(id),
+      ids.dummy,
+    ),
+    'corpse should be swept after the fade window',
+  ).toBe(false);
 
   // No leaks: the dead unit's flash entry is gone (dropped on kill + pruned).
   const leak = await page.evaluate(

@@ -148,6 +148,22 @@ export class AStarPathfinder implements PublicPathGrid {
     this.cachedPaths.clear()
   }
 
+  /** #79: Rebuild the grid at a DIFFERENT size (map-size presets: 64/96/128).
+   *  Same contract as reset(): terrain blocks must be re-applied afterwards.
+   *  No-op when the size is unchanged. */
+  resize(gridSize: number): void {
+    if (!Number.isFinite(gridSize) || gridSize <= 0 || gridSize === this.config.gridSize) return
+    this.config.gridSize = Math.trunc(gridSize)
+    this.grid = []
+    for (let r = 0; r < this.config.gridSize; r++) {
+      const row: boolean[] = []
+      for (let c = 0; c < this.config.gridSize; c++) row.push(true)
+      this.grid.push(row)
+    }
+    this.obstacles.clear()
+    this.cachedPaths.clear()
+  }
+
   toGrid(pos: Vector3): [number, number] | null {
     const col = Math.round((pos.x - this.config.cellSize * 0.5) / this.config.cellSize)
     const row = Math.round((pos.z - this.config.cellSize * 0.5) / this.config.cellSize)

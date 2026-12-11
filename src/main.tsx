@@ -66,12 +66,17 @@ const StaticLayer = React.memo(function StaticLayer({
   showGrid: boolean;
 }) {
   // Sun target at the map centre so the shadow camera frames the
-  // whole 50×50 board instead of the world origin.
+  // whole board instead of the world origin. #79: the 50×50 constants
+  // (centre 25, light offset +40, ortho half-extent 45 = 25+20) scale
+  // with the map extent — on 96/128 the old values left the sun and
+  // shadows framing a corner of the map.
+  const span = terrain.gridSize * terrain.cellSize;
   const sunTarget = React.useMemo(() => {
     const o = new THREE.Object3D()
-    o.position.set(25, 0, 25)
+    o.position.set(span / 2, 0, span / 2)
     return o
-  }, [])
+  }, [span])
+  const sunOffset = span / 2 + 20
 
   return (
     <>
@@ -79,17 +84,17 @@ const StaticLayer = React.memo(function StaticLayer({
           lights — hemisphere ambient + warm directional sun with shadows. */}
       <hemisphereLight args={['#cfe0ff', '#26332a', 0.55]} />
       <directionalLight
-        position={[65, 85, 65]}
+        position={[span / 2 + 40, 85, span / 2 + 40]}
         intensity={2.0}
         color="#fff1d6"
         castShadow
         target={sunTarget}
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-camera-left={-45}
-        shadow-camera-right={45}
-        shadow-camera-top={45}
-        shadow-camera-bottom={-45}
+        shadow-camera-left={-sunOffset}
+        shadow-camera-right={sunOffset}
+        shadow-camera-top={sunOffset}
+        shadow-camera-bottom={-sunOffset}
         shadow-camera-near={20}
         shadow-camera-far={220}
         shadow-bias={-0.0004}
@@ -97,23 +102,28 @@ const StaticLayer = React.memo(function StaticLayer({
       <primitive object={sunTarget} />
       {/* Sky + subtle depth fog so the board doesn't float on the page */}
       <color attach="background" args={['#16233a']} />
-      <fog attach="fog" args={['#16233a', 90, 200]} />
+      {/* #79: fog bounds follow the map extent — the historical 90/200
+          framed the 50×50 map; 96/128 would swallow the view otherwise. */}
+      <fog attach="fog" args={['#16233a', Math.max(90, terrain.gridSize * terrain.cellSize * 1.4), Math.max(200, terrain.gridSize * terrain.cellSize * 3.2)]} />
       <TerrainTiles terrain={terrain} />
-      {showGrid && <GridMap />}
+      {showGrid && <GridMap gridSize={Math.ceil((terrain.gridSize * terrain.cellSize) / 8)} />}
     </>
   )
 })
 
 // ============================================================
 // Invisible ground plane: area selection, smart commands, build
-// placement. All handlers read the store via getState() — the
-// plane itself has no props and never re-renders.
+// placement. Handlers read the store via getState() — but the plane
+// SIZE follows the map (#79): the historical 50×50 plane at (25,25)
+// left every click outside it dead on 96/128 maps, so it re-renders
+// when the terrain extent changes (map swaps only — never per tick).
 // ============================================================
 const GroundPlane = React.memo(function GroundPlane() {
+  const span = gameStore((s) => s.terrain.gridSize * s.terrain.cellSize);
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[25, 0.01, 25]}
+      position={[span / 2, 0.01, span / 2]}
       onClick={(e) => {
         e.stopPropagation()
         // #9: a drag-release must not re-run click selection — the box
@@ -158,7 +168,7 @@ const GroundPlane = React.memo(function GroundPlane() {
       }}
       onPointerLeave={() => gameStore.getState().clearBuildGhost()}
     >
-      <planeGeometry args={[50, 50]} />
+      <planeGeometry args={[span, span]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} />
     </mesh>
   )
@@ -603,6 +613,11 @@ const TestBridge: React.FC = () => {
     w.__rts = {
       store: gameStore,
       project: (x: number, y: number, z: number) => {
+        // #79: v.project() reads matrixWorldInverse — a stale matrix when no
+        // frame has rendered since the last controls change (headless renders
+        // at ~2 fps). Refresh it here so pixel-crop tests sample the box the
+        // camera ACTUALLY looks at, not the last rendered frame's box.
+        camera.updateMatrixWorld()
         const v = new THREE.Vector3(x, y, z).project(camera)
         return { x: (v.x * 0.5 + 0.5) * size.width, y: (-v.y * 0.5 + 0.5) * size.height }
       },

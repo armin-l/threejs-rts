@@ -36,9 +36,13 @@ import { createMatchSlice } from './slices/matchSlice'
 import { createSimulationSlice } from './slices/simulationSlice'
 
 export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
-  const basePathfinder = new AStarPathfinder({ gridSize: 50, cellSize: 1 })
+  // #79: map size is a store option (default 50 — historical size the tests
+  // and the sim harness are calibrated against; the main menu passes the
+  // 64/96/128 presets through startMatch).
+  const mapSize = options?.mapSize ?? 50
+  const basePathfinder = new AStarPathfinder({ gridSize: mapSize, cellSize: 1 })
   const world: WorldHandles = {
-    terrain: new TerrainGenerator(50, 1, options?.terrainSeed ?? 1337),
+    terrain: new TerrainGenerator(mapSize, 1, options?.terrainSeed ?? 1337),
     aiSystems: options?.aiSystems ?? [new AISystem('normal')],
   }
   world.terrain.applyToPathfinder(basePathfinder)

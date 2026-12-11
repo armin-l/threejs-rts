@@ -196,8 +196,10 @@ export interface GameState {
   /** #18: Restart the match — re-seeds a fresh world; settings and map are kept. */
   resetMatch: () => void
   /** #19: Start a fresh match from the main menu — optional difficulty
-   *  (rebuilds the default AI roster) and terrain seed (regenerates the map). */
-  startMatch: (opts?: { difficulty?: Difficulty; seed?: number }) => void
+   *  (rebuilds the default AI roster), terrain seed (regenerates the map)
+   *  and map size in cells (#79: 64/96/128 presets; resizes terrain AND
+   *  pathfinder grid). */
+  startMatch: (opts?: { difficulty?: Difficulty; seed?: number; mapSize?: number }) => void
   /** #19: Active AI roster — exposed so tests/UI can read the difficulty. */
   aiSystems: AISystem[]
   /** #19: Chosen difficulty — mirror of aiSystems[0].difficulty. */
@@ -242,6 +244,10 @@ export interface GameState {
 /** Optional store configuration (#41): terrain seed + custom AI roster. */
 export interface StoreOptions {
   terrainSeed?: number
+  /** #79: initial map size in cells (default 50 — the historical size the
+   *  test suite and sim harness are calibrated against; the main menu
+   *  offers the 64/96/128 presets via startMatch). */
+  mapSize?: number
   /** Replace the default single normal AI (e.g. two bots for balancing sims). */
   aiSystems?: AISystem[]
   /** Optional match time limit in game seconds (#16); unset = no limit. */

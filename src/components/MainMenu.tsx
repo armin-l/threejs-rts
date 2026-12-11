@@ -16,6 +16,28 @@ const DIFFICULTIES: { value: Difficulty; label: string; hint: string }[] = [
   { value: 'hard', label: 'Schwer', hint: 'Schneller KI-Aufbau, 1.3x Schaden' },
 ]
 
+// #79: map-size presets. The store default (50) stays the calibration
+// target for the test suite and the balancing sim; the menu offers the
+// three presets from the issue and defaults to Mittel (96) — the old
+// 50×50 map starved the economy and left no room for expansion.
+const MAP_SIZES: { value: number; label: string; hint: string }[] = [
+  { value: 64, label: 'Klein', hint: '64×64 — schnell und engag' },
+  { value: 96, label: 'Mittel', hint: '96×96 — ausgewogen, Raum für Expansion' },
+  { value: 128, label: 'Groß', hint: '128×128 — viele Ressourcen, lange Matches' },
+]
+
+const choiceStyle = (active: boolean): CSSProperties => ({
+  flex: 1,
+  padding: '10px 0',
+  borderRadius: 8,
+  cursor: 'pointer',
+  fontSize: 14,
+  fontWeight: 600,
+  background: active ? '#2f6feb' : '#1d2634',
+  color: active ? '#ffffff' : '#c6d0de',
+  border: active ? '1px solid #2f6feb' : '1px solid #2a3444',
+})
+
 const panelStyle: CSSProperties = {
   width: 440,
   maxWidth: '92vw',
@@ -43,6 +65,7 @@ const sectionLabelStyle: CSSProperties = {
 export const MainMenu = () => {
   const startMatch = gameStore((s) => s.startMatch)
   const [difficulty, setDifficulty] = useState<Difficulty>('normal')
+  const [mapSize, setMapSize] = useState(96)
   const [seedText, setSeedText] = useState('')
 
   const onStart = () => {
@@ -52,7 +75,7 @@ export const MainMenu = () => {
       const parsed = Number(trimmed)
       if (Number.isFinite(parsed)) seed = Math.trunc(parsed)
     }
-    startMatch({ difficulty, seed })
+    startMatch({ difficulty, seed, mapSize })
   }
 
   return (
@@ -87,17 +110,7 @@ export const MainMenu = () => {
                 data-testid={`menu-difficulty-${d.value}`}
                 aria-pressed={difficulty === d.value}
                 onClick={() => setDifficulty(d.value)}
-                style={{
-                  flex: 1,
-                  padding: '10px 0',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  background: difficulty === d.value ? '#2f6feb' : '#1d2634',
-                  color: difficulty === d.value ? '#ffffff' : '#c6d0de',
-                  border: difficulty === d.value ? '1px solid #2f6feb' : '1px solid #2a3444',
-                }}
+                style={choiceStyle(difficulty === d.value)}
               >
                 {d.label}
               </button>
@@ -105,6 +118,27 @@ export const MainMenu = () => {
           </div>
           <div style={{ fontSize: 12, color: '#7d8a9e', marginTop: 6 }}>
             {DIFFICULTIES.find((d) => d.value === difficulty)?.hint}
+          </div>
+        </div>
+
+        <div>
+          <div style={sectionLabelStyle}>Kartengröße</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {MAP_SIZES.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                data-testid={`menu-mapsize-${m.value}`}
+                aria-pressed={mapSize === m.value}
+                onClick={() => setMapSize(m.value)}
+                style={choiceStyle(mapSize === m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize: 12, color: '#7d8a9e', marginTop: 6 }}>
+            {MAP_SIZES.find((m) => m.value === mapSize)?.hint}
           </div>
         </div>
 

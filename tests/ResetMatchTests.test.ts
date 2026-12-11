@@ -14,7 +14,7 @@ import { describe, it, expect } from 'vitest'
 import { createGameStore } from '../src/store/gameStore'
 import { seedWorld } from '../src/store/seedWorld'
 import { simulate } from './helpers/simClock'
-import type { Building, Unit } from '../src/types'
+import type { Building, ResourceNode, Unit } from '../src/types'
 
 type Store = ReturnType<typeof createGameStore>
 
@@ -50,7 +50,9 @@ describe('resetMatch (#18)', () => {
     expect(s.phaseConfig.phase).toBe('playing')
     expect(s.phaseConfig.winner).toBeUndefined()
 
-    // Seeded world is back: player TC + barracks, AI TC, 2 units, 2 nodes.
+    // Seeded world is back: player TC + barracks, AI TC, 2 units and the
+    // resource nodes (#79: node count scales with map area — no longer
+    // the fixed pair of the old 2-node seeder).
     const buildings = byType(store, 'building') as Building[]
     const units = byType(store, 'unit') as Unit[]
     const nodes = byType(store, 'resource_node')
@@ -58,7 +60,10 @@ describe('resetMatch (#18)', () => {
     expect(buildings.filter((b) => b.faction === 'player_1')).toHaveLength(2)
     expect(buildings.filter((b) => b.faction === 'neutral_ai' && b.buildingType === 'towncenter').length).toBeGreaterThanOrEqual(1)
     expect(units).toHaveLength(2)
-    expect(nodes).toHaveLength(2)
+    expect(nodes.length).toBeGreaterThanOrEqual(2)
+    // Both resource types present — the economy contract, whatever the count.
+    expect(nodes.some((n) => (n as ResourceNode).resourceType === 'gold')).toBe(true)
+    expect(nodes.some((n) => (n as ResourceNode).resourceType === 'wood')).toBe(true)
 
     // Per-match state is cleared.
     expect(s.playerResources).toEqual({ wood: 0, gold: 0 })

@@ -15,7 +15,7 @@ import { createGameStore } from '../src/store/gameStore'
 import { decideAggro, type AggroSubject } from '../src/systems/AggroLogic'
 import { findBaseFor } from '../src/store/state'
 import type { AStarPathfinder } from '../src/systems/AStarPathfinder'
-import type { Unit } from '../src/types'
+import type { Building, Unit } from '../src/types'
 import { simulate } from './helpers/simClock'
 
 const GATHERERS = new Set(['worker'])
@@ -136,7 +136,22 @@ describe('Aggro wired into the sim (#66)', () => {
     const pf = store.getState().pathfinder
     const state = store.getState()
 
-    const node = [...state.entitiesById.values()].find((e) => e.type === 'resource_node')!
+    // #79: nodes now scale with the map and some sit right beside the TC —
+    // a flee from there is over before the assertion samples (the worker is
+    // home again and the auto-gather pass re-assigns it). Take the nearest
+    // node FAR ENOUGH from the base that the flight is still in progress
+    // after the first hit — the original contract of this test.
+    const playerTc = ([...state.entitiesById.values()].filter(
+      (e) => e.type === 'building',
+    ) as Building[]).find(
+      (b) => b.buildingType === 'towncenter' && b.faction === 'player_1',
+    )!
+    const distToTc = (n: { position: { x: number; z: number } }) =>
+      Math.hypot(n.position.x - playerTc.position.x, n.position.z - playerTc.position.z)
+    const node = [...state.entitiesById.values()]
+      .filter((e) => e.type === 'resource_node' && distToTc(e) >= 8)
+      .sort((a, b) => distToTc(a) - distToTc(b))[0]!
+    expect(node, 'seed 6602: map has a node far enough from the base to flee from').toBeDefined()
     const nodeCell = pf.toGrid(node.position)!
     // Worker stands on a passable cell next to the node and harvests it.
     let workerCell: [number, number] | null = null

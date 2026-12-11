@@ -129,12 +129,18 @@ describe('economy recovers after total gatherer loss (#5)', () => {
       store,
       (e) => e.type === 'unit' && e.unitType === 'worker',
     )
-    // Spawned (~10s build) and auto-assigned to a gold node — never idle again
+    // Spawned (~10s build) and auto-assigned to its nearest node — never
+    // idle again (#79: with nodes scaled across the map the nearest one is
+    // no longer necessarily gold — DEC-011 keeps "nearest wins").
     expect(worker.action).not.toBe('idle')
 
     simulate(store, 28)
-    // First deposit cycle completed: income resumed
-    expect(store.getState().playerResources.gold).toBeGreaterThan(150)
+    // First deposit cycle completed: income resumed. The auto-gather pass
+    // picks the nearest node, which on the new maps can sit right beside
+    // the TC — so income resumes on EITHER stream (post-cost baselines:
+    // gold 150, wood 50).
+    const res = store.getState().playerResources
+    expect(res.gold > 150 || res.wood > 50).toBe(true)
   })
 })
 

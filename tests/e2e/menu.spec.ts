@@ -11,13 +11,14 @@ interface BridgeState {
   phaseConfig: { phase: string }
   matchElapsedSeconds: number
   aiSystems?: { difficulty: string }[]
-  terrain: { seed: number }
+  terrain: { seed: number; gridSize: number }
   entitiesById: Map<string, { type: string; buildingType?: string }>
 }
 
 interface Bridge {
   store: { getState: () => BridgeState }
   project: (x: number, y: number, z: number) => { x: number; y: number }
+  getCameraTarget: () => { x: number; z: number } | null
 }
 
 declare global {
@@ -86,4 +87,33 @@ test('an optional seed regenerates the terrain', async ({ page }) => {
 
   const seed = await page.evaluate(() => window.__rts!.store.getState().terrain.seed)
   expect(seed).toBe(4242)
+})
+
+// #79 — configurable map sizes in the menu.
+test('map size presets are offered and 96×96 is the default', async ({ page }) => {
+  await page.goto('/')
+  for (const size of [64, 96, 128]) {
+    await expect(page.getByTestId(`menu-mapsize-${size}`)).toBeVisible()
+  }
+  await expect(page.getByTestId('menu-mapsize-96')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the chosen map size reaches the world', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('menu-mapsize-64').click()
+  await page.getByTestId('menu-start').click()
+  await expect(page.getByTestId('rts-main-menu')).toBeHidden()
+  await waitForBridge(page)
+
+  const gridSize = await page.evaluate(() => window.__rts!.store.getState().terrain.gridSize)
+  expect(gridSize).toBe(64)
+  // #79: the camera re-centres on the new map — target at span/2 = 32.
+  await page.waitForFunction(
+    () => {
+      const t = window.__rts?.getCameraTarget?.()
+      return t != null && Math.abs(t.x - 32) < 0.5 && Math.abs(t.z - 32) < 0.5
+    },
+    undefined,
+    { timeout: 5_000 },
+  )
 })

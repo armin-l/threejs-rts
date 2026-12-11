@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE } from '../systems/CameraBounds';
+import { MIN_CAMERA_DISTANCE, maxCameraDistanceFor } from '../systems/CameraBounds';
 import { panAxes, panSpeed, clampToMap } from '../systems/CameraPan';
 import { gameStore } from '../store/gameStore';
 import { updateCameraViewport } from '../systems/CameraViewportTracker';
@@ -38,6 +38,9 @@ export const OrbitCameraControl: React.FC = () => {
   const controlsRef = React.useRef<OrbitControlsImpl>(null);
   const cameraFocus = gameStore((s) => s.cameraFocus);
   const clearCameraFocus = gameStore((s) => s.clearCameraFocus);
+  // #79: zoom-out bound follows the map size (startMatch swaps the terrain
+  // handle, so this re-renders with the new extent).
+  const terrain = gameStore((s) => s.terrain);
   // #30: held arrow keys drive keyboard panning (window-level so the
   // canvas never needs focus; cleared on blur so keys can't stick).
   const pressedKeys = React.useRef<Set<string>>(new Set());
@@ -45,15 +48,30 @@ export const OrbitCameraControl: React.FC = () => {
   const fwd = React.useRef(new THREE.Vector3());
   const rgt = React.useRef(new THREE.Vector3());
 
-  // #30: centre the orbit target on the map on mount.
+  // #30/#79: centre the orbit target on the map. Re-runs whenever the terrain
+  // handle changes (startMatch swaps it on a map-size/seed change) so the
+  // start view always centres on the CURRENT map — with `[]` deps the camera
+  // stayed on the initial 50×50 centre after a 96×96 match began. On a map
+  // swap the camera translates with the target (same delta as a keyboard
+  // pan) so the isometric start offset — and thus the screen-relative pan
+  // directions — are preserved; the first run only sets the target because
+  // the JSX camera position is already calibrated for the initial map.
+  const centredOnce = React.useRef(false);
   React.useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
-    const { gridSize, cellSize } = gameStore.getState().terrain;
-    const span = gridSize * cellSize;
-    controls.target.set(span / 2, 0, span / 2);
+    const span = terrain.gridSize * terrain.cellSize;
+    const tx = span / 2;
+    const tz = span / 2;
+    if (centredOnce.current) {
+      const cam = controls.object as THREE.PerspectiveCamera;
+      cam.position.x += tx - controls.target.x;
+      cam.position.z += tz - controls.target.z;
+    }
+    controls.target.set(tx, 0, tz);
     controls.update();
-  }, []);
+    centredOnce.current = true;
+  }, [terrain]);
 
   // #30: track arrow keys (preventDefault stops page scrolling).
   React.useEffect(() => {
@@ -134,7 +152,7 @@ export const OrbitCameraControl: React.FC = () => {
       makeDefault
       mouseButtons={MOUSE_BUTTONS}
       minDistance={MIN_CAMERA_DISTANCE}
-      maxDistance={MAX_CAMERA_DISTANCE}
+      maxDistance={maxCameraDistanceFor(terrain.gridSize * terrain.cellSize)}
       maxPolarAngle={Math.PI / 2.1}
     />
   );

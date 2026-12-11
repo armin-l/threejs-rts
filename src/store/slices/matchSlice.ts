@@ -75,9 +75,17 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
     startMatch(opts) {
       const difficulty = opts?.difficulty
       if (difficulty && !deps.hasCustomAi) world.aiSystems = [new AISystem(difficulty)]
+      // #79: seed AND/OR map size may change — regenerate the terrain and
+      // resize the pathfinder grid together so both stay in lockstep.
       const seed = opts?.seed
-      if (seed !== undefined && Number.isFinite(seed) && seed !== world.terrain.seed) {
-        world.terrain = new TerrainGenerator(50, 1, seed)
+      const mapSize = opts?.mapSize
+      const nextSeed = seed !== undefined && Number.isFinite(seed) ? Math.trunc(seed) : world.terrain.seed
+      const nextSize = mapSize !== undefined && Number.isFinite(mapSize) && mapSize > 0
+        ? Math.trunc(mapSize)
+        : world.terrain.gridSize
+      if (nextSeed !== world.terrain.seed || nextSize !== world.terrain.gridSize) {
+        world.terrain = new TerrainGenerator(nextSize, 1, nextSeed)
+        deps.basePathfinder.resize(nextSize)
       }
       get().resetMatch()
     },
