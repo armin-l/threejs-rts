@@ -543,6 +543,12 @@ test('world-anchored display overlays are pointer-transparent (#8 root cause)', 
 })
 
 test('box-select drag selects player units in the rectangle; shift adds (#9)', async ({ page }) => {
+  // Der Test saß schon vor #80 bei ~84–90 s nah am 90s-Config-Budget unter
+  // SwiftShader; im #68-Volllauf hat ein einziger langsamer Frame-Zyklus
+  // (Resume-`keyboard.press` am Ende) ihn über die Linie gehoben — isolated
+  // gemessen 1.5 m. Gleiches Muster wie building-silhouettes (#80): lokales
+  // Budget mit Margin statt globaler Erhöhung.
+  test.setTimeout(150_000)
   await gotoAndStart(page)
   // #80: Der Fog-Overlay-Layer kostet auf dem Software-Rasterizer FRAME-TIME;
   // dieser Test lief schon vor #80 bei ~84s nah am 90s-Timeout. Die Selektion

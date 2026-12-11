@@ -4,7 +4,7 @@ Browserbasiertes RTS-Spiel in Three.js – von MVP bis v1.0. Solo gegen die KI: 
 
 ## Features
 
-- **Gameplay**: A\*-Pathfinding, Gathering-Wirtschaftskette (Gather → Inventar → Return-to-base → Deposit), Kampfsystem mit Attack/Cooldown/Range, Idle-HP-Regeneration (#65: beschädigte Einheiten heilen 1 HP/s, wenn sie idle sind — Cap auf maxHp, KI symmetrisch), Tech Tree Lite (economy/military/defense), Win/Lose-Bedingung
+- **Gameplay**: A\*-Pathfinding, Gathering-Wirtschaftskette (Gather → Inventar → Return-to-base → Deposit), Kampfsystem mit Attack/Cooldown/Range, Idle-HP-Regeneration (#65: beschädigte Einheiten heilen 1 HP/s, wenn sie idle sind — Cap auf maxHp, KI symmetrisch), Unit-Separation (#68: überlappende Einheiten werden weich auseinandergedrückt — Gruppen stehen als Formation statt als ein Klumpen), Tech Tree Lite (economy/military/defense), Win/Lose-Bedingung
 - **KI-Gegner**: 3 Schwierigkeitsgrade (easy/normal/hard) über Build-Time und Kampf-Damage-Multiplier
 - **Prozedurale Map**: Terrain-Typen Gras/Wasser/Berg (seeded, deterministisch), Wasser/Berg impassable
 - **Settings Menu**: Grafik-Optionen (Quality-Presets, Antialias, Shadows, Grid, HP-Balken), Keybindings, Sound (Volume/Mute), persistiert via `localStorage`
@@ -101,7 +101,7 @@ Tasten sind case-insensitive; Konflikte (doppelte Belegung) werden im Settings M
 npm run test
 ```
 
-Aktuell **355 Unit-Tests** (Vitest) + **40 E2E-Tests** über 13 Specs (Playwright/Chromium). Unit-Tests decken ab: Rendering, Combat, AISystem, Sound (inkl. Gain-Hüllkurven + Wiring, #29), Hit-Feedback (#28), Camera-Pan (#30), Tooltips, Settings (Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik, Performance-Benchmarks. E2E-Tests decken Gameplay, Box-Select (#9), Rally (#10), Kontrollgruppen/Hotkeys (#11), Geister-Vorschau (#21), Labels (#20), Minimap (#22), Silhouetten (#23/#26), Fraktionsfarben (#24), Ressource-Visuals (#25), Kamera (#30), Game-Over, Menü und Layout ab. Baseline: `npm run lint`, `npx tsc --noEmit`, `npm run test` und `npx playwright test` müssen grün sein.
+Aktuell **491 Unit-Tests** (Vitest, 56 Dateien) + **44 E2E-Tests** über 15 Specs (Playwright/Chromium). Unit-Tests decken ab: Rendering, Combat, AISystem, Sound (inkl. Gain-Hüllkurven + Wiring, #29), Hit-Feedback (#28), Camera-Pan (#30), Tooltips, Settings (Store-Wiring mit mockbarer Storage-Seam), Build-Menü, Progress-Logik, Performance-Benchmarks. E2E-Tests decken Gameplay, Box-Select (#9), Rally (#10), Kontrollgruppen/Hotkeys (#11), Geister-Vorschau (#21), Labels (#20), Minimap (#22), Silhouetten (#23/#26), Fraktionsfarben (#24), Ressource-Visuals (#25), Kamera (#30), Game-Over, Menü, Layout, Fog of War (#80) und Projectiles ab. Baseline: `npm run lint`, `npx tsc --noEmit`, `npm run test` und `npx playwright test` müssen grün sein.
 
 ### Performance-Benchmarks
 

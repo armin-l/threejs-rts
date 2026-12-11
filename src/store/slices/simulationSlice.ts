@@ -5,7 +5,7 @@
  */
 import type { GameState, SliceCreator, SliceDeps, WorldHandles } from '../state'
 import type { TickCtx } from './simulationPhases'
-import { movementPhase, autoGatherPhase, gatheringPhase, techPhase, regenPhase, nudgeUnitsOutOfBlockedCells } from './simulationPhases'
+import { movementPhase, separationPhase, autoGatherPhase, gatheringPhase, techPhase, regenPhase, nudgeUnitsOutOfBlockedCells } from './simulationPhases'
 import { combatPhase, projectilePhase, corpseSweepPhase, aiPhase, constructionPhase, productionPhase, winConditionPhase } from './simulationWarPhases'
 
 export type SimulationSlice = Pick<GameState, 'unitFlashes' | 'projectiles' | 'tickTurn'>
@@ -32,6 +32,11 @@ export const createSimulationSlice = (deps: SliceDeps, world: WorldHandles): Sli
 
       const ctx: TickCtx = { get, set, dt, prev, deps, world }
       movementPhase(ctx)
+      // #68: soft separation on post-advance positions — groups fanning out
+      // on a shared destination and gatherers spreading around a node no
+      // longer collapse into one stack; the end-of-tick nudge sweep repairs
+      // any push into a blocked cell.
+      separationPhase(ctx)
       autoGatherPhase(ctx)
       gatheringPhase(ctx)
       techPhase(ctx)

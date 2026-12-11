@@ -10,6 +10,7 @@ import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
 import { advanceUnit } from '../../systems/MovementSystem'
 import { GATHERER_UNITS, countMills, effectiveInventoryCapacity } from '../../systems/ProductionLogic'
 import { isRegenEligible, regenHealAmount } from '../../systems/RegenLogic'
+import { separateUnits } from '../../systems/SeparationSystem'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
 export interface TickCtx {
   get: StoreApi<GameState>['getState']
@@ -115,6 +116,22 @@ export function movementPhase(ctx: TickCtx): void {
       }
     }
   }
+}
+
+export function separationPhase(ctx: TickCtx): void {
+  const { get, dt, deps } = ctx
+  const units: Unit[] = []
+  for (const e of get().entitiesById.values()) {
+    if (e.type !== 'unit') continue
+    const u = e as Unit
+    if (u.dying) continue
+    units.push(u)
+  }
+  // #68: soft separation — groups fanning out on a shared destination,
+  // gatherers spreading around a node. Running AFTER movement so the
+  // pass works on post-advance positions; the end-of-tick nudge sweep
+  // in simulationSlice repairs any push into a blocked cell.
+  separateUnits(units, deps.basePathfinder.cellSize, dt)
 }
 
 export function autoGatherPhase(ctx: TickCtx): void {
