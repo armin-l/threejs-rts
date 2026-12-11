@@ -17,6 +17,8 @@ import { constructionProgress } from './systems/BuildMenuLogic';
 import { TerrainTiles } from './components/TerrainTiles';
 import { WaterSurface } from './components/WaterSurface';
 import { TerrainDecorLayer } from './components/TerrainDecor';
+import { FogOverlay } from './components/FogOverlay';
+import { isEntityRendered } from './systems/VisibilitySystem';
 import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
 import { GhostPreview } from './components/GhostPreview';
@@ -295,9 +297,19 @@ const UnitsLayer = React.memo(function UnitsLayer({
   // tick); the single-pass partition then runs on those re-renders.
   // One iteration, zero intermediate arrays (kept from the #36-Teil).
   gameStore((s) => s.entityVersion);
+  // #80: fog-of-war filter — re-render on visibility-set changes only
+  // (roster-like cadence); the filter reads live positions at render time.
+  gameStore((s) => s.visibilityVersion);
+  // #80: the fog toggle itself must re-render the layer — otherwise a
+  // setGraphics({fogOfWar}) flip leaves the filter stale until the next
+  // roster/visibility bump (tests toggle fog on a paused match).
+  gameStore((s) => s.settings.settings.graphics.fogOfWar);
+  const fogState = gameStore.getState();
+  const fogOn = fogState.settings.settings.graphics.fogOfWar;
+  const playerSet = fogState.visibilitySets.get('player_1');
   const units: Unit[] = [];
-  for (const e of gameStore.getState().entitiesById.values()) {
-    if (e.type === 'unit') units.push(e as Unit);
+  for (const e of fogState.entitiesById.values()) {
+    if (e.type === 'unit' && isEntityRendered(fogOn, playerSet, e)) units.push(e as Unit);
   }
 
   return (
@@ -401,11 +413,21 @@ const BuildingsLayer = React.memo(function BuildingsLayer({
 }) {
   // #36: version subscription = re-render trigger, see UnitsLayer.
   gameStore((s) => s.entityVersion);
+  // #80: fog-of-war filter — enemy buildings outside player vision are not
+  // drawn (buildings are static, so the position filter never goes stale).
+  gameStore((s) => s.visibilityVersion);
+  // #80: the fog toggle itself must re-render the layer (see UnitsLayer) —
+  // a setGraphics({fogOfWar}) flip on a paused match has no roster/visibility
+  // bump, so without this subscription the building filter stays stale.
+  gameStore((s) => s.settings.settings.graphics.fogOfWar);
   const selectedBuildingId = gameStore((s) => s.selection.selectedBuildingId);
   const rallyPoints = gameStore((s) => s.rallyPoints);
+  const fogState = gameStore.getState();
+  const fogOn = fogState.settings.settings.graphics.fogOfWar;
+  const playerSet = fogState.visibilitySets.get('player_1');
   const buildings: Building[] = [];
-  for (const e of gameStore.getState().entitiesById.values()) {
-    if (e.type === 'building') buildings.push(e as Building);
+  for (const e of fogState.entitiesById.values()) {
+    if (e.type === 'building' && isEntityRendered(fogOn, playerSet, e)) buildings.push(e as Building);
   }
 
   return (
@@ -578,6 +600,8 @@ const Scene: React.FC = () => {
           masked wave overlay — no logic coupling on purpose. */}
       <TerrainDecorLayer terrain={terrain} />
       <WaterSurface terrain={terrain} />
+      {/* #80: fog-of-war dimming — mask re-bakes on visibilityVersion only */}
+      <FogOverlay terrain={terrain} />
       <GroundPlane />
       <UnitsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
       <BuildingsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />

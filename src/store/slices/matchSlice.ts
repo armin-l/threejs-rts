@@ -10,7 +10,7 @@ import { techUiSnapshot } from '../../systems/TechTreeSystem'
 import { TerrainGenerator } from '../../systems/TerrainGenerator'
 import { seedWorld } from '../seedWorld'
 
-export type MatchSlice = Pick<GameState, 'turnState' | 'phaseConfig' | 'matchElapsedSeconds' | 'aiSystems' | 'aiDifficulty' | 'pathfinder' | 'pathGrid' | 'terrain' | 'resetMatch' | 'startMatch' | 'handleKey'>
+export type MatchSlice = Pick<GameState, 'turnState' | 'phaseConfig' | 'matchElapsedSeconds' | 'aiSystems' | 'aiDifficulty' | 'pathfinder' | 'pathGrid' | 'terrain' | 'visibilitySets' | 'visibilityVersion' | 'resetMatch' | 'startMatch' | 'handleKey'>
 
 export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCreator<MatchSlice> =>
   (set, get) => ({
@@ -26,6 +26,10 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
     aiSystems: world.aiSystems,
     aiDifficulty: world.aiSystems[0]?.difficulty ?? 'normal',
     pathfinder: deps.basePathfinder,
+    // #80: fog-of-war state — published by resetMatch()/tickTurn(), consumed
+    // by the render layers + minimap (visibilityVersion = re-render trigger).
+    visibilitySets: new Map(),
+    visibilityVersion: 0,
 
     // ---- Actions ----
     /** #18: Full match restart — systems forget match history, the world is
@@ -34,6 +38,7 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
       deps.winConditionSystem.reset()
       deps.techSystem.reset()
       deps.combatSystem.reset()
+      deps.visibilityTracker.reset() // #80: fresh fog-of-war state per match
       for (const ai of world.aiSystems) ai.reset()
       // Rebuild the pathfinding grid from the (kept) terrain — stale building
       // blocks from the ended match would otherwise leak into the new one.
@@ -67,6 +72,13 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
         terrain: world.terrain,
       })
       seedWorld(get())
+      // #80: full visibility rebuild for the freshly seeded roster — the
+      // tracker starts empty, so one sync() covers every entity.
+      deps.visibilityTracker.sync(get().entitiesById.values())
+      set({
+        visibilitySets: deps.visibilityTracker.snapshot(),
+        visibilityVersion: get().visibilityVersion + 1,
+      })
     },
 
     /** #19: Start a fresh match from the main menu. Adjusts the closure

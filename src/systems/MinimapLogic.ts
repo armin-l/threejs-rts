@@ -131,9 +131,12 @@ export function drawMinimapFrame(
     gridSize: number
     cellSize: number
     mapPx: number
+    /** #80: fog-of-war dot filter — entities the caller deems invisible are
+     *  skipped (terrain and resource nodes stay drawn; see Minimap.tsx). */
+    isVisibleEntity?: (e: BaseEntity) => boolean
   },
 ): void {
-  const { getCell, entities, view, gridSize, cellSize, mapPx } = opts
+  const { getCell, entities, view, gridSize, cellSize, mapPx, isVisibleEntity } = opts
   const scale = mapPx / (gridSize * cellSize)
   const cellPx = cellSize * scale
 
@@ -147,8 +150,9 @@ export function drawMinimapFrame(
     }
   }
 
-  // 2. Entity dots.
+  // 2. Entity dots (#80: enemies outside player vision are filtered out).
   for (const e of entities) {
+    if (isVisibleEntity && !isVisibleEntity(e)) continue
     const { px, py } = worldToMinimapPixel(e.position.x, e.position.z, gridSize, cellSize, mapPx)
     ctx.fillStyle = entityDotColor(e)
     if (e.type === 'building') ctx.fillRect(Math.floor(px), Math.floor(py), 2, 2)

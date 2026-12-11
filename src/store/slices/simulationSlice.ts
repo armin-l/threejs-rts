@@ -47,6 +47,21 @@ export const createSimulationSlice = (deps: SliceDeps, world: WorldHandles): Sli
       nudgeUnitsOutOfBlockedCells(ctx)
       winConditionPhase(ctx)
 
+      // #80: incremental fog-of-war sync — only spawned/moved/demolished
+      // entities cost footprint work; the version bump fires only when a set
+      // actually changes, so render layers re-render on roster-like cadence
+      // instead of per tick. Skipped entirely while the toggle is off: the
+      // consumed state is then read by nobody (layers render everything,
+      // the overlay returns null), so fog-off matches pay no per-tick cost.
+      if (get().settings.settings.graphics.fogOfWar) {
+        if (deps.visibilityTracker.sync(prev.entitiesById.values())) {
+          set({
+            visibilitySets: deps.visibilityTracker.snapshot(),
+            visibilityVersion: get().visibilityVersion + 1,
+          })
+        }
+      }
+
       set((state) => ({
         turnState: {
           turnCount: state.turnState.turnCount + 1,

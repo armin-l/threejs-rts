@@ -118,6 +118,10 @@ test('hit flash brightens the defender and the corpse is swept without leaks', a
   const ids = await page.evaluate(() => {
     const b = (window as unknown as { __rts: StoreBridge & ProjectBridge }).__rts;
     const s = b.store.getState();
+    // #80: fog hides enemy units outside player vision — this test is about
+    // the hit flash on the defender, so fog goes off to keep the duel
+    // visible (the fog gate itself is covered by fog-of-war.spec.ts).
+    s.setGraphics({ fogOfWar: false });
     const attacker = s.addUnit({
       unitType: 'warrior', faction: 'player_1',
       position: { x: 25, y: 0, z: 20 }, attackDamage: 34,

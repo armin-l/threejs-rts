@@ -18,6 +18,7 @@ import {
   type MinimapView,
   type MinimapDrawContext,
 } from '../systems/MinimapLogic'
+import { isEntityRendered } from '../systems/VisibilitySystem'
 
 const MINIMAP_CSS_PX = 150
 const DRAW_INTERVAL_MS = 100 // ~10 Hz
@@ -62,6 +63,15 @@ export const Minimap: React.FC = () => {
         gridSize: state.terrain.gridSize,
         cellSize: state.terrain.cellSize,
         mapPx: state.terrain.gridSize,
+        // #80: fog of war — enemy dots outside player vision are skipped.
+        // Terrain and resource nodes stay drawn (classic RTS convention).
+        isVisibleEntity: (e) =>
+          e.type === 'resource_node' ||
+          isEntityRendered(
+            state.settings.settings.graphics.fogOfWar,
+            state.visibilitySets.get('player_1'),
+            e,
+          ),
       })
     }
 

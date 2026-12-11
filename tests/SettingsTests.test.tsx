@@ -159,6 +159,23 @@ describe('SettingsSystem persistence via storage seam', () => {
     expect(reloaded.settings.accessibility.colorblindPalette).toBe('okabe-ito')
   })
 
+  // #80: the Fog of War toggle is an accessibility option — default on,
+  // persisted through the storage seam (issue acceptance criterion).
+  it('fogOfWar defaults to on and persists through save/reload (#80)', () => {
+    expect(DEFAULT_SETTINGS.graphics.fogOfWar).toBe(true)
+    const storage = makeMockStorage()
+    const s = new SettingsSystem(storage)
+    expect(s.settings.graphics.fogOfWar).toBe(true)
+    s.setGraphics({ fogOfWar: false })
+    s.save()
+
+    const reloaded = new SettingsSystem(storage)
+    expect(reloaded.settings.graphics.fogOfWar).toBe(false)
+    // …and a corrupt/missing entry falls back to the default (on).
+    const fresh = new SettingsSystem(makeMockStorage({ [SETTINGS_STORAGE_KEY]: '{bad' }))
+    expect(fresh.settings.graphics.fogOfWar).toBe(true)
+  })
+
   it('save is a no-op without storage; mutations still work in memory', () => {
     const s = new SettingsSystem(undefined)
     s.setSound({ volume: 2 })

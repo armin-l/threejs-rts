@@ -25,6 +25,7 @@ import { TechTreeSystem } from '../systems/TechTreeSystem'
 import { SoundSystem } from '../systems/SoundSystem'
 import { SettingsSystem } from '../systems/SettingsSystem'
 import { MatchLogSystem } from '../systems/MatchLogSystem'
+import { VisibilityTracker } from '../systems/VisibilitySystem'
 import type { StorageLike } from '../systems/SettingsSystem'
 import type { GameState, SliceDeps, WorldHandles, StoreOptions } from './state'
 import { createEntitySlice } from './slices/entitySlice'
@@ -54,6 +55,8 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
   const soundSystem = new SoundSystem()
   const settingsSystem = new SettingsSystem(storage)
   const matchLogSystem = new MatchLogSystem(storage)
+  // #80: fog-of-war visibility tracker — one per store (test isolation).
+  const visibilityTracker = new VisibilityTracker()
   // Keep the sound system in sync with loaded settings
   soundSystem.muted = settingsSystem.settings.sound.muted
   soundSystem.volume = settingsSystem.settings.sound.volume
@@ -68,6 +71,7 @@ export function createGameStore(storage?: StorageLike, options?: StoreOptions) {
     soundSystem,
     settingsSystem,
     matchLogSystem,
+    visibilityTracker,
     hasCustomAi: options?.aiSystems !== undefined,
     startInMenu: options?.startInMenu ?? false,
   }

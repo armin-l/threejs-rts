@@ -17,6 +17,8 @@ export interface GraphicsSettings {
   shadows: boolean
   showGrid: boolean
   showHPBars: boolean
+  /** #80: Fog of War on/off — accessibility option, default on (issue #80). */
+  fogOfWar: boolean
 }
 
 export interface AccessibilitySettings {
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
     shadows: true,
     showGrid: true,
     showHPBars: true,
+    fogOfWar: true, // #80: Fog of War default on (accessibility option)
   },
   keybindings: {
     pause: 'p',
@@ -191,7 +194,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     if (g.quality === 'low' || g.quality === 'medium' || g.quality === 'high') {
       out.graphics.quality = g.quality
     }
-    for (const flag of ['antialias', 'shadows', 'showGrid', 'showHPBars'] as const) {
+    for (const flag of ['antialias', 'shadows', 'showGrid', 'showHPBars', 'fogOfWar'] as const) {
       const value = g[flag]
       if (typeof value === 'boolean') out.graphics[flag] = value
     }

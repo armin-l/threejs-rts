@@ -389,6 +389,16 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
   await page.keyboard.press('p') // pause: frozen positions make clicks deterministic
   expect((await snapshot(page)).phase).toBe('paused')
 
+  // #80: Der Attack-Order-Teil dieses Tests klickt per Entity-Raycast auf die
+  // Enemy-Mesh — im Nebel wäre der Enemy unsichtbar und der Klick ein Ground-
+  // Move. Das Fog-Gate selbst deckt fog-of-war.spec.ts ab, also ohne Nebel.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { getState(): { setGraphics: (p: Record<string, unknown>) => void } } }
+    }
+    w.__rts?.store.getState().setGraphics({ fogOfWar: false })
+  })
+
   // --- Gather order: select the worker, right-click the wood node ---
   const setup = await page.evaluate(() => {
     const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
@@ -534,6 +544,16 @@ test('world-anchored display overlays are pointer-transparent (#8 root cause)', 
 
 test('box-select drag selects player units in the rectangle; shift adds (#9)', async ({ page }) => {
   await gotoAndStart(page)
+  // #80: Der Fog-Overlay-Layer kostet auf dem Software-Rasterizer FRAME-TIME;
+  // dieser Test lief schon vor #80 bei ~84s nah am 90s-Timeout. Die Selektion
+  // selbst ist store-basiert und fog-neutral — das Fog-Gate deckt
+  // fog-of-war.spec.ts ab, hier läuft der Test ohne Nebel.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { getState(): { setGraphics: (p: Record<string, unknown>) => void } } }
+    }
+    w.__rts?.store.getState().setGraphics({ fogOfWar: false })
+  })
   await snapshot(page)
   await page.keyboard.press('p') // pause: frozen unit positions
   expect((await snapshot(page)).phase).toBe('paused')
@@ -580,7 +600,33 @@ test('box-select drag selects player units in the rectangle; shift adds (#9)', a
 
   // --- Small drag (< threshold): no overlay, no box selection ---
   await clearSelection()
-  const empty = await project(page, 25, 0, 25) // empty ground, no units within radius 4
+  // #80: "empty ground" cannot be a hardcoded point — worker positions at
+  // pause time are wall-clock dependent (auto-gather), and a unit within the
+  // click radius (4) is legitimately selected by the ground click. Scan
+  // candidates near the base and pick one with >= 10 clearance from every
+  // player unit (click radius + screen-projection slack).
+  const emptyWorld = await page.evaluate(() => {
+    const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+    const s = w.__rts!.store.getState()
+    const units: { x: number; z: number }[] = []
+    s.entitiesById.forEach((e) => {
+      if (e.type === 'unit' && e.faction === 'player_1' && e.position) units.push(e.position)
+    })
+    const candidates: [number, number][] = [
+      [25, 25],
+      [30, 25],
+      [25, 30],
+      [30, 30],
+      [20, 30],
+      [30, 20],
+    ]
+    for (const [x, z] of candidates) {
+      if (units.every((u) => Math.hypot(u.x - x, u.z - z) >= 10)) return { x, z }
+    }
+    return null
+  })
+  expect(emptyWorld, 'no empty-ground candidate with >= 10 clearance').not.toBeNull()
+  const empty = await project(page, emptyWorld!.x, 0, emptyWorld!.z)
   const cx = box!.x + empty.x
   const cy = box!.y + empty.y
   await page.mouse.move(cx, cy)

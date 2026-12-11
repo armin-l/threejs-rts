@@ -21,6 +21,15 @@ const getCameraTarget = (page: Page) =>
 test.describe('minimap (#22)', () => {
   test('renders terrain, entity dots and the viewport rectangle', async ({ page }) => {
     await gotoAndStart(page)
+    // #80: fog filters enemy dots off the minimap. This test asserts the
+    // faction dot colours of the full roster, so fog goes off first (the
+    // fog gate itself is covered by fog-of-war.spec.ts).
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __rts?: { store: { getState: () => { setGraphics: (p: Record<string, unknown>) => void } } }
+      }
+      w.__rts?.store.getState().setGraphics({ fogOfWar: false })
+    })
     const minimap = page.getByTestId('rts-minimap')
     await expect(minimap).toBeVisible()
     // Let a couple of ~10 Hz draw ticks land.

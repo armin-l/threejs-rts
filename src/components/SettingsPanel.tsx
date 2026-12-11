@@ -123,6 +123,16 @@ export const SettingsPanel: React.FC = () => {
           />
         </div>
       ))}
+      {/* #80: Fog of War — accessibility option, default on */}
+      <div style={ROW_STYLE}>
+        <span>Fog of War</span>
+        <input
+          type="checkbox"
+          aria-label="Fog of War"
+          checked={settings.graphics.fogOfWar}
+          onChange={(e) => gameStore.getState().setGraphics({ fogOfWar: e.target.checked })}
+        />
+      </div>
 
       {/* ---- Keybindings ---- */}
       <div style={SECTION_STYLE}>Keybindings</div>

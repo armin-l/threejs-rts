@@ -90,6 +90,9 @@ async function decodeMask(page: Page, buf: Buffer): Promise<MaskStats> {
 }
 
 test('seven building types render seven distinct silhouettes (#23)', async ({ page }) => {
+  // 7 × (screenshot + in-page decode) under SwiftShader took 78 s even before
+  // #80 — the 90 s config budget left no margin for slow CI runners.
+  test.setTimeout(150_000)
   await gotoAndStart(page)
   await page.keyboard.press('p') // pause: deterministic scene
   await page.waitForTimeout(300)
@@ -100,6 +103,13 @@ test('seven building types render seven distinct silhouettes (#23)', async ({ pa
       const el = document.querySelector(sel) as HTMLElement | null
       if (el) el.style.display = 'none'
     }
+    // #80: Der Fog-Overlay-Layer kostet einen full-map-Blending-Pass auf dem
+    // Software-Rasterizer; dieser Test lief schon vor #80 nah am 90s-Budget.
+    // Das Fog-Gate selbst deckt fog-of-war.spec.ts ab.
+    const w = window as unknown as {
+      __rts?: { store: { getState(): { setGraphics: (p: Record<string, unknown>) => void } } }
+    }
+    w.__rts?.store.getState().setGraphics({ fogOfWar: false })
   })
 
   // 1) Seven empty grass cells, ≥8 apart on at least one axis.

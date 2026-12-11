@@ -24,6 +24,7 @@ import type {
   Projectile,
 } from '../types'
 import type { FlashMap } from '../systems/HitFeedback'
+import type { VisibilityTracker } from '../systems/VisibilitySystem'
 import type { AStarPathfinder } from '../systems/AStarPathfinder'
 import type { GatheringSystem } from '../systems/GatheringSystem'
 import type { SoundSystem } from '../systems/SoundSystem'
@@ -122,6 +123,15 @@ export interface GameState {
 
   /** #47: in-flight projectiles — damage lands after the flight time. */
   projectiles: Projectile[]
+
+  /** #80: per-faction visible cell keys ("col_row") — published by the
+   *  incremental VisibilityTracker; consumed by the render layers, the fog
+   *  overlay and the minimap (never dead state — cf. the #27(b) guard). */
+  visibilitySets: Map<FactionValue, ReadonlySet<string>>
+
+  /** #80: bumped only when a visibility set actually changes (roster-like
+   *  cadence) — the render layers subscribe to it instead of per-tick. */
+  visibilityVersion: number
 
   /** Currently selected unit ids */
   selection: UnitSelection
@@ -271,6 +281,8 @@ export interface SliceDeps {
   soundSystem: SoundSystem
   settingsSystem: SettingsSystem
   matchLogSystem: MatchLogSystem
+  /** #80: incremental fog-of-war visibility tracker (per store instance). */
+  visibilityTracker: VisibilityTracker
   /** True when the caller supplied a custom AI roster (sim harness) — startMatch never replaces it (#19). */
   hasCustomAi: boolean
   /** Mirror of StoreOptions.startInMenu (#19 menu phase gate). */

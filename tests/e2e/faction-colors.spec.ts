@@ -91,6 +91,13 @@ test('player vs AI buildings are colour-coded; colourblind toggle switches the p
       const el = document.querySelector(sel) as HTMLElement | null
       if (el) el.style.display = 'none'
     }
+    // #80: der KI-Town-Center liegt outside der Spieler-Sichtlinie und wird vom
+    // Nebel verborgen. Dieser Test zählt die Sockel-Pixel BEIDER Fraktionen, also
+    // geht der Nebel vorher aus (das Fog-Gate selbst deckt fog-of-war.spec.ts ab).
+    const w = window as unknown as {
+      __rts?: { store: { getState(): { setGraphics: (p: Record<string, unknown>) => void } } }
+    }
+    w.__rts?.store.getState().setGraphics({ fogOfWar: false })
   })
 
   // 1) Locate both town centers, centre the camera between them.
