@@ -215,7 +215,7 @@ export function constructionPhase(ctx: TickCtx): void {
 
 export function productionPhase(ctx: TickCtx): void {
   const { get, dt } = ctx
-  const { matchLogSystem, basePathfinder } = ctx.deps
+  const { matchLogSystem, basePathfinder, soundSystem } = ctx.deps
   // 5) Production: advance queues and spawn completed units
   for (const e of Array.from(get().entitiesById.values())) {
     if (e.type !== 'building') continue
@@ -239,6 +239,8 @@ export function productionPhase(ctx: TickCtx): void {
         const rally = get().rallyPoints[b.id]
         if (rally) get().moveUnit(newUnitId, rally)
         matchLogSystem.addEntityEvent('unit_spawned', b, item.unitTypeId ?? 'warrior')
+        // #72: production completion is audible (SOUND_PROFILES already had it).
+        soundSystem.play('production')
       }
     }
     b.productionQueue = b.productionQueue.filter((i) => i.completedAt === undefined)
