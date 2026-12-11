@@ -63,6 +63,12 @@ export const BUILDING_COMBAT_STATS: Record<string, { damage: number; range: numb
  *  that is a ~200 ms flight, the issue's suggested travel time. */
 export const PROJECTILE_SPEED = 20
 
+/** #67: minimum time between chase re-paths while the target keeps moving
+ *  (ms). A running-out-of-path always re-paths immediately — the cooldown
+ *  only throttles re-paths taken WHILE a live path is still being followed,
+ *  which is what used to run A* 60×/s per chasing unit. */
+export const COMBAT_REPATH_COOLDOWN_MS = 250
+
 /** #47: payload of a ranged shot — the store turns it into a Projectile. */
 export interface ProjectileLaunch {
   sourceId: string
@@ -84,6 +90,10 @@ export interface CombatEvents {
 export class CombatSystem {
   /** last attack timestamp per attacker (ms) */
   private lastAttackAt = new Map<string, number>()
+
+  /** #67: per-unit chase re-path memo — when the path was last recomputed
+   *  and which approach cell it aimed at. See tick()'s out-of-range branch. */
+  private combatRepathMemo = new Map<string, { atMs: number; approachKey: string }>()
 
   /**
    * Resolve one tick of combat.
@@ -133,8 +143,21 @@ export class CombatSystem {
       if (dist > stats.range && !adjacent) {
         // Walk toward target. The target's own cell is blocked (buildings
         // block their cell), so path to the nearest passable adjacent cell.
+        // #67: re-path throttle — the old code ran findPath EVERY tick per
+        // chasing unit (60/s × N × grid scan), the hot path in big fights.
+        // Re-path only when the path ran out, or when the target's approach
+        // cell changed AND the cooldown elapsed (hysteresis against repath
+        // spam). While the unit follows a live path, combat makes zero A*
+        // calls; grid changes under a path are repaired by the movement
+        // phase's waypoint validation (#67).
         const approach = approachCell(pathfinder, u.position, target.position)
-        u.path = approach ? pathfinder.findPath(u.position, approach) : []
+        const approachKey = approach ? `${approach.x},${approach.z}` : ''
+        const memo = this.combatRepathMemo.get(u.id)
+        const targetMoved = memo === undefined || memo.approachKey !== approachKey
+        if (u.path.length === 0 || (targetMoved && nowMs >= (memo?.atMs ?? 0) + COMBAT_REPATH_COOLDOWN_MS)) {
+          u.path = approach ? pathfinder.findPath(u.position, approach) : []
+          this.combatRepathMemo.set(u.id, { atMs: nowMs, approachKey })
+        }
         if (u.path.length === 0) {
           // #15: target unreachable (sealed off / no path). Give up instead of
           // oscillating 'moving'↔'attacking' forever — store step 1 flips an
@@ -228,5 +251,6 @@ export class CombatSystem {
 
   reset(): void {
     this.lastAttackAt.clear()
+    this.combatRepathMemo.clear() // #67: chase memos are match-scoped
   }
 }

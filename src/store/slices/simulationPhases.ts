@@ -22,6 +22,32 @@ export interface TickCtx {
 export function movementPhase(ctx: TickCtx): void {
   const { get, dt, prev } = ctx
   const { soundSystem, matchLogSystem, basePathfinder } = ctx.deps
+  // #67: the grid changes mid-match (buildings placed or destroyed) while
+  // units already hold paths computed against the OLD grid. Validate before
+  // moving: a waypoint whose cell turned blocked triggers exactly one re-
+  // path toward the order target — A* only ever returns passable cells, so
+  // one repair per grid change suffices (no per-tick repath spam). A unit
+  // that ended up INSIDE a freshly blocked cell (placement does not check
+  // units) is nudged out to the nearest passable cell first. Invariant after
+  // this pass: no living unit stands on or walks through a blocked cell.
+  for (const e of prev.entitiesById.values()) {
+    if (e.type !== 'unit') continue
+    const u = e as Unit
+    if (u.dying) continue
+    const here = basePathfinder.toGrid(u.position)
+    if (here && !basePathfinder.grid[here[0]][here[1]]) {
+      const out = nearestPassableCell(basePathfinder, u.position)
+      if (out) u.position = { x: out.x, y: u.position.y, z: out.z }
+    }
+    if ((u.action !== 'moving' && u.action !== 'returning') || u.path.length === 0) continue
+    const next = u.path[0]
+    const cell = basePathfinder.toGrid(next)
+    if (cell && basePathfinder.grid[cell[0]][cell[1]]) continue // waypoint still valid
+    // Blocked (or off-grid) waypoint → re-path once toward the order target.
+    // An empty result means unreachable; the arrival logic below resolves
+    // the state (deposit / attacking / idle) exactly like a finished path.
+    u.path = basePathfinder.findPath(u.position, u.target ?? next)
+  }
   // 1) Movement: advance every moving unit along its path
   for (const e of prev.entitiesById.values()) {
     if (e.type !== 'unit') continue

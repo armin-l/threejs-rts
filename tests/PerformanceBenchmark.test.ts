@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { performance } from 'node:perf_hooks'
 import { createGameStore } from '../src/store/gameStore'
+import type { Unit } from '../src/types'
 
 /**
  * Performance benchmark (Beta gate): the simulation tick must handle
@@ -105,6 +106,109 @@ describe('Performance benchmark', () => {
     console.log(`tickTurn with 150 units: avg ${avg.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms`)
 
     expect(store.getState().turnState.turnCount).toBeGreaterThan(0)
+    expect(avg).toBeLessThan(TICK_BUDGET_MS)
+    expect(p95).toBeLessThan(TICK_BUDGET_MS)
+  })
+
+  // #67: chase stress — two armies of 60 warriors face each other across a
+  // building wall with two open corridors. Before #67 every out-of-range
+  // attacker ran findPath EVERY tick (60/s × N × grid scan); with the re-
+  // path throttle + cache invalidation + movement-phase waypoint validation
+  // the tick must stay in budget — even while buildings land mid-run and
+  // change the grid under live paths.
+  it('120 chasing units through a building wall tick under budget (#67)', () => {
+    const store = createGameStore(undefined, { startInMenu: true })
+    store.getState().startMatch({ seed: 6701 })
+    const pf = store.getState().pathfinder
+    const center = (r: number, c: number) => ({ x: c + 0.5, y: 0, z: r + 0.5 })
+
+    // Wall across col 22 with corridors at rows 10–14 and 35–39 so the map
+    // stays connected: paths exist but are long detours.
+    let wallBuilt = 0
+    for (let r = 0; r < 50; r++) {
+      if ((r >= 10 && r <= 14) || (r >= 35 && r <= 39)) continue
+      const id = store.getState().addBuilding({
+        buildingType: 'watchtower', position: center(r, 22), faction: 'neutral_ai', instant: true,
+      })
+      if (id) wallBuilt++
+    }
+    expect(wallBuilt).toBeGreaterThan(30)
+
+    // Two armies near the wall (cols 14–19 vs 25–30) so the chase connects
+    // within the benchmark's short sim window.
+    const left: string[] = []
+    const right: string[] = []
+    for (let r = 1; r < 49 && (left.length < 60 || right.length < 60); r++) {
+      for (let c = 1; c < 49 && (left.length < 60 || right.length < 60); c++) {
+        if (!pf.grid[r][c]) continue
+        if (c >= 14 && c <= 19 && left.length < 60) {
+          left.push(store.getState().addUnit({
+            unitType: 'warrior', faction: 'player_1', position: center(r, c), hp: 100000, maxHp: 100000,
+          }))
+        } else if (c >= 25 && c <= 30 && right.length < 60) {
+          right.push(store.getState().addUnit({
+            unitType: 'warrior', faction: 'neutral_ai', position: center(r, c), hp: 100000, maxHp: 100000,
+          }))
+        }
+      }
+    }
+    expect(left).toHaveLength(60)
+    expect(right).toHaveLength(60)
+    // Cross-orders: every left warrior attacks a right warrior (1:1 pairing).
+    for (let i = 0; i < left.length; i++) store.getState().attackUnit(left[i], right[i % right.length])
+
+    // Warm up JIT + first re-paths
+    for (let i = 0; i < 20; i++) store.getState().tickTurn()
+
+    const samples: number[] = []
+    let churn = 0
+    for (let i = 0; i < 200; i++) {
+      // Mid-run grid churn BEFORE the tick: buildings landing near the
+      // corridors change the grid under live paths (cache invalidation +
+      // validation + nudge all fire on the tick being measured).
+      if (i % 25 === 0 && churn < 8) {
+        const r = 8 + ((churn * 13) % 34)
+        const c = 20 + (churn % 5)
+        if (pf.grid[r]?.[c]) {
+          store.getState().addBuilding({
+            buildingType: 'watchtower', position: center(r, c), faction: 'neutral_ai', instant: true,
+          })
+        }
+        churn++
+      }
+      const t0 = performance.now()
+      store.getState().tickTurn()
+      samples.push(performance.now() - t0)
+    }
+
+    const avg = samples.reduce((a, b) => a + b, 0) / samples.length
+    const p95 = [...samples].sort((a, b) => a - b)[Math.floor(samples.length * 0.95)]
+    console.log(`tickTurn #67 chase (120 units + wall): avg ${avg.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms`)
+
+    expect(store.getState().turnState.turnCount).toBeGreaterThan(0)
+
+    // The scenario must actually be running: the majority of the armies is
+    // chasing (moving/attacking) rather than stuck idle.
+    const armies = [...left, ...right]
+    const chasing = armies.filter((id) => {
+      const e = store.getState().entitiesById.get(id)
+      if (!e || e.type !== 'unit') return false
+      const u = e as Unit
+      return !u.dying && (u.action === 'moving' || u.action === 'attacking') && u.path.length > 0
+    }).length
+    expect(chasing, 'chase stress produced no active chasing').toBeGreaterThan(armies.length / 2)
+
+    // Invariant: after the last tick no living unit stands inside a blocked
+    // cell (movement-phase validation + nudge).
+    for (const e of store.getState().entitiesById.values()) {
+      if (e.type !== 'unit') continue
+      const u = e as Unit
+      if (u.dying) continue
+      const cell = pf.toGrid(u.position)
+      if (!cell) continue
+      expect(pf.grid[cell[0]][cell[1]], `unit at (${cell[0]},${cell[1]}) stands inside a blocked cell`).toBe(true)
+    }
+
     expect(avg).toBeLessThan(TICK_BUDGET_MS)
     expect(p95).toBeLessThan(TICK_BUDGET_MS)
   })

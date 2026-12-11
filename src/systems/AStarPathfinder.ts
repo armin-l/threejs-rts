@@ -116,6 +116,11 @@ export class AStarPathfinder implements PublicPathGrid {
       }
     }
     this.obstacles.set(obstacleId, occupied)
+    // #67: cached paths were computed against the OLD grid — one crossing a
+    // freshly blocked cell would march units straight into the building.
+    // Drop the whole cache; A* refills it on demand (cache = optimisation,
+    // never correctness).
+    if (occupied.length > 0) this.cachedPaths.clear()
   }
 
   unblockCells(obstacleId: string): void {
@@ -129,6 +134,9 @@ export class AStarPathfinder implements PublicPathGrid {
       }
     }
     this.obstacles.delete(obstacleId)
+    // #67: same staleness rule as blockCells — the terrain changed, the
+    // cache was computed against something that no longer exists.
+    this.cachedPaths.clear()
   }
 
   /** #18: Rebuild the grid to its pristine state (match restart) — clears
