@@ -128,8 +128,12 @@ describe('seedWorld terrain adaptation (#77)', () => {
     }
   })
 
-  it('keeps the classic layout when the ground allows it (default seed)', () => {
-    const s = seededStore(1337).getState()
+  it('keeps the classic layout when the ground allows it', () => {
+    // #78 changed which seeds allow the classic layout: seed 1337's barracks
+    // spot (32,24) is mountain under patch-based generation. Seed 3 is the
+    // first seed where every classic spot is grass (verified for seeds 1-400),
+    // so the seeder keeps the classic positions there.
+    const s = seededStore(3).getState()
     const buildings = [...s.entitiesById.values()].filter((e) => e.type === 'building') as Building[]
     const tc = buildings.find((b) => b.faction === 'player_1' && b.buildingType === 'towncenter')!
     const barracks = buildings.find((b) => b.faction === 'player_1' && b.buildingType === 'barracks')!

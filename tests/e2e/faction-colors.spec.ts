@@ -152,6 +152,7 @@ test('player vs AI buildings are colour-coded; colourblind toggle switches the p
   expect(counts[1].blue, 'AI TC box must not contain player blue').toBeLessThanOrEqual(2)
 
   // 4) Toggle the colourblind palette → Okabe-Ito colours replace both.
+  const before = counts
   await page.evaluate(() => {
     const s = (window as unknown as { __rts: { store: { getState: () => { setAccessibility: (p: { colorblindPalette: string }) => void } } } }).__rts
     s.store.getState().setAccessibility({ colorblindPalette: 'okabe-ito' })
@@ -159,7 +160,11 @@ test('player vs AI buildings are colour-coded; colourblind toggle switches the p
   await page.waitForTimeout(300)
   counts = await decodeCounts(page, await page.screenshot(), pts)
   expect(counts[0].okabe, 'player TC must switch to Okabe-Ito blue').toBeGreaterThanOrEqual(25)
-  expect(counts[0].blue, 'default blue must be gone after the toggle').toBeLessThanOrEqual(2)
+  // #78: patch-based terrain can put a water patch inside the crop box, and
+  // rendered water sits within TOL of the default-blue reference. Water is
+  // static across the toggle, so assert the plinth replacement as a delta
+  // instead of a zero: the plinth's own blue pixels must be gone.
+  expect(before[0].blue - counts[0].blue, 'player plinth blue must be replaced by Okabe-Ito').toBeGreaterThanOrEqual(23)
   expect(counts[1].verm, 'AI TC must switch to Okabe-Ito vermillion').toBeGreaterThanOrEqual(25)
-  expect(counts[1].red, 'default red must be gone after the toggle').toBeLessThanOrEqual(2)
+  expect(before[1].red - counts[1].red, 'AI plinth red must be replaced by Okabe-Ito').toBeGreaterThanOrEqual(23)
 })

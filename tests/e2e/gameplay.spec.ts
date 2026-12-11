@@ -283,8 +283,17 @@ test('selecting the barracks opens the spawn panel; queueing a warrior spawns a 
 
   const unitsBefore = (await snapshot(page)).unitCount
 
-  // Seeded barracks sits at (32, 0, 24); click its mesh to select it.
-  await clickWorld(page, 32, 1, 24)
+  // #78: patch-based terrain means the seeded barracks is no longer at a
+  // fixed cell for seed 1337 — read its actual position from the store.
+  const barracksPos = await page.evaluate(() => {
+    const w = window as unknown as {
+      __rts?: { store: { getState(): { entitiesById: Map<string, { type: string; buildingType?: string; faction: string; position: { x: number; z: number } }> } } }
+    }
+    const s = w.__rts!.store.getState()
+    const b = [...s.entitiesById.values()].find((e) => e.type === 'building' && e.buildingType === 'barracks' && e.faction === 'player_1')
+    return { x: b!.position.x, z: b!.position.z }
+  })
+  await clickWorld(page, barracksPos.x, 1, barracksPos.z)
 
   // SpawnPanel (drei <Html>) appears with the warrior button (cost shown).
   const warriorBtn = page.getByRole('button', { name: /\+Warrior/ })
