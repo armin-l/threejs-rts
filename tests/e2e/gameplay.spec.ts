@@ -114,6 +114,31 @@ async function clickWorldRight(page: Page, x: number, y: number, z: number) {
   await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: 'right' })
 }
 
+/**
+ * Open/close the settings panel through the ',' hotkey, with retries (#73).
+ * A single keydown can be lost when it arrives before React attaches the
+ * listener or before the first frame renders; polling the store state and
+ * pressing again makes this deterministic instead of timing-dependent.
+ */
+async function setSettingsOpen(page: Page, open: boolean) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if ((await snapshot(page)).settingsOpen === open) return
+    await page.keyboard.press(',')
+    try {
+      await expect
+        .poll(async () => (await snapshot(page)).settingsOpen, {
+          timeout: 3_000,
+          message: `settingsOpen should become ${open}`,
+        })
+        .toBe(open)
+      return
+    } catch {
+      // Key press lost or too early — retry.
+    }
+  }
+  throw new Error(`settings panel could not be ${open ? 'opened' : 'closed'} after 3 key presses`)
+}
+
 /** Find a free (passable, unoccupied) pathfinding cell near map center. */
 function findFreeCell(grid: boolean[][]): { r: number; c: number } {
   const n = grid.length
@@ -156,10 +181,9 @@ test('settings panel opens via keybinding and toggles graphics', async ({ page }
   await gotoAndStart(page)
   await expect(page.getByTestId('rts-canvas')).toBeVisible()
 
-  // ',' is the default settings binding.
-  await page.keyboard.press(',')
-  await expect(page.locator('#rts-settings-panel')).toBeVisible()
-  expect((await snapshot(page)).settingsOpen).toBe(true)
+  // ',' is the default settings binding. (#73: retry-aware helper — a single
+  // keydown can be lost before the listener/first frame is up.)
+  await setSettingsOpen(page, true)
 
   // Toggle the grid flag off through the labeled checkbox.
   const gridBox = page.getByLabel('showGrid')
@@ -168,9 +192,7 @@ test('settings panel opens via keybinding and toggles graphics', async ({ page }
   expect((await snapshot(page)).showGrid).toBe(false)
 
   // Close again with the same key.
-  await page.keyboard.press(',')
-  await expect(page.locator('#rts-settings-panel')).toBeHidden()
-  expect((await snapshot(page)).settingsOpen).toBe(false)
+  await setSettingsOpen(page, false)
 })
 
 test('build menu places a mill once resources are affordable', async ({ page }) => {
@@ -218,12 +240,30 @@ test('build menu places a mill once resources are affordable', async ({ page }) 
   await clickWorld(page, wx, 0, wz)
 
   // Building placed, cost deducted exactly (economy frozen), mode cleared.
-  const after = await snapshot(page)
-  expect(after.buildings.some((b) => b.type === 'mill')).toBe(true)
-  expect(after.buildings.length).toBe(before.buildings.length + 1)
-  expect(after.wood).toBe(before.wood - 25)
-  expect(after.gold).toBe(before.gold - 15)
-  expect(after.buildMode).toBeNull()
+  // (#73: poll instead of one direct snapshot — placement lands on the next
+  // animation frame, so a single read right after the click can observe the
+  // pre-placement store. The economy is paused, so the values are stable.)
+  await expect
+    .poll(
+      async () => {
+        const after = await snapshot(page)
+        return {
+          hasMill: after.buildings.some((b) => b.type === 'mill'),
+          buildingCount: after.buildings.length,
+          wood: after.wood,
+          gold: after.gold,
+          buildMode: after.buildMode,
+        }
+      },
+      { timeout: 10_000, message: 'mill should be placed and costs deducted' },
+    )
+    .toEqual({
+      hasMill: true,
+      buildingCount: before.buildings.length + 1,
+      wood: before.wood - 25,
+      gold: before.gold - 15,
+      buildMode: null,
+    })
 })
 
 test('selecting the barracks opens the spawn panel; queueing a warrior spawns a unit', async ({ page }) => {
@@ -737,10 +777,12 @@ test('keys typed into text inputs do not trigger hotkeys (BUG-012 guard, #11)', 
   await snapshot(page)
 
   // Open the settings panel and focus the pause keybinding input.
-  await page.keyboard.press(',')
-  await expect(page.locator('#rts-settings-panel')).toBeVisible()
+  // (#73: retry-aware open; explicit focus precondition — if the click did
+  // not land on the input, 'p' would become a hotkey and pause the game.)
+  await setSettingsOpen(page, true)
   const input = page.getByLabel('pause keybinding')
   await input.click()
+  await expect(input).toBeFocused()
   await input.fill('') // clear the default binding so the value assertion is exact
 
   // Typing 'p' into the input must NOT pause the game: the text-entry

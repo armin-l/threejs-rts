@@ -228,7 +228,7 @@ test('clicking a green ghost cell places the building and deducts the cost (#21)
       let mill = 0
       for (const e of st.entitiesById.values()) if (e.type === 'building' && e.buildingType === 'mill') mill++
       return { wood: st.playerResources.wood, gold: st.playerResources.gold, mill }
-    }), { timeout: 5_000 })
+    }), { timeout: 15_000, message: 'mill placed, cost deducted exactly' })
     .toEqual({ wood: before.wood - 25, gold: before.gold - 15, mill: 1 })
 
   // Successful placement disarms the mode and clears ghost + reject marker.

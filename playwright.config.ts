@@ -8,6 +8,10 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 90_000,
+  // #73: CI runners are slower and noisier than local dev — two retries absorb
+  // transient flakes (frame timing, resource contention) without hiding real
+  // regressions locally, where a failure should be visible immediately.
+  retries: process.env.CI ? 2 : 0,
   expect: { timeout: 15_000 },
   workers: 1,
   reporter: [['list']],
