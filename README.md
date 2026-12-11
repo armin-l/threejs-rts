@@ -4,7 +4,7 @@ Browserbasiertes RTS-Spiel in Three.js – von MVP bis v1.0. Solo gegen die KI: 
 
 ## Features
 
-- **Gameplay**: A\*-Pathfinding, Gathering-Wirtschaftskette (Gather → Inventar → Return-to-base → Deposit), Kampfsystem mit Attack/Cooldown/Range, Tech Tree Lite (economy/military/defense), Win/Lose-Bedingung
+- **Gameplay**: A\*-Pathfinding, Gathering-Wirtschaftskette (Gather → Inventar → Return-to-base → Deposit), Kampfsystem mit Attack/Cooldown/Range, Idle-HP-Regeneration (#65: beschädigte Einheiten heilen 1 HP/s, wenn sie idle sind — Cap auf maxHp, KI symmetrisch), Tech Tree Lite (economy/military/defense), Win/Lose-Bedingung
 - **KI-Gegner**: 3 Schwierigkeitsgrade (easy/normal/hard) über Build-Time und Kampf-Damage-Multiplier
 - **Prozedurale Map**: Terrain-Typen Gras/Wasser/Berg (seeded, deterministisch), Wasser/Berg impassable
 - **Settings Menu**: Grafik-Optionen (Quality-Presets, Antialias, Shadows, Grid, HP-Balken), Keybindings, Sound (Volume/Mute), persistiert via `localStorage`

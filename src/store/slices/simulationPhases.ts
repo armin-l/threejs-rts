@@ -9,6 +9,7 @@ import { GATHER_RADIUS, findBaseFor, nearestPassableCell } from '../state'
 import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
 import { advanceUnit } from '../../systems/MovementSystem'
 import { GATHERER_UNITS, countMills, effectiveInventoryCapacity } from '../../systems/ProductionLogic'
+import { isRegenEligible, regenHealAmount } from '../../systems/RegenLogic'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
 export interface TickCtx {
   get: StoreApi<GameState>['getState']
@@ -267,5 +268,24 @@ export function techPhase(ctx: TickCtx): void {
         return { ...state } // #33: fresh root reference
       })
     }
+  }
+}
+
+/**
+ * #65: idle units slowly recover HP — "camping/regeneration as gameplay":
+ * pull a damaged unit back, let it sit idle, and it heals toward maxHp.
+ * Only the 'idle' action qualifies (isRegenEligible), corpses never do,
+ * and the rule is faction-agnostic so the AI benefits symmetrically.
+ * heal() caps at maxHp and bumps a fresh root reference per healed unit
+ * (#33), so no extra bookkeeping is needed here.
+ */
+export function regenPhase(ctx: TickCtx): void {
+  const { get, dt } = ctx
+  const heal = get().heal
+  for (const e of get().entitiesById.values()) {
+    if (e.type !== 'unit') continue
+    const u = e as Unit
+    if (!isRegenEligible(u)) continue
+    heal(u.id, regenHealAmount(dt))
   }
 }

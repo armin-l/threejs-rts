@@ -5,7 +5,7 @@
  */
 import type { GameState, SliceCreator, SliceDeps, WorldHandles } from '../state'
 import type { TickCtx } from './simulationPhases'
-import { movementPhase, autoGatherPhase, gatheringPhase, techPhase, nudgeUnitsOutOfBlockedCells } from './simulationPhases'
+import { movementPhase, autoGatherPhase, gatheringPhase, techPhase, regenPhase, nudgeUnitsOutOfBlockedCells } from './simulationPhases'
 import { combatPhase, projectilePhase, corpseSweepPhase, aiPhase, constructionPhase, productionPhase, winConditionPhase } from './simulationWarPhases'
 
 export type SimulationSlice = Pick<GameState, 'unitFlashes' | 'projectiles' | 'tickTurn'>
@@ -35,6 +35,7 @@ export const createSimulationSlice = (deps: SliceDeps, world: WorldHandles): Sli
       autoGatherPhase(ctx)
       gatheringPhase(ctx)
       techPhase(ctx)
+      regenPhase(ctx) // #65: idle units recover HP — before the war phases
       combatPhase(ctx)
       projectilePhase(ctx) // #47: land arrows whose flight time elapsed
       corpseSweepPhase(ctx)
