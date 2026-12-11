@@ -3,9 +3,11 @@
  * Bodies extracted verbatim from the old tickTurn; they receive everything
  * through the TickCtx handle instead of closure variables.
  */
-import { nearestPassableCell, uid } from '../state'
+import { findBaseFor, nearestPassableCell, uid } from '../state'
 import type { Building, Unit, Projectile } from '../../types'
 import { fadedCorpses, markDying, pruneFlashes, startFlash } from '../../systems/HitFeedback'
+import { decideAggro } from '../../systems/AggroLogic'
+import { GATHERER_UNITS } from '../../systems/ProductionLogic'
 import type { TickCtx } from './simulationPhases'
 
 /** #28/#47: shared kill resolution — direct hits (combatPhase onKill) and
@@ -41,6 +43,43 @@ function applyKill(ctx: TickCtx, deadId: string): void {
   })
 }
 
+/**
+ * #66: aggro/retaliation when a hit lands. The decision is the pure rule
+ * in AggroLogic; the application lives here: combat-capable units get an
+ * attack order against the attacker (reusing attackUnit incl. the #12
+ * faction guard and its pathing), gatherers are routed to their nearest
+ * base through the 'returning' branch — with the node target cleared so
+ * they do not walk back into the danger zone after depositing.
+ */
+function applyAggro(ctx: TickCtx, targetId: string, attackerId: string): void {
+  const { get, set } = ctx
+  const { basePathfinder } = ctx.deps
+  const decision = decideAggro(
+    get().entitiesById.get(targetId),
+    get().entitiesById.get(attackerId),
+    GATHERER_UNITS,
+  )
+  if (decision.kind === 'retaliate') {
+    get().attackUnit(targetId, decision.targetId)
+    return
+  }
+  if (decision.kind !== 'flee') return
+  set((state) => {
+    const e = state.entitiesById.get(targetId)
+    if (!e || e.type !== 'unit') return state
+    const u = e as Unit
+    const base = (u.baseId ? (state.entitiesById.get(u.baseId) as Building | undefined) : undefined)
+      ?? findBaseFor(u.faction, state.entitiesById)
+    if (!base) return state // no home to run to — stand ground, economy sweeps handle the rest
+    const approach = nearestPassableCell(basePathfinder, base.position) ?? base.position
+    u.target = { ...approach }
+    u.path = basePathfinder.findPath(u.position, approach)
+    u.action = 'returning'
+    u.targetNodeId = undefined // do not walk back to the node after depositing
+    return { ...state } // #33: fresh root reference
+  })
+}
+
 export function combatPhase(ctx: TickCtx): void {
   const { get, set } = ctx
   const { soundSystem, basePathfinder, combatSystem } = ctx.deps
@@ -52,6 +91,8 @@ export function combatPhase(ctx: TickCtx): void {
       // #28: hit flash — the defender's material pops emissive for
       // ~100 ms of SIM time (freezes while paused, like everything else).
       set((state) => ({ unitFlashes: startFlash(state.unitFlashes, targetId, state.matchElapsedSeconds) }))
+      // #66: the victim reacts — combat units fight back, gatherers flee.
+      applyAggro(ctx, targetId, attackerId)
     },
     onKill: (deadId) => applyKill(ctx, deadId),
     onProjectile: (launch) => {
@@ -93,6 +134,7 @@ export function projectilePhase(ctx: TickCtx): void {
     soundSystem.play(p.damage >= 15 ? 'kill' : 'hit')
     set((state) => ({ unitFlashes: startFlash(state.unitFlashes, p.targetId, state.matchElapsedSeconds) }))
     if (target.hp <= 0) applyKill(ctx, p.targetId)
+    else applyAggro(ctx, p.targetId, p.sourceId) // #66: arrow hits aggro too
   }
 }
 

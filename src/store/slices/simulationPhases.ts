@@ -19,18 +19,20 @@ export interface TickCtx {
   world: WorldHandles
 }
 
-export function movementPhase(ctx: TickCtx): void {
-  const { get, dt, prev } = ctx
-  const { soundSystem, matchLogSystem, basePathfinder } = ctx.deps
-  // #67: the grid changes mid-match (buildings placed or destroyed) while
-  // units already hold paths computed against the OLD grid. Validate before
-  // moving: a waypoint whose cell turned blocked triggers exactly one re-
-  // path toward the order target — A* only ever returns passable cells, so
-  // one repair per grid change suffices (no per-tick repath spam). A unit
-  // that ended up INSIDE a freshly blocked cell (placement does not check
-  // units) is nudged out to the nearest passable cell first. Invariant after
-  // this pass: no living unit stands on or walks through a blocked cell.
-  for (const e of prev.entitiesById.values()) {
+/**
+ * #67/#66: push every living unit standing on a currently blocked cell out
+ * to the nearest passable cell. Placement does not check units, and
+ * mid-tick phases (construction/ai) can block a cell under a unit — running
+ * this sweep at the start of movement AND at the end of the tick keeps the
+ * invariant "no living unit stands on a blocked cell" true at all times.
+ */
+export function nudgeUnitsOutOfBlockedCells(ctx: TickCtx): void {
+  const { deps } = ctx
+  const { basePathfinder } = deps
+  // Live map (not `prev`): the end-of-tick call must also catch units that
+  // were SPAWNED mid-tick (productionPhase) onto a cell that is blocked.
+  // During movementPhase live === prev, so the start-of-tick semantics hold.
+  for (const e of ctx.get().entitiesById.values()) {
     if (e.type !== 'unit') continue
     const u = e as Unit
     if (u.dying) continue
@@ -39,6 +41,26 @@ export function movementPhase(ctx: TickCtx): void {
       const out = nearestPassableCell(basePathfinder, u.position)
       if (out) u.position = { x: out.x, y: u.position.y, z: out.z }
     }
+  }
+}
+
+export function movementPhase(ctx: TickCtx): void {
+  const { get, dt, prev } = ctx
+  const { soundSystem, matchLogSystem, basePathfinder } = ctx.deps
+  // #67: the grid changes mid-match (buildings placed or destroyed) while
+  // units already hold paths computed against the OLD grid. Validate before
+  // moving: a waypoint whose cell turned blocked triggers exactly one re-
+  // path toward the order target — A* only ever returns passable cells, so
+  // one repair per grid change suffices (no per-tick repath spam). The
+  // nudge sweep also runs at the END of the tick (see simulationSlice):
+  // mid-tick placement can block a cell under a unit after this pass ran.
+  // Invariant after both passes: no living unit stands on or walks through
+  // a blocked cell.
+  nudgeUnitsOutOfBlockedCells(ctx)
+  for (const e of prev.entitiesById.values()) {
+    if (e.type !== 'unit') continue
+    const u = e as Unit
+    if (u.dying) continue
     if ((u.action !== 'moving' && u.action !== 'returning') || u.path.length === 0) continue
     const next = u.path[0]
     const cell = basePathfinder.toGrid(next)

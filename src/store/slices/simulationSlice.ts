@@ -5,7 +5,7 @@
  */
 import type { GameState, SliceCreator, SliceDeps, WorldHandles } from '../state'
 import type { TickCtx } from './simulationPhases'
-import { movementPhase, autoGatherPhase, gatheringPhase, techPhase } from './simulationPhases'
+import { movementPhase, autoGatherPhase, gatheringPhase, techPhase, nudgeUnitsOutOfBlockedCells } from './simulationPhases'
 import { combatPhase, projectilePhase, corpseSweepPhase, aiPhase, constructionPhase, productionPhase, winConditionPhase } from './simulationWarPhases'
 
 export type SimulationSlice = Pick<GameState, 'unitFlashes' | 'projectiles' | 'tickTurn'>
@@ -41,6 +41,10 @@ export const createSimulationSlice = (deps: SliceDeps, world: WorldHandles): Sli
       constructionPhase(ctx) // #64: sites rise before the AI/production acts
       aiPhase(ctx)
       productionPhase(ctx)
+      // #67: mid-tick placement (constructionPhase/aiPhase) can block a cell
+      // under a unit AFTER movementPhase validated; this end-of-tick sweep
+      // restores the invariant so no tick ever ends with a unit inside a wall.
+      nudgeUnitsOutOfBlockedCells(ctx)
       winConditionPhase(ctx)
 
       set((state) => ({
