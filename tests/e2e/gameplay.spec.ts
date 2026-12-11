@@ -430,18 +430,16 @@ test('right-click issues gather and attack orders; browser menu suppressed (#8)'
     .toEqual({ action: 'moving', targetNodeId: setup.woodNodeId })
 
   // Resume: the worker walks over and starts gathering at the wood node.
+  // driveSim (DEC-016): walk time is sim-time — wall-clock polls only passed
+  // by machine-speed margin, and the #81 overlay shifts that margin.
   await page.keyboard.press('p')
-  await expect
-    .poll(
-      async () =>
-        page.evaluate((id) => {
-          const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
-          const u = w.__rts!.store.getState().entitiesById.get(id) as unknown as { action: string }
-          return u.action
-        }, setup.workerId),
-      { timeout: 30_000 },
-    )
-    .toBe('gathering')
+  await driveSim(page, 90)
+  expect(
+    await page.evaluate((id) => {
+      const w = window as unknown as { __rts?: { store: { getState(): StateLike } } }
+      return (w.__rts!.store.getState().entitiesById.get(id) as unknown as { action: string }).action
+    }, setup.workerId),
+  ).toBe('gathering')
 
   // --- Attack order: player warrior vs. an enemy warrior next to the base ---
   await page.keyboard.press('p') // pause again for deterministic assertions
@@ -889,19 +887,12 @@ test('pause key freezes the simulation and resumes it', async ({ page }) => {
   await page.keyboard.press('p')
   expect((await snapshot(page)).phase).toBe('playing')
 
-  // Economy runs again once unpaused. The poll window must cover a FULL
-  // gather cycle in real time: the sim tick clamps dt to 100 ms (#6), so on
-  // software-rendered headless runs (<10 fps — the #30 camera sits closer to
-  // the ground than the old corner view) sim time advances slower than wall
-  // time and the first deposit lands ~35-40 s after start. expect.poll exits
-  // as soon as the condition holds, so the generous window costs nothing on
-  // fast machines.
-  await expect
-    .poll(async () => {
-      const s = await snapshot(page)
-      return s.wood + s.gold
-    }, { timeout: 90_000 })
-    .toBeGreaterThan(frozen)
+  // Economy runs again once unpaused. driveSim (DEC-016): the deposit is a
+  // sim-time fact (the dt clamp in #6 decouples sim time from wall time at
+  // headless frame rates), so advance sim time deterministically instead of
+  // racing a wall-clock window.
+  await driveSim(page, 90)
+  expect((await snapshot(page)).wood + (await snapshot(page)).gold).toBeGreaterThan(frozen)
 })
 
 test('shows a friendly fallback when WebGL is unavailable', async ({ browser }) => {

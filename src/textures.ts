@@ -114,3 +114,77 @@ export function bakeTerrainTexture(terrain: TerrainGenerator): THREE.CanvasTextu
   texture.needsUpdate = true;
   return texture;
 }
+
+/**
+ * #81 — Water animation lives in the material, not in the sim.
+ * A small seamless wave tile (shared, RepeatWrapping) provides the moving
+ * pattern; a per-cell alpha mask keeps it strictly on water cells, so the
+ * animation never drifts across biome boundaries. Two textures, one plane,
+ * one draw call on top of the baked base plane.
+ */
+export const WAVE_TILE_PX = 64;
+
+export function bakeWaveTile(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = WAVE_TILE_PX;
+  canvas.height = WAVE_TILE_PX;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D context unavailable for wave tile');
+  const img = ctx.createImageData(WAVE_TILE_PX, WAVE_TILE_PX);
+  const data = img.data;
+  for (let y = 0; y < WAVE_TILE_PX; y++) {
+    for (let x = 0; x < WAVE_TILE_PX; x++) {
+      // Integer tile period → seamless under UV offset.
+      const wave = Math.sin((y / WAVE_TILE_PX) * Math.PI * 6 + Math.sin((x / WAVE_TILE_PX) * Math.PI * 4) * 1.6);
+      const v = 128 + wave * 46;
+      const i = (y * WAVE_TILE_PX + x) * 4;
+      data[i] = 44;
+      data[i + 1] = 92;
+      data[i + 2] = 140;
+      data[i + 3] = clamp255(v * 2);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Grayscale mask: white where water is, black elsewhere (alphaMap uses luminance). */
+export function bakeWaterMask(terrain: TerrainGenerator): THREE.CanvasTexture {
+  const cells = terrain.snapshot();
+  const grid = terrain.gridSize;
+  const px = TERRAIN_PX_PER_CELL;
+  const size = grid * px;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D context unavailable for water mask');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  for (let r = 0; r < grid; r++) {
+    for (let c = 0; c < grid; c++) {
+      const on = cells[r][c].type === 'water';
+      const v = on ? 235 : 0;
+      for (let y = 0; y < px; y++) {
+        for (let x = 0; x < px; x++) {
+          const i = ((r * px + y) * size + (c * px + x)) * 4;
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v;
+          data[i + 3] = 255;
+        }
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}

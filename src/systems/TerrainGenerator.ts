@@ -18,7 +18,7 @@ import type { AStarPathfinder } from './AStarPathfinder'
 export type TerrainType = 'grass' | 'water' | 'mountain'
 
 /** Deterministic seeded PRNG (mulberry32) */
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a |= 0; a = (a + 0x6D2B79F5) | 0

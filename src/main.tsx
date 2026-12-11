@@ -15,6 +15,8 @@ import { MainMenu } from './components/MainMenu';
 import { ConstructionBar, HPBar } from './components/HPBar';
 import { constructionProgress } from './systems/BuildMenuLogic';
 import { TerrainTiles } from './components/TerrainTiles';
+import { WaterSurface } from './components/WaterSurface';
+import { TerrainDecorLayer } from './components/TerrainDecor';
 import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
 import { GhostPreview } from './components/GhostPreview';
@@ -572,6 +574,10 @@ const Scene: React.FC = () => {
   return (
     <>
       <StaticLayer terrain={terrain} showGrid={showGrid} />
+      {/* #81: relief + deco layers (visual-only, raycast disabled) and the
+          masked wave overlay — no logic coupling on purpose. */}
+      <TerrainDecorLayer terrain={terrain} />
+      <WaterSurface terrain={terrain} />
       <GroundPlane />
       <UnitsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
       <BuildingsLayer palette={palette} showHPBars={showHPBars} onHoverUnit={onHoverUnit} />
