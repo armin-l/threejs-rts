@@ -5,6 +5,7 @@
 // ============================================================
 
 import { createGameStore } from '../../src/store/gameStore'
+import { seedWorld } from '../../src/store/seedWorld'
 
 export type GameStore = ReturnType<typeof createGameStore>
 export type GameState = ReturnType<GameStore['getState']>
@@ -66,53 +67,17 @@ export function simulate(store: GameStore, seconds: number, opts: SimOptions = {
   }
 }
 
-/** Farthest passable terrain cell from (px, pz) — mirrors main.tsx so the
- *  sim world matches the real game without importing its side effects. */
-function farthestPassableCell(
-  terrain: { snapshot(): { passable: boolean }[][] },
-  px: number,
-  pz: number,
-): { x: number; y: number; z: number } | null {
-  const cells = terrain.snapshot()
-  let best: { x: number; y: number; z: number } | null = null
-  let bestD = -1
-  for (let r = 0; r < cells.length; r++) {
-    for (let c = 0; c < cells[r].length; c++) {
-      if (!cells[r][c].passable) continue
-      const d = Math.hypot(c - px, r - pz)
-      if (d > bestD) {
-        bestD = d
-        best = { x: c, y: 0, z: r }
-      }
-    }
-  }
-  return bestD >= 15 ? best : null
-}
-
 /**
  * Seed a world equivalent to main.tsx's seedWorld: player town center +
  * barracks, gold and wood nodes, two workers on gather orders, and an
  * AI town center so the win condition does not end the match immediately.
+ *
+ * #77: delegates to the REAL seedWorld() — the harness now tests the same
+ * terrain-adaptive placement the game ships (the duplicated, fragile
+ * fixed coordinates that used to live here are gone).
  */
 export function seedSimWorld(store: GameStore): void {
-  const s = () => store.getState()
-  // #64: starting bases are pre-built (instant), like seedWorld.
-  s().addBuilding({ buildingType: 'towncenter', position: { x: 16, y: 0, z: 16 }, instant: true })
-  s().addBuilding({ buildingType: 'barracks', position: { x: 32, y: 0, z: 24 }, instant: true })
-  const goldNode = s().addResourceNode({ position: { x: 12, y: 0, z: 28 }, resourceType: 'gold' })
-  const woodNode = s().addResourceNode({ position: { x: 28, y: 0, z: 12 }, resourceType: 'wood' })
-
-  const u1 = s().addUnit({ unitType: 'worker', position: { x: 8, y: 0, z: 8 } })
-  const u2 = s().addUnit({ unitType: 'worker', position: { x: 24, y: 0, z: 16 } })
-  const node1 = store.getState().entitiesById.get(goldNode)!
-  const node2 = store.getState().entitiesById.get(woodNode)!
-  s().moveUnit(u1, node1.position, goldNode)
-  s().moveUnit(u2, node2.position, woodNode)
-
-  const aiSpot = farthestPassableCell(s().terrain, 16, 16)
-  if (aiSpot) {
-    s().addBuilding({ buildingType: 'towncenter', position: aiSpot, faction: 'neutral_ai', instant: true })
-  }
+  seedWorld(store.getState())
 }
 
 /** Find the first entity matching a predicate, or throw. */

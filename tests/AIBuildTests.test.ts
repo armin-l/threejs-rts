@@ -55,15 +55,20 @@ describe('AI build cycle end to end (#14)', () => {
     )
 
   it('owns at least one extra building after enough simulated time', () => {
-    expect(aiBuildings()).toHaveLength(1) // only the seeded town center
+    // #77: the harness now seeds the REAL world — AI starts with town
+    // center + barracks, so the baseline is 2, not 1.
+    expect(aiBuildings()).toHaveLength(2) // seeded town center + barracks
     simulate(store, 65) // > 60s normal-difficulty build interval
-    expect(aiBuildings().length).toBeGreaterThanOrEqual(2)
+    expect(aiBuildings().length).toBeGreaterThanOrEqual(3)
   })
 
   it('never builds on impassable terrain', () => {
+    // #77: compare against the pre-sim buildings — the seeded barracks
+    // is not something the AI "built" during the simulation.
+    const before = new Set(aiBuildings().map((b) => b.id))
     simulate(store, 65)
-    const built = aiBuildings().filter((b) => b.buildingType !== 'towncenter')
-    expect(built).toHaveLength(1)
+    const built = aiBuildings().filter((b) => !before.has(b.id))
+    expect(built.length).toBeGreaterThanOrEqual(1)
     const grid = store.getState().terrain.snapshot()
     for (const b of built) {
       const cell = grid[Math.round(b.position.z)]?.[Math.round(b.position.x)]

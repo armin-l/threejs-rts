@@ -30,13 +30,13 @@ describe('createGameStore options (#41)', () => {
     const botPlayer = new AISystem('hard', 'player_1') // 30s interval
     const botAi = new AISystem('normal', 'neutral_ai') // 60s interval
     const store = createGameStore(undefined, { aiSystems: [botPlayer, botAi] })
-    seedSimWorld(store) // player: TC + barracks; AI: TC only
+    seedSimWorld(store) // player: TC + barracks; AI: TC + barracks (#77)
 
     // At 40s the hard bot (30s interval) has expanded once; the normal
     // bot (60s) has not — proving both custom systems are driven.
     simulate(store, 40)
     expect(countFactionBuildings(store, 'player_1').length).toBeGreaterThanOrEqual(3)
-    expect(countFactionBuildings(store, 'neutral_ai')).toHaveLength(1)
+    expect(countFactionBuildings(store, 'neutral_ai')).toHaveLength(2) // seeded TC + barracks, no build yet
 
     simulate(store, 30) // t=70s: normal bot expanded at 60s
     expect(countFactionBuildings(store, 'neutral_ai').length).toBeGreaterThanOrEqual(2)
