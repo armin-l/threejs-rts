@@ -118,6 +118,11 @@ export interface GameState {
   /** Accumulated game time in seconds since match start (#16 time limit). */
   matchElapsedSeconds: number
 
+  /** #71: match time limit in game seconds — published by startMatch()/
+   *  resetMatch() from the WinConditionSystem (main-menu choice or harness
+   *  StoreOptions); consumed by the HUD clock. undefined = no limit. */
+  timeLimitSeconds: number | undefined
+
   /** #28: entityId -> hit-flash expiry in sim seconds; pruned every tick. */
   unitFlashes: FlashMap
 
@@ -206,10 +211,11 @@ export interface GameState {
   /** #18: Restart the match — re-seeds a fresh world; settings and map are kept. */
   resetMatch: () => void
   /** #19: Start a fresh match from the main menu — optional difficulty
-   *  (rebuilds the default AI roster), terrain seed (regenerates the map)
-   *  and map size in cells (#79: 64/96/128 presets; resizes terrain AND
-   *  pathfinder grid). */
-  startMatch: (opts?: { difficulty?: Difficulty; seed?: number; mapSize?: number }) => void
+   *  (rebuilds the default AI roster), terrain seed (regenerates the map),
+   *  map size in cells (#79: 64/96/128 presets; resizes terrain AND
+   *  pathfinder grid) and time limit in game seconds (#71: null = off,
+   *  undefined = keep the store-configured limit). */
+  startMatch: (opts?: { difficulty?: Difficulty; seed?: number; mapSize?: number; timeLimitSeconds?: number | null }) => void
   /** #19: Active AI roster — exposed so tests/UI can read the difficulty. */
   aiSystems: AISystem[]
   /** #19: Chosen difficulty — mirror of aiSystems[0].difficulty. */

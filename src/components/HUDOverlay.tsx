@@ -7,6 +7,8 @@
 import React from 'react';
 import { gameStore } from '../store/gameStore';
 import { uiScaleStyle } from '../systems/SettingsSystem';
+import { factionColorSet, paletteFromColorblind } from '../systems/FactionColors';
+import type { FactionValue } from '../types';
 
 // #18: Viewport-fixed DOM overlay (was world-anchored <Html>, which went
 // offline whenever the camera looked away) with restart + match-log buttons.
@@ -83,8 +85,45 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
   )
 }
 
+// #71: canonical faction order for the HUD chips.
+const HUD_FACTIONS: FactionValue[] = ['player_1', 'player_2', 'neutral_ai'];
+
+/** #71: seconds → MM:SS (minutes are not capped — unlimited matches can
+ *  run past 99 minutes; a time limit itself caps at 30). */
+function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ wood, gold }) => {
   const uiScale = gameStore.getState().settings.settings.accessibility.uiScale;
+  // #71: match clock + per-faction counters. The clock subscribes to
+  // floored seconds (one re-render per game second, not per tick); the
+  // faction chips key their memo on entityVersion (#36: entitiesById is
+  // mutated in place, so the counter is the only reactive trigger) and
+  // count the live roster inside the memo.
+  const elapsedSeconds = gameStore((s) => Math.floor(s.matchElapsedSeconds));
+  const timeLimitSeconds = gameStore((s) => s.timeLimitSeconds);
+  const entityVersion = gameStore((s) => s.entityVersion);
+  const { units, buildings } = React.useMemo(() => {
+    const u = new Map<FactionValue, number>();
+    const b = new Map<FactionValue, number>();
+    for (const e of gameStore.getState().entitiesById.values()) {
+      if (e.type === 'unit') u.set(e.faction, (u.get(e.faction) ?? 0) + 1);
+      else b.set(e.faction, (b.get(e.faction) ?? 0) + 1);
+    }
+    // The snapshot carries the roster version it was computed at — this
+    // is what ties the memo to entityVersion (the map itself never
+    // changes reference, so it cannot be a dependency).
+    return { units: u, buildings: b, version: entityVersion };
+  }, [entityVersion]);
+  const colorblindPalette = gameStore.getState().settings.settings.accessibility.colorblindPalette;
+  // #71: with a limit the clock counts DOWN the remaining game time (the
+  // limit fires at elapsed >= limit); without one it counts up.
+  const clockLabel = timeLimitSeconds !== undefined
+    ? formatClock(timeLimitSeconds - elapsedSeconds)
+    : formatClock(elapsedSeconds);
   return (
   <div id="rts-hud-overlay" style={{
     ...uiScaleStyle(uiScale),
@@ -100,8 +139,28 @@ export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ woo
     userSelect: 'none',
     boxShadow: '0 2px 12px rgba(0,0,0,0.4)',
   }}>
+    <span
+      data-testid="hud-clock"
+      title={timeLimitSeconds !== undefined ? `Zeitlimit ${formatClock(timeLimitSeconds)}` : 'Spielzeit'}
+    >
+      ⏱ {clockLabel}
+    </span>
     <span>🪵 {Math.floor(wood)}</span>
     <span>💰 {Math.floor(gold)}</span>
+    {HUD_FACTIONS.filter((f) => (units.get(f) ?? 0) > 0 || (buildings.get(f) ?? 0) > 0).map((f) => (
+      <span
+        key={f}
+        data-testid={`hud-faction-${f}`}
+        style={{
+          display: 'inline-flex',
+          gap: '6px',
+          color: factionColorSet(f, paletteFromColorblind(colorblindPalette)).unit,
+        }}
+      >
+        <span data-testid={`hud-buildings-${f}`}>🏠 {buildings.get(f) ?? 0}</span>
+        <span data-testid={`hud-units-${f}`}>⚔ {units.get(f) ?? 0}</span>
+      </span>
+    ))}
   </div>
   );
 };
