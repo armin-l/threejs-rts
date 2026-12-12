@@ -19,6 +19,8 @@ import { WaterSurface } from './components/WaterSurface';
 import { TerrainDecorLayer } from './components/TerrainDecor';
 import { FogOverlay } from './components/FogOverlay';
 import { isEntityRendered } from './systems/VisibilitySystem';
+import { InstancedUnitsLayer } from './components/InstancedUnitsLayer';
+import { shouldUseInstancedUnits } from './systems/InstancedUnits';
 import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
 import { GhostPreview } from './components/GhostPreview';
@@ -310,6 +312,24 @@ const UnitsLayer = React.memo(function UnitsLayer({
   const units: Unit[] = [];
   for (const e of fogState.entitiesById.values()) {
     if (e.type === 'unit' && isEntityRendered(fogOn, playerSet, e)) units.push(e as Unit);
+  }
+
+  // #70 / DEC-008: above the threshold (>100 units) the unit bodies
+  // render through pooled InstancedMeshes (one batch per kind x part,
+  // one driver) and the React overlays — selection ring, HP bar,
+  // gathering progress bar — mount only for units whose overlays carry
+  // information (selected / damaged / gathering). Below the threshold
+  // the classic per-unit path runs unchanged — no risk for short
+  // matches. The selector architecture (#36) is untouched either way.
+  if (shouldUseInstancedUnits(units.length)) {
+    return (
+      <InstancedUnitsLayer
+        units={units}
+        palette={palette}
+        showHPBars={showHPBars}
+        onHoverUnit={onHoverUnit}
+      />
+    );
   }
 
   return (
