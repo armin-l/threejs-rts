@@ -262,7 +262,9 @@ export function winConditionPhase(ctx: TickCtx): void {
     // #29: deep tone when the match decides.
     soundSystem.play('gameover')
     set((state) => {
-      state.phaseConfig = { phase: 'gameover', winner: result.winner, reason: result.reason }
+      // ?? undefined: winner/reason are typed nullable although the
+      // truthiness guard excludes null at runtime; PhaseConfig wants undefined.
+      state.phaseConfig = { phase: 'gameover', winner: result.winner ?? undefined, reason: result.reason ?? undefined }
       return state
     })
   }

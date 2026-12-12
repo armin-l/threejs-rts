@@ -58,7 +58,7 @@ export const UnitEntity = React.memo(function UnitEntity({
             <cylinderGeometry args={part.args as [number, number, number, number]} />
           )}
           <meshStandardMaterial
-            ref={(m) => { if (m) mats.current[i] = m; }}
+            ref={(m) => { if (m && mats.current) mats.current[i] = m; }}
             color={part.tint === 'body' ? color : part.color}
             emissive="#ffffff"
             /* #36: the driver owns these two from the first frame on —
