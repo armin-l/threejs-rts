@@ -397,6 +397,7 @@ describe('Building HP per type (#13)', () => {
       watchtower: 600,
       fortress: 1200,
       mill: 500,
+      house: 400, // #69
     })
     const values = Object.values(BUILDING_HP)
     expect(new Set(values).size).toBe(values.length)

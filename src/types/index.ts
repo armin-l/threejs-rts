@@ -153,6 +153,7 @@ export type BuildingTypeValue =
   | 'watchtower'   // defensive tower
   | 'fortress'     // advanced defense
   | 'mill'         // processing mill
+  | 'house'        // #69: +5 pop cap per finished house
 
 export interface BuildingEntityData {
   id: string

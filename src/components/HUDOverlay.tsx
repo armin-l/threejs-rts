@@ -7,6 +7,7 @@
 import React from 'react';
 import { gameStore } from '../store/gameStore';
 import { uiScaleStyle } from '../systems/SettingsSystem';
+import { countLivingUnits, popCapFor } from '../systems/ProductionLogic';
 
 // #18: Viewport-fixed DOM overlay (was world-anchored <Html>, which went
 // offline whenever the camera looked away) with restart + match-log buttons.
@@ -83,6 +84,22 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
   )
 }
 
+/** #69: population readout (used/cap) for the player's faction.
+ *  Subscribes to entityVersion — the roster cadence (#36): pop only
+ *  changes when units or buildings enter/leave the roster, so this
+ *  never polls per frame. */
+export const PopIndicator: React.FC = () => {
+  gameStore((s) => s.entityVersion);
+  const s = gameStore.getState();
+  const used = countLivingUnits(s.entitiesById, 'player_1');
+  const cap = popCapFor(s.entitiesById, 'player_1');
+  return (
+    <span data-testid="rts-pop-indicator" title="Population (used / cap)">
+      👥 {used}/{cap}
+    </span>
+  );
+};
+
 export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ wood, gold }) => {
   const uiScale = gameStore.getState().settings.settings.accessibility.uiScale;
   return (
@@ -102,6 +119,7 @@ export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ woo
   }}>
     <span>🪵 {Math.floor(wood)}</span>
     <span>💰 {Math.floor(gold)}</span>
+    <PopIndicator />
   </div>
   );
 };

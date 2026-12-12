@@ -1,7 +1,7 @@
 // ============================================================
 // Three.js RTS Game — Building silhouette definitions (#23)
 // Pure data: every building type is composed of 2–4 standard
-// primitives (box/cylinder/cone) so all 7 types read as clearly
+// primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. No three.js imports here —
 // BuildingEntity maps the parts onto meshes, which keeps the
 // definitions unit-testable without a DOM/WebGL context.
@@ -113,6 +113,14 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   mill: [
     { geometry: 'cylinder', args: [0.62, 0.68, 1.6, 10], position: [0, 0.8, 0], color: SILO },
     { geometry: 'cone', args: [0.78, 0.6, 10], position: [0, 1.9, 0], color: WOOD },
+  ],
+  // House (#69): low body + pyramid roof + front door — the pop
+  // building. Deliberately short and wide so it reads as a
+  // dwelling, never as a tower.
+  house: [
+    { geometry: 'box', args: [1.1, 0.8, 1.1], position: [0, 0.4, 0], color: WOOD },
+    { geometry: 'cone', args: [0.8, 0.55, 4], position: [0, 1.07, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
+    { geometry: 'box', args: [0.3, 0.44, 0.08], position: [0, 0.22, 0.56], color: GATE },
   ],
 }
 

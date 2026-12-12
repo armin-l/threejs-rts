@@ -18,6 +18,7 @@ const ALL_BUILDING_TYPES: Building['buildingType'][] = [
   'watchtower',
   'fortress',
   'mill',
+  'house',
 ]
 
 const ALL_UNIT_TYPES: Unit['unitType'][] = [

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Html } from '@react-three/drei';
 import { gameStore } from '../store/gameStore';
-import { PRODUCIBLE_UNITS, UNIT_COSTS, canAffordUnit } from '../systems/ProductionLogic';
+import { PRODUCIBLE_UNITS, QUEUE_CAP, UNIT_COSTS, canAffordUnit, countLivingUnits, popCapFor } from '../systems/ProductionLogic';
 import { buildingLabel, unitLabel } from '../systems/Labels';
 import type { Building, Unit } from '../types';
 
@@ -51,9 +51,14 @@ export const SpawnPanel: React.FC = () => {
     const id = s.selection.selectedBuildingId;
     if (!id) return '';
     const b = s.entitiesById.get(id) as Building | undefined;
+    if (!b) return '';
     // #64: state is part of the derived key so the panel flips from the
     // construction view to the production buttons the moment a site ends.
-    return b ? `${b.state ?? 'done'}|${b.productionQueue.map((q) => q.unitTypeId).join('|')}` : '';
+    // #69: the faction's pop is part of the key too — the train buttons
+    // disable the moment the cap fills (roster changes ride entityVersion,
+    // the #36 cadence; no per-frame polling).
+    const pop = `${countLivingUnits(s.entitiesById, b.faction)}/${popCapFor(s.entitiesById, b.faction)}`;
+    return `${b.state ?? 'done'}|${b.productionQueue.map((q) => q.unitTypeId).join('|')}|${pop}`;
   });
   const building = buildingId
     ? (gameStore.getState().entitiesById.get(buildingId) as Building | undefined) ?? null
@@ -95,6 +100,13 @@ export const SpawnPanel: React.FC = () => {
   if (!options || options.length === 0) return null;
 
   const queue = building.productionQueue;
+  // #69: caps — visible refusal: the train buttons disable when the
+  // queue or the faction pop is full (same pattern as affordability).
+  const snap = gameStore.getState();
+  const popUsed = countLivingUnits(snap.entitiesById, building.faction);
+  const popCap = popCapFor(snap.entitiesById, building.faction);
+  const queueFull = queue.length >= QUEUE_CAP;
+  const popFull = popUsed >= popCap;
 
   const spawn = (unitType: string) => {
     gameStore.getState().queueProduction(building.id, unitType);
@@ -115,14 +127,19 @@ export const SpawnPanel: React.FC = () => {
         <div data-testid="rts-spawn-panel-title" style={{ fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
           {buildingLabel(building.buildingType)}
         </div>
+        <div data-testid="rts-queue-counter" style={{ fontSize: '10px', opacity: 0.85, marginBottom: '4px' }}>
+          Queue {queue.length}/{QUEUE_CAP}
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap' }}>
           {options.map((u) => {
-            const affordable = canAffordUnit(resources, u);
+            // #69: queue full or pop full also disables the button —
+            // the store refuses the order either way (no side effects).
+            const enabled = canAffordUnit(resources, u) && !queueFull && !popFull;
             return (
               <button
                 key={u}
-                style={affordable ? BTN_STYLE : BTN_DISABLED}
-                disabled={!affordable}
+                style={enabled ? BTN_STYLE : BTN_DISABLED}
+                disabled={!enabled}
                 onClick={() => spawn(u)}
               >
                 +{unitLabel(u as Unit['unitType'])} {costLabel(u)}

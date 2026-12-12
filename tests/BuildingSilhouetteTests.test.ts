@@ -21,6 +21,7 @@ const TYPES: BuildingTypeValue[] = [
   'watchtower',
   'fortress',
   'mill',
+  'house',
 ]
 
 // Gameplay footprint stays 1.5×1.5 for all types (placement and

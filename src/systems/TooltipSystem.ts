@@ -7,7 +7,7 @@
 import type { BaseEntity, Building, ResourceNode, Unit } from '../types'
 import { buildingLabel, unitLabel } from './Labels'
 import { BUILD_COST } from './BuildMenuLogic'
-import { MILL_CAPACITY_BONUS, UNIT_COSTS, effectiveInventoryCapacity } from './ProductionLogic'
+import { HOUSE_POP_BONUS, MILL_CAPACITY_BONUS, QUEUE_CAP, UNIT_COSTS, effectiveInventoryCapacity } from './ProductionLogic'
 
 export interface TooltipContent {
   title: string
@@ -60,13 +60,18 @@ export function tooltipFor(entity: BaseEntity, millCount = 0): TooltipContent {
     if (b.buildingType === 'mill') {
       lines.push(`Bonus: +${MILL_CAPACITY_BONUS} carry capacity per gatherer`)
     }
+    // #69: the house's effect — stated on the house itself.
+    if (b.buildingType === 'house') {
+      lines.push(`Bonus: +${HOUSE_POP_BONUS} population cap`)
+    }
     const cost = BUILD_COST[b.buildingType]
     if (cost) {
       const line = costLine(cost.wood, cost.gold)
       if (line) lines.push(line)
     }
     if (b.productionQueue.length > 0) {
-      lines.push(`Queue: ${b.productionQueue.length} unit(s)`)
+      // #69: show the queue cap (n/m) where the units pile up.
+      lines.push(`Queue: ${b.productionQueue.length}/${QUEUE_CAP}`)
     }
     return { title: buildingLabel(b.buildingType), lines }
   }

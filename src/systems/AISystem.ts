@@ -9,6 +9,7 @@
 
 import type { Unit, Building, BaseEntity, FactionValue, BuildingTypeValue } from '../types'
 import { UNIT_COMBAT_STATS } from './CombatSystem'
+import { canTrainUnit } from './ProductionLogic'
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
 
@@ -80,6 +81,9 @@ export class AISystem {
 
   /** Enqueue one unit at each idle AI production building. */
   enqueueProduction(entities: Map<string, BaseEntity>): void {
+    // #69: the AI trains within the same faction pop cap — symmetric
+    // enforcement (queueProduction's gates apply to every faction).
+    if (!canTrainUnit(entities, this.faction)) return
     for (const e of entities.values()) {
       if (e.type !== 'building' || e.faction !== this.faction) continue
       const b = e as Building
