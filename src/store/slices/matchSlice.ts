@@ -10,12 +10,15 @@ import { techUiSnapshot } from '../../systems/TechTreeSystem'
 import { TerrainGenerator } from '../../systems/TerrainGenerator'
 import { seedWorld } from '../seedWorld'
 
-export type MatchSlice = Pick<GameState, 'turnState' | 'phaseConfig' | 'matchElapsedSeconds' | 'aiSystems' | 'aiDifficulty' | 'pathfinder' | 'pathGrid' | 'terrain' | 'visibilitySets' | 'visibilityVersion' | 'resetMatch' | 'startMatch' | 'handleKey'>
+export type MatchSlice = Pick<GameState, 'turnState' | 'phaseConfig' | 'matchElapsedSeconds' | 'timeLimitSeconds' | 'aiSystems' | 'aiDifficulty' | 'pathfinder' | 'pathGrid' | 'terrain' | 'visibilitySets' | 'visibilityVersion' | 'resetMatch' | 'startMatch' | 'handleKey'>
 
 export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCreator<MatchSlice> =>
   (set, get) => ({
     // ---- State ----
     matchElapsedSeconds: 0,
+    // #71: mirror the system's limit at boot (harness StoreOptions path);
+    // startMatch()/resetMatch() keep it in sync.
+    timeLimitSeconds: deps.winConditionSystem.getTimeLimitSeconds(),
     turnState: { turnCount: 0, tickTimestampMs: Date.now() },
     // #19: The app boots into the menu phase (startInMenu); bare stores
     // (unit tests, sim harness) keep the instant 'playing' start. In the menu
@@ -50,6 +53,8 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
         entityVersion: 0, // #36
         playerResources: { wood: 0, gold: 0 },
         matchElapsedSeconds: 0,
+        // #71: republish the (possibly menu-changed) limit — restarts keep it.
+        timeLimitSeconds: deps.winConditionSystem.getTimeLimitSeconds(),
         unitFlashes: {},
         projectiles: [], // #47
         selection: { selectedUnitIds: [] },
@@ -98,6 +103,11 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
       if (nextSeed !== world.terrain.seed || nextSize !== world.terrain.gridSize) {
         world.terrain = new TerrainGenerator(nextSize, 1, nextSeed)
         deps.basePathfinder.resize(nextSize)
+      }
+      // #71: the main menu passes an explicit time limit (null = "Aus");
+      // an absent option keeps the limit from store creation (harness).
+      if (opts?.timeLimitSeconds !== undefined) {
+        deps.winConditionSystem.setTimeLimit(opts.timeLimitSeconds ?? undefined)
       }
       get().resetMatch()
     },

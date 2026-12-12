@@ -42,10 +42,23 @@ function compareScore(a: Score, b: Score): number {
 }
 
 export class WinConditionSystem {
-  private readonly timeLimitSeconds: number | undefined
+  /** #71: mutable — the main-menu time-limit option is plumbed through
+   *  startMatch() → setTimeLimit(); the constructor option (StoreOptions)
+   *  stays the harness/default path. */
+  private timeLimitSeconds: number | undefined
 
   constructor(options: WinConditionOptions = {}) {
     this.timeLimitSeconds = options.timeLimitSeconds
+  }
+
+  /** #71: current match time limit in game seconds; undefined = no limit. */
+  getTimeLimitSeconds(): number | undefined {
+    return this.timeLimitSeconds
+  }
+
+  /** #71: set or clear the time limit (undefined = off). */
+  setTimeLimit(seconds: number | undefined): void {
+    this.timeLimitSeconds = seconds
   }
 
   /** Factions that have owned a town center at some point (historical). */

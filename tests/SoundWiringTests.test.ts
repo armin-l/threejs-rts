@@ -1,12 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createGameStore } from '../src/store/gameStore'
-import { seedSimWorld, simulate } from './helpers/simClock'
+import { seedSimWorld, simulate, findEntity } from './helpers/simClock'
+import type { Building } from '../src/types'
 
 // ============================================================
 // Three.js RTS Game — #29 sound wiring tests
 // The new sound events fire at exactly the right store places:
 // rally (setRallyPoint), place_invalid (rejected placement),
-// tech_researched (research completion), gameover (match end).
+// tech_researched (research completion), gameover (match end),
+// production (unit finished training, #72).
 // ============================================================
 
 function firstPlayerBuildingId(store: ReturnType<typeof createGameStore>): string {
@@ -77,5 +79,36 @@ describe('#29 sound wiring — events fire at the right store places', () => {
     simulate(store, 35) // time limit expires -> winner decided
     expect(store.getState().phaseConfig.phase).toBe('gameover')
     expect(spy).toHaveBeenCalledWith('gameover')
+  })
+
+  // #72: the "production" profile was defined but never wired —
+  // productionPhase must play it when a queued unit finishes.
+  it('a finished unit fires "production"', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    const spy = vi.spyOn(store.getState().sound, 'play')
+    const tc = findEntity<Building>(
+      store,
+      (e) => e.type === 'building' && e.buildingType === 'towncenter' && e.faction === 'player_1',
+    )
+    store.getState().gatherGold(500) // worker costs 50 gold
+    expect(store.getState().queueProduction(tc.id, 'worker')).toBe(true)
+    simulate(store, 12) // default worker build time is 10s
+    expect(spy).toHaveBeenCalledWith('production')
+  })
+
+  it('a queue that never completes fires nothing', () => {
+    const store = createGameStore(undefined, { aiSystems: [] })
+    seedSimWorld(store)
+    const spy = vi.spyOn(store.getState().sound, 'play')
+    store.setState({ playerResources: { wood: 0, gold: 0 } })
+    const tc = findEntity<Building>(
+      store,
+      (e) => e.type === 'building' && e.buildingType === 'towncenter' && e.faction === 'player_1',
+    )
+    // unaffordable -> queueProduction refuses -> nothing ever completes
+    expect(store.getState().queueProduction(tc.id, 'worker')).toBe(false)
+    simulate(store, 5)
+    expect(spy).not.toHaveBeenCalledWith('production')
   })
 })

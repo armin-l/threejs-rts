@@ -26,6 +26,17 @@ const MAP_SIZES: { value: number; label: string; hint: string }[] = [
   { value: 128, label: 'Groß', hint: '128×128 — viele Ressourcen, lange Matches' },
 ]
 
+// #71: time-limit presets (null = "Aus"). A limit ends the match at the
+// given game time; the winner is then decided by the #16 tiebreak order
+// (Gebäude → Einheiten → Ressourcen). The default stays "Aus" so the
+// historical behaviour (and the test harness) is unchanged.
+const TIME_LIMITS: { value: number | null; label: string; hint: string }[] = [
+  { value: null, label: 'Aus', hint: 'Kein Zeitlimit — das Match läuft, bis eine Basis fällt' },
+  { value: 600, label: '10 Min', hint: 'Match-Ende nach 10 Minuten; Tiebreak: Gebäude → Einheiten → Ressourcen' },
+  { value: 1200, label: '20 Min', hint: 'Match-Ende nach 20 Minuten; Tiebreak: Gebäude → Einheiten → Ressourcen' },
+  { value: 1800, label: '30 Min', hint: 'Match-Ende nach 30 Minuten; Tiebreak: Gebäude → Einheiten → Ressourcen' },
+]
+
 const choiceStyle = (active: boolean): CSSProperties => ({
   flex: 1,
   padding: '10px 0',
@@ -66,6 +77,8 @@ export const MainMenu = () => {
   const startMatch = gameStore((s) => s.startMatch)
   const [difficulty, setDifficulty] = useState<Difficulty>('normal')
   const [mapSize, setMapSize] = useState(96)
+  // #71: time-limit choice in game seconds; null = "Aus" (no limit).
+  const [timeLimit, setTimeLimit] = useState<number | null>(null)
   const [seedText, setSeedText] = useState('')
 
   const onStart = () => {
@@ -75,7 +88,7 @@ export const MainMenu = () => {
       const parsed = Number(trimmed)
       if (Number.isFinite(parsed)) seed = Math.trunc(parsed)
     }
-    startMatch({ difficulty, seed, mapSize })
+    startMatch({ difficulty, seed, mapSize, timeLimitSeconds: timeLimit })
   }
 
   return (
@@ -139,6 +152,27 @@ export const MainMenu = () => {
           </div>
           <div style={{ fontSize: 12, color: '#7d8a9e', marginTop: 6 }}>
             {MAP_SIZES.find((m) => m.value === mapSize)?.hint}
+          </div>
+        </div>
+
+        <div>
+          <div style={sectionLabelStyle}>Zeitlimit</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {TIME_LIMITS.map((t) => (
+              <button
+                key={t.label}
+                type="button"
+                data-testid={`menu-timelimit-${t.value ?? 'off'}`}
+                aria-pressed={timeLimit === t.value}
+                onClick={() => setTimeLimit(t.value)}
+                style={choiceStyle(timeLimit === t.value)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize: 12, color: '#7d8a9e', marginTop: 6 }}>
+            {TIME_LIMITS.find((t) => t.value === timeLimit)?.hint}
           </div>
         </div>
 

@@ -114,6 +114,10 @@ Aktuell **491 Unit-Tests** (Vitest, 56 Dateien) + **44 E2E-Tests** über 15 Spec
 
 Die Scene abonniert den Store nicht mehr als Gesamt-Subscribe (das hätte bei jedem Tick ~60×/s den kompletten React-Baum reconciliert). Stattdessen: schmale Selektoren für phase/Resources/Settings, `entityVersion` als Roster-Counter (entitiesById wird in place mutiert), und Position/Hit-Flash (#28)/Death-Fade laufen imperativ über `useFrame` in `LiveUnit` — React rendert eine Einheit nie pro Tick neu. HP-Bars, Progress-Bar, Spawn-Panel und Tooltip haben eigene Selektor-Subscriptions.
 
+### Instanced Units (#70, DEC-008)
+
+Oberhalb von 100 sichtbaren Einheiten (`shouldUseInstancedUnits`) rendert `UnitsLayer` die Unit-Bodies nicht mehr als React-Mesh-Baum pro Einheit, sondern in gepoolten `InstancedMesh`-Batches — einer pro Silhouette-Typ × Teil, geschrieben von einem einzigen Per-Frame-Driver (`src/systems/InstancedUnits.ts` + `src/components/InstancedUnitsLayer.tsx`). Die React-Overlays, die den Kosten treiber bei großen Armeen waren — Selektionsring, HP-Balken und Sammel-Progress-Balken (drei `<Html>`-Nodes) — mounten nur für Units, deren Overlays Information tragen: selektiert / beschädigt / am Sammeln (`needsBarOverlay`); gesunde Idle-Units mounten nichts. Die Membership ist eine stabile Zeichen-Signatur, der Overlay-Layer rendert also nur bei Membership-Änderungen neu — nie pro Tick (#36 bleibt unberührt). Unterhalb der Schwelle läuft der klassische `LiveUnit`-Pfad unverändert. Verhalten ist identisch: Positionen, Fraktions-Tints und Werkzeug-Akzente, Hit-Flash (#28, als Instance-Colour) und Death-Fade (#28, als Scale-out), Klick/Rechtsklick-Selektion und -Kommandos über instanceId→Unit-Zuordnung, Fog-Filter. 150-Unit-Render-Benchmark (`tests/InstancedUnits.test.ts`): Full-Frame-Instance-Write avg 0.32 ms / p95 0.52 ms — weit unter dem 16-ms-Frame-Budget.
+
 ## CI
 
 GitHub Actions Workflow (`.github/workflows/ci.yml`): lint + test + build + Pages-Deploy. Push des Workflows erfordert ein PAT mit `workflow`-Scope.
