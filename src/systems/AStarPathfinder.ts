@@ -194,7 +194,7 @@ export class AStarPathfinder implements PublicPathGrid {
   findPath(startW: Vector3, endW: Vector3): Vector3[] {
     const cacheKey = `${startW.x},${startW.y},${startW.z}_${endW.x},${endW.y},${endW.z}`
     const cached = this.cachedPaths.get(cacheKey)
-    if (cached?.length > 1) return cached
+    if (cached !== undefined && cached.length > 1) return cached
 
     const s = this.toGrid(startW); if (!s) return []
     const e = this.toGrid(endW);   if (!e) return []

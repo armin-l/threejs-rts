@@ -66,7 +66,7 @@ export const createBuildSlice = (deps: SliceDeps): SliceCreator<BuildSlice> =>
       set((state) => {
         state.entitiesById.delete(buildingId)
         if (state.selection.selectedBuildingId === buildingId) {
-          state.selection.selectedBuildingId = null
+          state.selection.selectedBuildingId = undefined
         }
         return { ...state, entityVersion: state.entityVersion + 1 }
       })
