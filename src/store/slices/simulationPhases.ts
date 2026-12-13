@@ -164,24 +164,27 @@ export function autoGatherPhase(ctx: TickCtx): void {
   // so this pass skips such units. #82: workers harvest ANY node type —
   // the nearest node wins (DEC-011: no gold-first preference).
   // #75: AI factions get the one sanctioned exception — the issue's
-  // "Gatherer-Priorität" knob. Workers (50g) and warriors (60g) cost GOLD
-  // only, so a nearest-node AI parks every gatherer on one wood node and
-  // its production wallet (DEC-024) never fills. AI gatherers therefore
-  // split: while fewer than half of the AI's workers sit on gold, fresh
-  // orders prefer the nearest gold node; the rest take the nearest wood
-  // node. Stateless — recomputed from current assignments each tick, so
-  // deaths/respawns rebalance automatically. The player_1 path below is
+  // "Gatherer-Priorität" knob, as stateless GOLD-FIRST priority. Workers
+  // (50 g) and warriors (60 g) cost GOLD only, so AI gatherers prefer the
+  // nearest gold node while ANY gold node still has reserves and fall
+  // back to wood only once gold is exhausted — an AI parked on wood could
+  // never fill its production wallet (DEC-024). A first attempt split
+  // workers 50/50 gold/wood; the 100-seed run showed why that backfires:
+  // the player's nearest-node path effectively concentrates on ONE gold
+  // node (equal-distance tie → insertion order), so the split AI ran at
+  // half the gold income, hoarded wood it never spends (median 1280 at
+  // match end) and lost the mirror matchup ~7:1. Gold-first gives both
+  // sides the same effective economy. The player_1 path below is
   // byte-identical to the #5/#82 behaviour (DEC-011 stands).
-  const aiWorkersTotal = { n: 0, onGold: 0 }
-  for (const e of get().entitiesById.values()) {
-    if (e.type !== 'unit') continue
-    const u = e as Unit
-    if (u.faction === 'player_1' || u.dying || !GATHERER_UNITS.has(u.unitType)) continue
-    aiWorkersTotal.n++
-    const tn = u.targetNodeId ? get().entitiesById.get(u.targetNodeId) : undefined
-    if (tn?.type === 'resource_node' && (tn as ResourceNode).resourceType === 'gold') aiWorkersTotal.onGold++
+  let aiGoldAvailable = false
+  for (const n of get().entitiesById.values()) {
+    if (n.type !== 'resource_node') continue
+    const rn = n as ResourceNode
+    if (rn.resourceType === 'gold' && rn.amount > 0) {
+      aiGoldAvailable = true
+      break
+    }
   }
-  const aiWantsGold = aiWorkersTotal.onGold < Math.ceil(aiWorkersTotal.n / 2)
   for (const e of Array.from(get().entitiesById.values())) {
     if (e.type !== 'unit') continue
     const u = e as Unit
@@ -195,8 +198,10 @@ export function autoGatherPhase(ctx: TickCtx): void {
       const rn = n as ResourceNode
       if (aiFaction) {
         if (rn.amount <= 0) continue
-        if (aiWantsGold && rn.resourceType !== 'gold') continue
-        if (!aiWantsGold && rn.resourceType === 'gold') continue
+        // Gold-first (#75): while gold has reserves, wood nodes are
+        // skipped; exhausted gold is already excluded by the amount
+        // filter, so once gold runs out the AI falls back to wood.
+        if (aiGoldAvailable && rn.resourceType !== 'gold') continue
       }
       const d = Math.hypot(
         rn.position.x - u.position.x,
@@ -204,20 +209,10 @@ export function autoGatherPhase(ctx: TickCtx): void {
       )
       if (d < bestD) { bestD = d; bestId = n.id }
     }
-    if (!bestId && aiFaction) {
-      // #75: no node of the preferred type left — fall back to ANY node
-      // with reserves so the gatherer never idles while resources exist.
-      for (const n of get().entitiesById.values()) {
-        if (n.type !== 'resource_node') continue
-        const rn = n as ResourceNode
-        if (rn.amount <= 0) continue
-        const d = Math.hypot(
-          rn.position.x - u.position.x,
-          rn.position.z - u.position.z,
-        )
-        if (d < bestD) { bestD = d; bestId = n.id }
-      }
-    }
+    // No #75 fallback pass needed: with gold-first the scan above already
+    // covers every node with reserves (gold nodes while gold lasts, any
+    // node once it does not), so a missing bestId means the map genuinely
+    // has no reserves left — idling is then correct for both factions.
     if (bestId) {
       const node = get().entitiesById.get(bestId) as ResourceNode
       get().moveUnit(u.id, node.position, bestId)
