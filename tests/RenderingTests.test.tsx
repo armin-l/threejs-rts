@@ -192,18 +192,22 @@ describe('Game World Rendering Tests', () => {
     });
 
     it('ResourceNode part recipes match the #25 contract', () => {
-      // wood: brown trunk box first, green canopy boxes after (2–3 parts)
+      // #104: wood = brown trunk box first, then layered green canopy tiers
+      // and the root foot; gold = octahedron crystals in a grey rock bed.
       const wood = resourceParts('wood');
-      expect(wood.length).toBeGreaterThanOrEqual(2);
-      expect(wood.length).toBeLessThanOrEqual(3);
+      expect(wood.length).toBeGreaterThanOrEqual(5);
+      expect(wood.every((p) => p.geometry === 'box')).toBe(true);
       expect(wood[0].geometry).toBe('box');
       expect(wood[0].color).toBe('#8B5A2B');
-      // gold: octahedron crystals in legacy gold with the #FFA500 glow
       const gold = resourceParts('gold');
-      expect(gold.length).toBeGreaterThanOrEqual(2);
-      expect(gold.every((p) => p.geometry === 'octahedron')).toBe(true);
+      expect(gold.length).toBeGreaterThanOrEqual(3);
+      expect(gold[0].geometry).toBe('octahedron');
       expect(gold[0].color).toBe('#FFD700');
       expect(gold[0].emissive).toBe('#FFA500');
+      // colour separation survives the refinement (E2E discriminator)
+      const woodColors = new Set(wood.map((p) => p.color));
+      const goldColors = new Set(gold.map((p) => p.color));
+      expect([...woodColors].some((c) => goldColors.has(c))).toBe(false);
     });
 
     it('PlaneGeometry ground plane matches spec', () => {
