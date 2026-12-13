@@ -5,23 +5,54 @@
 // each mountain slab stands. Rendering reads this plan; the
 // simulation never does (visual-only contract, passability stays
 // grid-based).
-// Density caps keep the instanced meshes inside the DEC-008
+//
+// #103 — three more deco kinds (bush, flower, tree stump, fallen tree)
+// plus per-instance variation: heading, lean (tilt), scale and a seeded
+// composition variant (flower colour, bush silhouette). Two rules keep the
+// visual layer cheap and stable: at most one decoration per cell (instances
+// never stack on the same tile), and the rng stream is consumed before the
+// cap check, so hitting a density cap truncates a kind without moving its
+// neighbours. Density caps keep the instanced meshes inside the DEC-008
 // performance budget (1 draw call per material, capped capacity).
 // ============================================================
 import { mulberry32, type TerrainGenerator } from './TerrainGenerator'
+
+export type DecorKind = 'tuft' | 'rock' | 'relief' | 'bush' | 'flower' | 'stump' | 'fallenTree'
 
 export interface DecorItem {
   row: number
   col: number
   heading: number
-  /** tufts/rocks: size multiplier; relief: slab height in world units */
+  /** tufts/rocks/deco: size multiplier; relief: slab height in world units */
   scale: number
+  /** seeded lean in radians (0 for upright tufts and flat slabs) */
+  tilt: number
+  /** seeded composition variant index (flower colour, bush silhouette) */
+  variant: number
 }
 
 export interface DecorPlan {
   tufts: DecorItem[]
   rocks: DecorItem[]
   relief: DecorItem[]
+  bushes: DecorItem[]
+  flowers: DecorItem[]
+  stumps: DecorItem[]
+  fallenTrees: DecorItem[]
+}
+
+/** Flower colours — one material, painted as per-instance colours (#103). */
+export const FLOWER_PALETTE = ['#d9556b', '#e6b43c', '#dfe4e8', '#6f7dd6'] as const
+
+/** Materials the layer opens per kind (DEC-008: one InstancedMesh per material). */
+export const DECOR_GROUPS: Record<DecorKind, number> = {
+  tuft: 1,
+  rock: 1,
+  relief: 1,
+  bush: 3, // three seeded silhouettes
+  flower: 1, // single mesh, per-instance palette colour
+  stump: 1,
+  fallenTree: 1,
 }
 
 export const DECOR_BUDGET = {
@@ -31,28 +62,145 @@ export const DECOR_BUDGET = {
   maxRocks: 250,
   reliefMin: 0.30,
   reliefMax: 0.45,
+  // #103 — grass-biome deco; the mountain biome keeps rocks + relief only.
+  bushDensity: 0.035,
+  flowerDensity: 0.06,
+  stumpDensity: 0.015,
+  fallenTreeDensity: 0.012,
+  maxBushes: 250,
+  maxFlowers: 400,
+  maxStumps: 150,
+  maxFallenTrees: 80,
+  maxDecoTotal: 1500,
+  /** InstancedMeshes the decor layer may open at most. */
+  maxDrawCalls: 12,
 }
 
-export function planDecor(terrain: TerrainGenerator): DecorPlan {
+export interface GrassRule {
+  kind: DecorKind
+  density: number
+  variants: number
+  scaleMin: number
+  scaleMax: number
+  /** lean is tiltBase + rng() * tiltMax (radians); 0 keeps the instance upright */
+  tiltBase: number
+  tiltMax: number
+}
+
+/** Grass biome rules — the densities sum to the per-cell decoration chance. */
+export const GRASS_RULES: GrassRule[] = [
+  { kind: 'tuft', density: DECOR_BUDGET.tuftDensity, variants: DECOR_GROUPS.tuft, scaleMin: 0.7, scaleMax: 1.3, tiltBase: 0, tiltMax: 0 },
+  { kind: 'bush', density: DECOR_BUDGET.bushDensity, variants: DECOR_GROUPS.bush, scaleMin: 0.55, scaleMax: 1.15, tiltBase: 0, tiltMax: 0.18 },
+  { kind: 'flower', density: DECOR_BUDGET.flowerDensity, variants: FLOWER_PALETTE.length, scaleMin: 0.35, scaleMax: 0.7, tiltBase: 0, tiltMax: 0.45 },
+  { kind: 'stump', density: DECOR_BUDGET.stumpDensity, variants: DECOR_GROUPS.stump, scaleMin: 0.45, scaleMax: 0.95, tiltBase: 0, tiltMax: 0.12 },
+  { kind: 'fallenTree', density: DECOR_BUDGET.fallenTreeDensity, variants: DECOR_GROUPS.fallenTree, scaleMin: 0.6, scaleMax: 1.2, tiltBase: 1.1, tiltMax: 0.45 },
+]
+
+export const ROCK_RULE: GrassRule = { kind: 'rock', density: DECOR_BUDGET.rockDensity, variants: DECOR_GROUPS.rock, scaleMin: 0.6, scaleMax: 1.1, tiltBase: 0, tiltMax: 0.25 }
+
+const GRASS_TOTAL = GRASS_RULES.reduce((s, r) => s + r.density, 0)
+
+export type DecorPlanByKind = Record<DecorKind, DecorItem[]>
+
+/** Plan buckets keyed by kind — the renderer and the tests read the same view. */
+export function planByKind(plan: DecorPlan): DecorPlanByKind {
+  return {
+    tuft: plan.tufts,
+    rock: plan.rocks,
+    relief: plan.relief,
+    bush: plan.bushes,
+    flower: plan.flowers,
+    stump: plan.stumps,
+    fallenTree: plan.fallenTrees,
+  }
+}
+
+/** InstancedMeshes the plan actually needs (a material opens only if it has items). */
+export function countDrawCalls(plan: DecorPlan): number {
+  const buckets = planByKind(plan)
+  let calls = 0
+  for (const kind of Object.keys(DECOR_GROUPS) as DecorKind[]) {
+    if (buckets[kind].length > 0) calls += DECOR_GROUPS[kind]
+  }
+  return calls
+}
+
+/** Group items by seeded composition variant (one InstancedMesh per group). */
+export function groupByVariant(items: DecorItem[]): { variant: number; items: DecorItem[] }[] {
+  const groups = new Map<number, DecorItem[]>()
+  for (const item of items) {
+    const g = groups.get(item.variant)
+    if (g) g.push(item)
+    else groups.set(item.variant, [item])
+  }
+  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([variant, list]) => ({ variant, items: list }))
+}
+
+/** Density caps (DEC-008). Relief is bounded by the grid itself, not by a cap. */
+export const DEFAULT_CAPS: Record<DecorKind, number> = {
+  tuft: DECOR_BUDGET.maxTufts,
+  rock: DECOR_BUDGET.maxRocks,
+  relief: Infinity,
+  bush: DECOR_BUDGET.maxBushes,
+  flower: DECOR_BUDGET.maxFlowers,
+  stump: DECOR_BUDGET.maxStumps,
+  fallenTree: DECOR_BUDGET.maxFallenTrees,
+}
+
+export function planDecor(terrain: TerrainGenerator, caps: Record<DecorKind, number> = DEFAULT_CAPS): DecorPlan {
   const cells = terrain.snapshot()
   const rng = mulberry32((terrain.seed ^ 0xD0DE) >>> 0)
-  const plan: DecorPlan = { tufts: [], rocks: [], relief: [] }
+  const plan: DecorPlan = {
+    tufts: [],
+    rocks: [],
+    relief: [],
+    bushes: [],
+    flowers: [],
+    stumps: [],
+    fallenTrees: [],
+  }
+  const buckets = planByKind(plan)
+
+  const push = (kind: DecorKind, r: number, c: number, rule: GrassRule): void => {
+    // Variation is drawn before the cap check: a cap hit truncates the kind,
+    // it never shifts the layout of the cells behind it.
+    const item: DecorItem = {
+      row: r,
+      col: c,
+      heading: rng() * Math.PI * 2,
+      scale: rule.scaleMin + rng() * (rule.scaleMax - rule.scaleMin),
+      tilt: rule.tiltBase + rng() * rule.tiltMax,
+      variant: rule.variants > 1 ? Math.floor(rng() * rule.variants) : 0,
+    }
+    if (buckets[kind].length < caps[kind]) buckets[kind].push(item)
+  }
 
   for (let r = 0; r < terrain.gridSize; r++) {
     for (let c = 0; c < terrain.gridSize; c++) {
       const t = cells[r][c].type
       if (t === 'grass') {
-        if (rng() < DECOR_BUDGET.tuftDensity && plan.tufts.length < DECOR_BUDGET.maxTufts) {
-          plan.tufts.push({ row: r, col: c, heading: rng() * Math.PI * 2, scale: 0.7 + rng() * 0.6 })
+        // At most one decoration per cell — one seeded pick over the biome rules.
+        const roll = rng()
+        if (roll < GRASS_TOTAL) {
+          let acc = 0
+          for (const rule of GRASS_RULES) {
+            acc += rule.density
+            if (roll < acc) {
+              push(rule.kind, r, c, rule)
+              break
+            }
+          }
         }
       } else if (t === 'mountain') {
         // #81 plan point 1: every mountain cell gets a low slab — the map
         // gains height without touching grid passability.
         const h = DECOR_BUDGET.reliefMin + rng() * (DECOR_BUDGET.reliefMax - DECOR_BUDGET.reliefMin)
-        plan.relief.push({ row: r, col: c, heading: rng() * Math.PI * 2, scale: h })
-        if (rng() < DECOR_BUDGET.rockDensity && plan.rocks.length < DECOR_BUDGET.maxRocks) {
-          plan.rocks.push({ row: r, col: c, heading: rng() * Math.PI * 2, scale: 0.6 + rng() * 0.5 })
-        }
+        const heading = rng() * Math.PI * 2
+        const rockRoll = rng()
+        plan.relief.push({ row: r, col: c, heading, scale: h, tilt: 0, variant: 0 })
+        // Rock sits on top of its slab: relief is the terrain height, the rock
+        // is decoration — the mountain biome never gets grass-biome deco.
+        if (rockRoll < DECOR_BUDGET.rockDensity) push('rock', r, c, ROCK_RULE)
       }
       // Water stays decor-free; its animation lives in the material.
     }
