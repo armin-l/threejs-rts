@@ -27,6 +27,7 @@ export const BUILDING_LABELS: Record<Building['buildingType'], LabelEntry> = {
   watchtower: { de: 'Wachturm', en: 'Watchtower' },
   fortress: { de: 'Festung', en: 'Fortress' },
   mill: { de: 'Mühle', en: 'Mill' },
+  house: { de: 'Haus', en: 'House' },
 }
 
 export const UNIT_LABELS: Record<Unit['unitType'], LabelEntry> = {

@@ -4,7 +4,7 @@
  */
 import type { GameState, SliceCreator, SliceDeps } from '../state'
 import type { Building } from '../../types'
-import { canAffordUnit, canProduce, refundForUnit, unitCost } from '../../systems/ProductionLogic'
+import { QUEUE_CAP, canAffordUnit, canProduce, canTrainUnit, refundForUnit, unitCost } from '../../systems/ProductionLogic'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
 
 export type EconomySlice = Pick<GameState, 'playerResources' | 'aiResources' | 'tech' | 'techUi' | 'gatherGold' | 'gatherWood' | 'creditFaction' | 'payForFaction' | 'spendGold' | 'spendWood' | 'queueProduction' | 'cancelQueueItem' | 'startResearch'>
@@ -101,6 +101,21 @@ export const createEconomySlice = (deps: SliceDeps): SliceCreator<EconomySlice> 
       // #64: a construction site can't train anything until it's done.
       if (building.state === 'site') return false
       if (!canProduce(building.buildingType, unitTypeId)) return false
+      // #69: production queue cap — at most QUEUE_CAP units in training
+      // per building. Refused with no side effects (like the cost gate),
+      // with the 'error' cue (the #12 rejection-feedback pattern).
+      if (building.productionQueue.length >= QUEUE_CAP) {
+        deps.soundSystem.play('error')
+        return false
+      }
+      // #69: population cap — training needs a free pop slot for the
+      // faction (base 10 + 5 per finished house, derived from the live
+      // roster). In-flight production is never reset; a dead house only
+      // blocks NEW training until pop drops below the cap again.
+      if (!canTrainUnit(get().entitiesById, building.faction)) {
+        deps.soundSystem.play('error')
+        return false
+      }
       if (!canAffordUnit(get().playerResources, unitTypeId)) return false
       const cost = unitCost(unitTypeId)!
       if (cost.gold > 0 && !get().spendGold(cost.gold)) return false

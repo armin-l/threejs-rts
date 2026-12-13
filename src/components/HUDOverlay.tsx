@@ -7,6 +7,7 @@
 import React from 'react';
 import { gameStore } from '../store/gameStore';
 import { uiScaleStyle } from '../systems/SettingsSystem';
+import { countLivingUnits, popCapFor } from '../systems/ProductionLogic';
 import { factionColorSet, paletteFromColorblind } from '../systems/FactionColors';
 import type { FactionValue } from '../types';
 
@@ -85,6 +86,27 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
   )
 }
 
+/** #69: population readout (used/cap) for the player's faction.
+ *  #87: subscribes to the DERIVED pop values instead of entityVersion —
+ *  constructionPhase (site -> done) and combat (unit -> dying) mutate the
+ *  roster in place without bumping entityVersion, so a version-only
+ *  subscription left the readout stale (old cap after a house finished,
+ *  corpses still counted). The selector returns a string, so zustand's
+ *  value comparison only re-renders when used/cap actually changes —
+ *  still no per-frame re-render churn. */
+export const PopIndicator: React.FC = () => {
+  const pop = gameStore((s) => {
+    const used = countLivingUnits(s.entitiesById, 'player_1');
+    const cap = popCapFor(s.entitiesById, 'player_1');
+    return `${used}/${cap}`;
+  });
+  return (
+    <span data-testid="rts-pop-indicator" title="Population (used / cap)">
+      👥 {pop}
+    </span>
+  );
+};
+
 // #71: canonical faction order for the HUD chips.
 const HUD_FACTIONS: FactionValue[] = ['player_1', 'player_2', 'neutral_ai'];
 
@@ -147,6 +169,7 @@ export const HUDOverlaySimple: React.FC<{ wood: number; gold: number }> = ({ woo
     </span>
     <span>🪵 {Math.floor(wood)}</span>
     <span>💰 {Math.floor(gold)}</span>
+    <PopIndicator />
     {HUD_FACTIONS.filter((f) => (units.get(f) ?? 0) > 0 || (buildings.get(f) ?? 0) > 0).map((f) => (
       <span
         key={f}

@@ -3,10 +3,11 @@
 import { test, expect } from '@playwright/test'
 import { gotoAndStart } from '../helpers/appSession'
 
-/** The six buildable types (towncenter is the starting HQ, not buildable). */
-const BUILDABLE_LABELS = ['Barracks', 'Bow Caserne', 'Mine Fortress', 'Watchtower', 'Fortress', 'Mill']
+/** The seven buildable types (towncenter is the starting HQ, not buildable;
+ *  house joined the menu in #69/#87 — +5 pop cap per finished house). */
+const BUILDABLE_LABELS = ['Barracks', 'Bow Caserne', 'Mine Fortress', 'Watchtower', 'Fortress', 'Mill', 'House']
 /** Raw type keys — case-sensitive: labels are title case, keys are not. */
-const RAW_BUILDING_KEYS = ['towncenter', 'barracks', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill']
+const RAW_BUILDING_KEYS = ['towncenter', 'barracks', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill', 'house']
 const RAW_UNIT_KEYS = ['worker', 'warrior', 'archer', 'sapper']
 
 type Bridge = {

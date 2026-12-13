@@ -16,6 +16,7 @@ export const BUILDABLE_TYPES: BuildingTypeValue[] = [
   'watchtower',
   'fortress',
   'mill',
+  'house', // #69: +5 pop cap per finished house
 ]
 
 /** Resource cost to place each buildable building. */
@@ -26,6 +27,7 @@ export const BUILD_COST: Record<BuildingTypeValue, { wood: number; gold: number 
   watchtower:    { wood: 20, gold: 20 },
   fortress:      { wood: 60, gold: 60 },
   mill:          { wood: 25, gold: 15 },
+  house:         { wood: 30, gold: 10 }, // #69: wood-first pop building
   towncenter:    { wood: 0, gold: 0 }, // not buildable, kept for completeness
 }
 
@@ -38,6 +40,7 @@ export const BUILDING_HP: Record<BuildingTypeValue, number> = {
   watchtower:    600,
   fortress:      1200,
   mill:          500,
+  house:         400, // #69: flimsy — losing pop is the real cost
 }
 
 /** True if the player can afford `type` with the given resources. */
@@ -61,6 +64,7 @@ export function isBuildable(type: BuildingTypeValue): boolean {
 /** Construction time per building type, in sim seconds. */
 export const BUILD_SECONDS: Record<BuildingTypeValue, number> = {
   mill:          10,
+  house:         10, // #69: simple building, like the mill
   watchtower:    10,
   barracks:      15,
   bow_caserne:   15,

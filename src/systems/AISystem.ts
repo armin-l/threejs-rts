@@ -9,6 +9,7 @@
 
 import type { Unit, Building, BaseEntity, FactionValue, BuildingTypeValue, Resources } from '../types'
 import { UNIT_COMBAT_STATS } from './CombatSystem'
+import { canTrainUnit } from './ProductionLogic'
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
 
@@ -110,7 +111,11 @@ export class AISystem {
    *  checks as the player) before an item is pushed; unaffordable buildings
    *  are simply skipped. Town centers train workers until
    *  AI_WORKER_TARGET[difficulty] is reached — the gatherer cycle that
-   *  funds everything else. */
+   *  funds everything else. #69/#87: the AI trains within the same faction
+   *  pop cap — symmetric enforcement; the cap is rechecked right before
+   *  each push (canTrainUnit counts the unfinished orders too, so later
+   *  buildings respect the reservations made by earlier ones in the same
+   *  loop), and a refused order is never paid for. */
   enqueueProduction(entities: Map<string, BaseEntity>, wallet: AIProductionWallet): void {
     // Count living + queued workers so several TCs don't overshoot the
     // target when their queues drain in the same tick.
@@ -137,6 +142,13 @@ export class AISystem {
       // #64: construction sites train nothing — and must not pay for it.
       if (b.state === 'site') continue
       if (b.productionQueue.length > 0) continue
+      // #69/#87: faction pop cap — symmetric enforcement (the player's
+      // queueProduction gates every faction the same way). Queued orders
+      // reserve pop, so this recheck right before each push makes later
+      // buildings respect the reservations made by earlier ones in the
+      // same loop; the check cannot un-fail within a tick, so break.
+      // Checked BEFORE the wallet so a refused order never charges the AI.
+      if (!canTrainUnit(entities, this.faction)) break
       if (b.buildingType === 'towncenter') {
         if (aiWorkers >= AI_WORKER_TARGET[this.difficulty]) continue
         if (!wallet.tryPay('worker', 'towncenter')) continue
