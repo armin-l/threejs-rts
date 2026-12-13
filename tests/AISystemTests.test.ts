@@ -129,7 +129,20 @@ describe('AISystem production wallet (#75)', () => {
   it('does not enqueue when the wallet cannot pay', () => {
     const b = makeBarracks('b1', 'neutral_ai', { x: 5, y: 0, z: 5 })
     entities.set('b1', b)
-    new AISystem('normal').enqueueProduction(entities, { tryPay: () => false })
+    // #88: seed the gatherer target so the economy-first guard does not
+    // skip the barracks before the wallet is reached — without workers
+    // the test would pass even if wallet refusal were ignored.
+    for (let i = 0; i < 4; i++) {
+      entities.set(`w${i}`, makeUnit(`w${i}`, 'worker', 'neutral_ai', { x: 6 + i, y: 0, z: 5 }))
+    }
+    let attempts = 0
+    new AISystem('normal').enqueueProduction(entities, {
+      tryPay: () => {
+        attempts++
+        return false
+      },
+    })
+    expect(attempts).toBe(1)
     expect(b.productionQueue).toHaveLength(0)
   })
 
@@ -165,7 +178,15 @@ describe('AISystem production wallet (#75)', () => {
   })
 
   it('construction sites do not train (and do not pay) — #64', () => {
-    const site: Building = { ...makeBarracks('s1', 'neutral_ai', { x: 5, y: 0, z: 5 }), state: 'site' }
+    // #88: a town-center site — the TC branch has no worker-target
+    // prerequisite, so a removed site guard would pay and enqueue here.
+    // (A worker-less barracks site is suppressed by economy-first either
+    // way, so that fixture could not detect the regression.)
+    const site: Building = {
+      ...makeBarracks('s1', 'neutral_ai', { x: 5, y: 0, z: 5 }),
+      buildingType: 'towncenter',
+      state: 'site',
+    }
     entities.set('s1', site)
     let pays = 0
     new AISystem('normal').enqueueProduction(entities, {
@@ -175,6 +196,28 @@ describe('AISystem production wallet (#75)', () => {
       },
     })
     expect(site.productionQueue).toHaveLength(0)
+    expect(pays).toBe(0)
+  })
+
+  it('counts queued workers across TCs — staggered queues do not overshoot (#88)', () => {
+    const tc1: Building = { ...makeBarracks('t1', 'neutral_ai', { x: 5, y: 0, z: 5 }), buildingType: 'towncenter' }
+    const tc2: Building = { ...makeBarracks('t2', 'neutral_ai', { x: 12, y: 0, z: 12 }), buildingType: 'towncenter' }
+    entities.set('t1', tc1)
+    entities.set('t2', tc2)
+    // 3 living workers + tc1 already training the 4th meet the normal
+    // target of 4 — the idle tc2 must not pay for a 5th worker.
+    for (let i = 0; i < 3; i++) {
+      entities.set(`w${i}`, makeUnit(`w${i}`, 'worker', 'neutral_ai', { x: 6 + i, y: 0, z: 5 }))
+    }
+    tc1.productionQueue.push({ unitTypeId: 'worker', buildTimeSeconds: 10, elapsedSeconds: 0 })
+    let pays = 0
+    new AISystem('normal').enqueueProduction(entities, {
+      tryPay: () => {
+        pays++
+        return true
+      },
+    })
+    expect(tc2.productionQueue).toHaveLength(0)
     expect(pays).toBe(0)
   })
 })

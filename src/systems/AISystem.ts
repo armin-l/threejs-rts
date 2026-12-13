@@ -114,11 +114,22 @@ export class AISystem {
   enqueueProduction(entities: Map<string, BaseEntity>, wallet: AIProductionWallet): void {
     // Count living + queued workers so several TCs don't overshoot the
     // target when their queues drain in the same tick.
+    // #88: pending worker items in the faction's building queues count
+    // too — previously only living workers were counted, so with three
+    // living workers, one TC already training the fourth and another TC
+    // idle, the idle TC paid for a fifth worker despite the target of 4.
     let aiWorkers = 0
     for (const e of entities.values()) {
-      if (e.type !== 'unit') continue
-      const u = e as Unit
-      if (u.faction === this.faction && u.unitType === 'worker' && !u.dying) aiWorkers++
+      if (e.type === 'unit') {
+        const u = e as Unit
+        if (u.faction === this.faction && u.unitType === 'worker' && !u.dying) aiWorkers++
+      } else if (e.type === 'building') {
+        const b = e as Building
+        if (b.faction !== this.faction) continue
+        for (const item of b.productionQueue) {
+          if (item.unitTypeId === 'worker') aiWorkers++
+        }
+      }
     }
     for (const e of entities.values()) {
       if (e.type !== 'building' || e.faction !== this.faction) continue
