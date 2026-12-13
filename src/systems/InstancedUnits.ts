@@ -18,7 +18,7 @@
 // ============================================================
 
 import * as THREE from 'three'
-import { unitParts, UNIT_ACCENTS, type UnitKind, type UnitPart } from './UnitVisuals'
+import { unitParts, unitVariant, UNIT_ACCENTS, type UnitKind, type UnitPart } from './UnitVisuals'
 import { factionColorSet, type FactionPalette } from './FactionColors'
 import { flashIntensity, deathFadeProgress, type FlashMap } from './HitFeedback'
 import type { FactionValue, Unit } from '../types'
@@ -117,7 +117,9 @@ export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpe
         kind,
         part: parts[i],
         partMatrix: partLocalMatrix(kind, i),
-        colorMode: parts[i].tint === 'body' ? 'body' : 'accent',
+        // #89: 'body' AND 'detail' parts carry the faction tint;
+        // only 'accent' parts keep their fixed recipe colour.
+        colorMode: parts[i].tint === 'accent' ? 'accent' : 'body',
         accentColor: parts[i].color ?? UNIT_ACCENTS[kind],
         units: list,
         mesh: null,
@@ -146,8 +148,8 @@ export interface InstancedBatchSpec {
   part: UnitPart
   /** Static local transform of the part inside the unit. */
   partMatrix: THREE.Matrix4
-  /** 'body' → faction tint via instance colour; 'accent' → fixed
-   *  tool colour (UNIT_ACCENTS). */
+  /** 'body' → faction tint via instance colour (covers #89 'detail'
+   *  parts); 'accent' → fixed tool colour (UNIT_ACCENTS). */
   colorMode: 'body' | 'accent'
   accentColor: string
   /** Live unit references of this kind (rewritten on roster re-render). */
@@ -165,6 +167,28 @@ const _white = new THREE.Color('#ffffff')
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
+}
+
+/** #89: per-unit pose-variant matrix (yaw rotation + uniform scale
+ *  from the entity-id seed). Cached per unit object in a WeakMap —
+ *  the seed never changes, and the writer runs every frame. Worker
+ *  only (#89 scope); other kinds return null and keep the exact #26
+ *  transform, identical to the classic path's UnitEntity. */
+const _variantMatrices = new WeakMap<object, THREE.Matrix4>()
+function variantMatrix(u: Unit): THREE.Matrix4 | null {
+  if (u.unitType !== 'worker') return null
+  let m = _variantMatrices.get(u)
+  if (!m) {
+    const v = unitVariant(u.id)
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, v.rotY, 0))
+    m = new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0, 0),
+      q,
+      new THREE.Vector3(v.scale, v.scale, v.scale),
+    )
+    _variantMatrices.set(u, m)
+  }
+  return m
 }
 
 /** Static local matrix of one silhouette part (module-cached — the
@@ -191,10 +215,13 @@ export function partLocalMatrix(kind: UnitKind, partIndex: number): THREE.Matrix
 /** #70: write one frame of instance matrices + colours for a batch.
  *
  *  Matrix contract — identical to the classic wrapper-group nesting
- *  T(unitPos) · S(deathFade) · T(partPos) · R(partRot):
- *    world = T(pos) · S(scale) · partMatrix
+ *  T(unitPos) · S(deathFade) · [V(variant)] · T(partPos) · R(partRot):
+ *    world = T(pos) · S(scale) · variantMatrix · partMatrix
  *  so part offsets scale with the death fade exactly like the
- *  wrapper group did in LiveUnit.
+ *  wrapper group did in LiveUnit. #89: the worker variant matrix V
+ *  (yaw + scale from the entity-id seed) slots in between, matching
+ *  the UnitEntity group transform of the classic path — same seed,
+ *  same pose on both paths.
  *
  *  Colour contract: body parts get the faction tint, accents keep
  *  their recipe colour; the #28 hit flash whitens the instance
@@ -218,7 +245,12 @@ export function writeInstancedBatch(spec: InstancedBatchSpec, ctx: InstancedWrit
     const scale = Math.max(1 - fade, 0.001)
     const flash = clamp01(flashIntensity(ctx.flashes, u.id, ctx.simTime))
     _trans.makeTranslation(u.position.x, 0, u.position.z)
-    _mat.makeScale(scale, scale, scale).premultiply(_trans).multiply(spec.partMatrix)
+    _mat.makeScale(scale, scale, scale).premultiply(_trans)
+    // #89: worker pose variant (seeded yaw + scale) — null for the
+    // other kinds, whose transform stays the exact #26 one.
+    const vm = variantMatrix(u)
+    if (vm) _mat.multiply(vm)
+    _mat.multiply(spec.partMatrix)
     mesh.setMatrixAt(i, _mat)
     _color.set(
       spec.colorMode === 'body'

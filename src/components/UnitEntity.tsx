@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as THREE from 'three';
 import { type ThreeEvent } from '@react-three/fiber';
-import { unitParts, type UnitKind } from '../systems/UnitVisuals';
+import { unitParts, unitVariant, type UnitKind } from '../systems/UnitVisuals';
 
 /** Legacy default body tint — callers pass the faction colour (#24). */
 const UNIT_COLOR = '#4A90D9';
@@ -19,6 +19,10 @@ interface IUnitProps {
    *  imperatively, so neither effect ever triggers a React re-render.
    *  The group transform is owned by the driver's wrapper group. */
   matRefs?: React.RefObject<THREE.MeshStandardMaterial[]>;
+  /** #89: entity id seeding the per-unit pose variant (rotation +
+   *  scale jitter). Worker-only — the other kinds ignore it and keep
+   *  the exact #26 transform until their own detail pass. */
+  variantId?: string;
 }
 
 /** #36: memo — all props are stable (module-constant position, useCallback
@@ -32,14 +36,20 @@ export const UnitEntity = React.memo(function UnitEntity({
   onClick,
   onContextMenu,
   matRefs,
+  variantId,
 }: IUnitProps & { position: [number, number, number] }) {
   const parts = unitParts(unitType);
   const internalMats = React.useRef<THREE.MeshStandardMaterial[]>([]);
   const mats = matRefs ?? internalMats;
+  // #89: deterministic pose jitter from the entity id — same seed as
+  // the instanced writer, so both paths render the identical pose.
+  const variant = unitType === 'worker' && variantId ? unitVariant(variantId) : null;
 
   return (
     <group
       position={[position[0], position[1], position[2]]}
+      rotation={variant ? [0, variant.rotY, 0] : undefined}
+      scale={variant ? variant.scale : undefined}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
       onClick={(e) => { e.stopPropagation(); onClick?.(e); }}
@@ -59,7 +69,7 @@ export const UnitEntity = React.memo(function UnitEntity({
           )}
           <meshStandardMaterial
             ref={(m) => { if (m && mats.current) mats.current[i] = m; }}
-            color={part.tint === 'body' ? color : part.color}
+            color={part.tint === 'accent' ? part.color : color}
             emissive="#ffffff"
             /* #36: the driver owns these two from the first frame on —
                the JSX values are only the spawn defaults (no flash,

@@ -6,7 +6,8 @@
 // (React overlays — selection ring + drei <Html> bars — only for
 // units whose overlays carry information), the instance-writer
 // contract (positions, faction tints, hit flash, death fade —
-// "behaviour identical" pinned against the classic path) and the
+// "behaviour identical" pinned against the classic path), the #89
+// worker pose variant (seeded yaw + scale, worker-only) and the
 // 150-unit render benchmark.
 //
 // Headless: the writer runs against a real THREE.InstancedMesh —
@@ -31,7 +32,7 @@ import {
   type InstancedWriteContext,
 } from '../src/systems/InstancedUnits'
 import { factionColorSet } from '../src/systems/FactionColors'
-import { UNIT_ACCENTS } from '../src/systems/UnitVisuals'
+import { UNIT_ACCENTS, unitParts, unitVariant } from '../src/systems/UnitVisuals'
 import { startFlash, type FlashMap } from '../src/systems/HitFeedback'
 
 const FRAME_BUDGET_MS = 16
@@ -138,14 +139,24 @@ describe('batch construction (#70)', () => {
     const units = ids.map((id) => store.getState().entitiesById.get(id) as Unit)
 
     const batches = buildInstancedBatches(units)
-    // 2 kinds present × (body + accent) parts = 4 batches.
-    expect(batches.map((b) => b.id).sort()).toEqual(['warrior:0', 'warrior:1', 'worker:0', 'worker:1'])
+    // #89: worker carries the detail recipe (unitParts('worker')
+    // parts), warrior stays 2 parts (body + accent).
+    const expected = [
+      ...unitParts('warrior').map((_, i) => `warrior:${i}`),
+      ...unitParts('worker').map((_, i) => `worker:${i}`),
+    ].sort()
+    expect(batches.map((b) => b.id).sort()).toEqual(expected)
     const wb = bodyBatch(batches, 'worker')
     expect(wb.units).toHaveLength(2)
     expect(wb.colorMode).toBe('body')
-    const wt = batches.find((b) => b.id === 'worker:1')!
-    expect(wt.colorMode).toBe('accent')
-    expect(wt.accentColor).toBe(UNIT_ACCENTS.worker)
+    // #89: worker detail parts (head/arms/backpack) share the
+    // faction tint — colorMode 'body', not 'accent'.
+    const wDetail = batches.find((b) => b.id === 'worker:1')!
+    expect(wDetail.colorMode).toBe('body')
+    // every worker accent part keeps the sandy discriminator colour
+    const wAccents = batches.filter((b) => b.kind === 'worker' && b.colorMode === 'accent')
+    expect(wAccents.length).toBeGreaterThanOrEqual(1)
+    for (const b of wAccents) expect(b.accentColor).toBe(UNIT_ACCENTS.worker)
     // live references: the writer reads current positions from these.
     expect(wb.units[0]).toBe(store.getState().entitiesById.get(ids[0]))
   })
@@ -201,7 +212,9 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
   it('accent batches keep their recipe tool colour', () => {
     const units = makeUnits(1, 'worker')
     const batches = buildInstancedBatches(units)
-    const spec = batches.find((b) => b.id === 'worker:1')!
+    // #89: the worker's first accent part is no longer part 1 (the
+    // detail parts sit in between) — find it by colour mode.
+    const spec = batches.find((b) => b.kind === 'worker' && b.colorMode === 'accent')!
     const mesh = makeMesh(4)
     spec.mesh = mesh
     writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
@@ -233,17 +246,57 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
     const spec = bodyBatch(batches, 'worker')
     const mesh = makeMesh(4)
     spec.mesh = mesh
-    // halfway through DEATH_FADE_MS (300 ms) → scale 0.5
+    // halfway through DEATH_FADE_MS (300 ms) → scale 0.5; the #89
+    // worker variant scale multiplies in (same seed as unitVariant).
     writeInstancedBatch(spec, { flashes: {}, simTime: 0.15, palette: 'default' })
     const m = new THREE.Matrix4()
     const scale = new THREE.Vector3()
     mesh.getMatrixAt(1, m)
     m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale)
-    expect(scale.x).toBeCloseTo(0.5, 5)
-    // the healthy neighbour is untouched
+    expect(scale.x).toBeCloseTo(0.5 * unitVariant(units[1].id).scale, 5)
+    // the healthy neighbour is untouched (variant scale only)
     mesh.getMatrixAt(0, m)
     m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale)
-    expect(scale.x).toBeCloseTo(1, 5)
+    expect(scale.x).toBeCloseTo(unitVariant(units[0].id).scale, 5)
+  })
+
+  it('#89: worker batches carry the seeded pose variant (yaw + scale)', () => {
+    const units = makeUnits(2, 'worker')
+    const batches = buildInstancedBatches(units)
+    const spec = bodyBatch(batches, 'worker')
+    const mesh = makeMesh(4)
+    spec.mesh = mesh
+    writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const scale = new THREE.Vector3()
+    for (let i = 0; i < 2; i++) {
+      const v = unitVariant(units[i].id)
+      mesh.getMatrixAt(i, m)
+      m.decompose(new THREE.Vector3(), q, scale)
+      const e = new THREE.Euler().setFromQuaternion(q)
+      // body batch = part 0 (no part rotation) → pure variant transform
+      expect(e.y).toBeCloseTo(v.rotY, 5)
+      expect(scale.x).toBeCloseTo(v.scale, 5)
+    }
+  })
+
+  it('#89: non-worker kinds keep the exact #26 transform (no variant)', () => {
+    const units = makeUnits(2, 'warrior')
+    const batches = buildInstancedBatches(units)
+    const spec = bodyBatch(batches, 'warrior')
+    const mesh = makeMesh(4)
+    spec.mesh = mesh
+    writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const scale = new THREE.Vector3()
+    for (let i = 0; i < 2; i++) {
+      mesh.getMatrixAt(i, m)
+      m.decompose(new THREE.Vector3(), q, scale)
+      expect(q.y).toBeCloseTo(0, 10) // identity rotation — no jitter
+      expect(scale.x).toBeCloseTo(1, 10)
+    }
   })
 
   it('clamps to the mesh capacity — a stale (smaller) mesh never overflows', () => {
@@ -259,8 +312,9 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
 })
 
 describe('150-unit render benchmark (#70, DEC-008)', () => {
-  // DOCUMENTED RESULT (measured 2026-12-12, Node v26, this suite):
-  // 150 units (75 worker + 75 warrior → 4 batches) full-frame
+  // DOCUMENTED RESULT (measured 2026-12-12, Node v26, this suite;
+  // #89 re-measured below): 150 units (75 worker + 75 warrior →
+  // 4 batches) full-frame
   // instance write avg 0.32 ms / p95 0.52 ms; overlay membership
   // scan avg 0.01 ms — both far under the 16 ms frame budget.
   // Behaviour is identical to the classic path: the contract tests

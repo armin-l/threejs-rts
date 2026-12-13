@@ -68,7 +68,7 @@ function SceneContent({ units = [], buildings = [], resources = [] }: Pick<IGame
 
       {/* Units – blue cylinders at their positions on the ground */}
       {units.map((u) => (
-        <UnitEntity key={u.id} unitType={u.unitType} position={[u.position.x, 0, u.position.z]} />
+        <UnitEntity key={u.id} unitType={u.unitType} position={[u.position.x, 0, u.position.z]} variantId={u.id} />
       ))}
 
       {/* Buildings – per-type silhouette recipes (#23), base at ground level */}

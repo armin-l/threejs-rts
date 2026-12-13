@@ -168,16 +168,19 @@ describe('Game World Rendering Tests', () => {
   });
 
   describe('Geometry Specifications Verification', () => {
-    it('UnitEntity silhouette recipes match the #26 contract', () => {
-      // Every kind = one faction-tinted body + one accent tool; the
-      // worker body is the small 0.45×0.6×0.45 box, the warrior the
-      // biggest (0.6×0.85×0.6).
+    it('UnitEntity silhouette recipes match the #26/#89 contract', () => {
+      // Every kind = one faction-tinted body part; the worker body is
+      // the small 0.45×0.6×0.45 box, the warrior the biggest
+      // (0.6×0.85×0.6). #89: the worker carries the detail recipe
+      // (head, hat, backpack, arms, hoe) around that same body part.
       const worker = unitParts('worker');
-      expect(worker).toHaveLength(2);
       expect(worker[0].tint).toBe('body');
       expect(worker[0].args).toEqual([0.45, 0.6, 0.45]);
-      expect(worker[1].tint).toBe('accent');
+      expect(worker.length).toBeGreaterThanOrEqual(6);
+      expect(worker.some((p) => p.tint === 'detail')).toBe(true);
+      expect(worker.some((p) => p.tint === 'accent')).toBe(true);
       const warrior = unitParts('warrior');
+      expect(warrior).toHaveLength(2);
       expect(warrior[0].args).toEqual([0.6, 0.85, 0.6]);
     });
 

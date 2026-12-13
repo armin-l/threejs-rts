@@ -273,6 +273,7 @@ const LiveUnit = React.memo(function LiveUnit({
         color={colorSet.unit}
         position={ORIGIN}
         matRefs={matRefs}
+        variantId={id}
         onHover={handleHover}
         onClick={handleClick}
         onContextMenu={handleContext}
