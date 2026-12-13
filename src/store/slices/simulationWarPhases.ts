@@ -169,7 +169,13 @@ export function aiPhase(ctx: TickCtx): void {
   // the placement guard, so water/mountain cells are rejected; the
   // timer only resets on a successful build.
   for (const aiSystem of world.aiSystems) {
-    aiSystem.enqueueProduction(prev.entitiesById)
+    // #75: AI production is paid from the faction's own resource pool —
+    // the wallet bridges AISystem to payForFaction (same cost checks as
+    // the player); unaffordable buildings are simply skipped.
+    const faction = aiSystem.faction
+    aiSystem.enqueueProduction(prev.entitiesById, {
+      tryPay: (unitTypeId, buildingType) => get().payForFaction(faction, unitTypeId, buildingType),
+    })
     aiSystem.tick(prev.entitiesById)
 
     const plannedType = aiSystem.planNextBuilding(prev.entitiesById, dt)
@@ -249,13 +255,13 @@ export function productionPhase(ctx: TickCtx): void {
 
 export function winConditionPhase(ctx: TickCtx): void {
   const { get, set } = ctx
-  const { soundSystem, matchLogSystem, winConditionSystem } = ctx.deps
+  const { soundSystem, matchLogSystem } = ctx.deps
   // 6) Win condition
-  const winState = get()
-  const result = winConditionSystem.evaluate(winState.entitiesById, undefined, {
-    elapsedSeconds: winState.matchElapsedSeconds,
-    resourcesByFaction: { player_1: winState.playerResources.wood + winState.playerResources.gold },
-  })
+  // #88: route through the store action — the former inline evaluate
+  // passed player resources only, so the #16 resource tiebreak never saw
+  // the AI pools (aiResources) and could pick the wrong side on equal
+  // building/unit scores (richer AI losing the time-limit tiebreak).
+  const result = get().evaluateWin()
   if (result.winner) {
     matchLogSystem.add('match_end', result.winner, result.reason ?? 'match ended')
     matchLogSystem.save()

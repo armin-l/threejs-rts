@@ -115,6 +115,12 @@ export interface GameState {
   /** Player resources (wood / gold counters shown on HUD) */
   playerResources: Resources
 
+  /** #75: AI-owned resource pools (faction → balance). The player keeps
+   *  playerResources; every non-player faction the AI acts for accumulates
+   *  here (lazily on first credit). Funds AI production, receives symmetric
+   *  cancel refunds and feeds the #16 resource tiebreak. */
+  aiResources: Partial<Record<FactionValue, Resources>>
+
   /** Accumulated game time in seconds since match start (#16 time limit). */
   matchElapsedSeconds: number
 
@@ -175,6 +181,13 @@ export interface GameState {
 
   gatherGold: (amount: number) => void
   gatherWood: (amount: number) => void
+  /** #75: credit resources to the pool `faction` spends from (player_1 →
+   *  playerResources, AI factions → aiResources). Used by gatherer
+   *  deposits (any faction) and the match-starting grants. */
+  creditFaction: (faction: FactionValue, wood: number, gold: number) => void
+  /** #75: check-and-deduct a unit cost for `faction` (mirrors
+   *  queueProduction's checks); false = unaffordable, nothing deducted. */
+  payForFaction: (faction: FactionValue, unitTypeId: string, buildingType?: BuildingTypeValue) => boolean
   queueProduction: (buildingId: string, unitTypeId: string, buildTimeSeconds?: number) => boolean
   /** #10: set/replace the rally point of a building */
   setRallyPoint: (buildingId: string, position: Vector3) => void
