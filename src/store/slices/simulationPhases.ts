@@ -8,7 +8,7 @@ import type { GameState, SliceDeps, WorldHandles } from '../state'
 import { GATHER_RADIUS, findBaseFor, nearestPassableCell } from '../state'
 import type { Building, FactionValue, ResourceNode, Unit } from '../../types'
 import { advanceUnit } from '../../systems/MovementSystem'
-import { GATHERER_UNITS, countMills, effectiveInventoryCapacity } from '../../systems/ProductionLogic'
+import { GATHERER_UNITS, UNIT_COSTS, countMills, effectiveInventoryCapacity } from '../../systems/ProductionLogic'
 import { isRegenEligible, regenHealAmount } from '../../systems/RegenLogic'
 import { separateUnits } from '../../systems/SeparationSystem'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
@@ -44,6 +44,19 @@ export function nudgeUnitsOutOfBlockedCells(ctx: TickCtx): void {
       if (out) u.position = { x: out.x, y: u.position.y, z: out.z }
     }
   }
+}
+
+/** #75: release a gather order COMPLETELY (target, path, action). Going
+ *  idle while `targetNodeId` stays set is a permanent stall: the #5
+ *  auto-gather pass skips units with a target, so the worker is never
+ *  reassigned. Used when a gatherer's path comes up empty short of the
+ *  node (unreachable/blocked) or the target node vanished mid-walk
+ *  (#46 sweep) — the same release semantics the sweep itself uses. */
+function releaseGatherOrder(u: Unit): void {
+  u.targetNodeId = undefined
+  u.target = null
+  u.path = []
+  u.action = 'idle'
 }
 
 export function movementPhase(ctx: TickCtx): void {
@@ -82,8 +95,9 @@ export function movementPhase(ctx: TickCtx): void {
     if (u.action === 'returning' && u.path.length === 0) {
       const carried = u.inventory.wood + u.inventory.gold
       if (carried > 0) {
-        get().gatherWood(u.inventory.wood)
-        get().gatherGold(u.inventory.gold)
+        // #75: deposits credit the gatherer's OWN faction pool — AI
+        // workers fund aiResources, player workers playerResources.
+        get().creditFaction(u.faction, u.inventory.wood, u.inventory.gold)
         u.inventory = { wood: 0, gold: 0 }
         soundSystem.play('deposit')
         matchLogSystem.addEntityEvent('deposit', u, `deposited ${carried} resources`)
@@ -98,7 +112,10 @@ export function movementPhase(ctx: TickCtx): void {
         u.path = basePathfinder.findPath(u.position, node.position)
         u.action = 'moving'
       } else {
-        u.action = 'idle'
+        // #75: the target node is gone — the depleted-node sweep (#46)
+        // removed it while this gatherer was en route. Release completely
+        // so auto-gather can reassign (see releaseGatherOrder).
+        releaseGatherOrder(u)
       }
       continue
     }
@@ -110,9 +127,20 @@ export function movementPhase(ctx: TickCtx): void {
       if (node && node.type === 'resource_node') {
         const d = Math.hypot(node.position.x - u.position.x, node.position.z - u.position.z)
         if (d <= GATHER_RADIUS) u.action = 'gathering'
-        else u.action = 'idle'
+        // #75: the path came up empty (unreachable/blocked — e.g. AI
+        // expansion buildings ring the node) but the worker stands short
+        // of the gather radius. Release completely so auto-gather retries
+        // next tick; idle + targetNodeId would stall it forever.
+        // #88: remember the dead target so the retry picks a reachable
+        // alternative instead of re-issuing this impossible move.
+        else {
+          u.failedNodeIds ??= []
+          if (!u.failedNodeIds.includes(node.id)) u.failedNodeIds.push(node.id)
+          releaseGatherOrder(u)
+        }
       } else {
-        u.action = 'idle'
+        // #75: target node vanished mid-walk — same full release.
+        releaseGatherOrder(u)
       }
     }
   }
@@ -134,6 +162,14 @@ export function separationPhase(ctx: TickCtx): void {
   separateUnits(units, deps.basePathfinder.cellSize, dt)
 }
 
+/** #88: AI wood reserve — gold-first (#75) skips wood nodes while gold
+ *  lasts, which starved wood-cost production for the whole gold phase
+ *  (archer: 25 wood; the AI starts with a zero-wood purse, so its bow
+ *  caserne could never produce). AI workers prefer wood nodes until the
+ *  faction's wood stock reaches this reserve; gold-first resumes after.
+ *  A bounded trickle — NOT the rejected 50/50 gold/wood split. */
+const AI_WOOD_RESERVE = UNIT_COSTS.archer.wood
+
 export function autoGatherPhase(ctx: TickCtx): void {
   const { get } = ctx
   // 1b) Auto-assign idle gatherers (#5): respawned workers must resume the
@@ -141,21 +177,107 @@ export function autoGatherPhase(ctx: TickCtx): void {
   // commands land (Epic 2), an explicit stop order will clear targetNodeId
   // so this pass skips such units. #82: workers harvest ANY node type —
   // the nearest node wins (DEC-011: no gold-first preference).
+  // #75: AI factions get the one sanctioned exception — the issue's
+  // "Gatherer-Priorität" knob, as stateless GOLD-FIRST priority. Workers
+  // (50 g) and warriors (60 g) cost GOLD only, so AI gatherers prefer the
+  // nearest gold node while ANY gold node still has reserves and fall
+  // back to wood only once gold is exhausted — an AI parked on wood could
+  // never fill its production wallet (DEC-024). A first attempt split
+  // workers 50/50 gold/wood; the 100-seed run showed why that backfires:
+  // the player's nearest-node path effectively concentrates on ONE gold
+  // node (equal-distance tie → insertion order), so the split AI ran at
+  // half the gold income, hoarded wood it never spends (median 1280 at
+  // match end) and lost the mirror matchup ~7:1. Gold-first gives both
+  // sides the same effective economy. The player_1 path below is
+  // byte-identical to the #5/#82 behaviour (DEC-011 stands).
+  let aiGoldAvailable = false
+  for (const n of get().entitiesById.values()) {
+    if (n.type !== 'resource_node') continue
+    const rn = n as ResourceNode
+    if (rn.resourceType === 'gold' && rn.amount > 0) {
+      aiGoldAvailable = true
+      break
+    }
+  }
+  // #88: re-evaluate wood-committed AI workers. A gather order persists
+  // across deposits (movementPhase re-paths to the same targetNodeId after
+  // each drop-off), so the wood-short preference in the assignment loop
+  // below would lock early workers onto wood forever and stall gold income
+  // at 0 — the AI could never fund its worker target (observed: 2 workers,
+  // gold pinned at 0, wood climbing unbounded). Once the faction's wood
+  // stock reaches the reserve AND gold still has reserves, release them so
+  // this tick's assignment picks gold instead. One-directional on purpose:
+  // pulling committed GOLD workers back to wood would re-create the
+  // half-income economy the rejected 50/50 split showed loses ~7:1
+  // (DEC-024). 'returning' workers are left alone — they are mid deposit
+  // trip and get re-caught once they repath to a wood node.
+  if (aiGoldAvailable) {
+    for (const e of Array.from(get().entitiesById.values())) {
+      if (e.type !== 'unit') continue
+      const u = e as Unit
+      if (u.faction === 'player_1' || !u.targetNodeId) continue
+      if (!GATHERER_UNITS.has(u.unitType)) continue
+      if (u.action !== 'moving' && u.action !== 'gathering') continue
+      const node = get().entitiesById.get(u.targetNodeId)
+      if (!node || node.type !== 'resource_node') continue
+      if ((node as ResourceNode).resourceType !== 'wood') continue
+      const wood = get().aiResources[u.faction]?.wood ?? 0
+      if (wood >= AI_WOOD_RESERVE) releaseGatherOrder(u)
+    }
+  }
   for (const e of Array.from(get().entitiesById.values())) {
     if (e.type !== 'unit') continue
     const u = e as Unit
     if (u.action !== 'idle' || u.targetNodeId || u.noAutoGather) continue
     if (!GATHERER_UNITS.has(u.unitType)) continue
+    const aiFaction = u.faction !== 'player_1'
+    // #88: wood-short AI workers prefer wood nodes (pass 1) so wood-cost
+    // production is supplied during the gold phase; once the faction's
+    // wood stock reaches the reserve, pass 2's gold-first applies again.
+    const aiWoodStock = aiFaction ? (get().aiResources[u.faction]?.wood ?? 0) : 0
+    const woodShort = aiFaction && aiWoodStock < AI_WOOD_RESERVE
     let bestId: string | null = null
     let bestD = Infinity
-    for (const n of get().entitiesById.values()) {
-      if (n.type !== 'resource_node') continue
-      const d = Math.hypot(
-        (n as ResourceNode).position.x - u.position.x,
-        (n as ResourceNode).position.z - u.position.z,
-      )
-      if (d < bestD) { bestD = d; bestId = n.id }
+    if (woodShort) {
+      for (const n of get().entitiesById.values()) {
+        if (n.type !== 'resource_node') continue
+        const rn = n as ResourceNode
+        if (rn.resourceType !== 'wood' || rn.amount <= 0) continue
+        // #88: skip nodes this worker already proved unreachable.
+        if (u.failedNodeIds?.includes(n.id)) continue
+        const d = Math.hypot(
+          rn.position.x - u.position.x,
+          rn.position.z - u.position.z,
+        )
+        if (d < bestD) { bestD = d; bestId = n.id }
+      }
     }
+    if (!bestId) {
+      for (const n of get().entitiesById.values()) {
+        if (n.type !== 'resource_node') continue
+        const rn = n as ResourceNode
+        // #88: skip nodes this worker already proved unreachable so it
+        // tries a reachable alternative instead of re-issuing the same
+        // impossible move every tick.
+        if (u.failedNodeIds?.includes(n.id)) continue
+        if (aiFaction) {
+          if (rn.amount <= 0) continue
+          // Gold-first (#75): while gold has reserves, wood nodes are
+          // skipped; exhausted gold is already excluded by the amount
+          // filter, so once gold runs out the AI falls back to wood.
+          if (aiGoldAvailable && rn.resourceType !== 'gold') continue
+        }
+        const d = Math.hypot(
+          rn.position.x - u.position.x,
+          rn.position.z - u.position.z,
+        )
+        if (d < bestD) { bestD = d; bestId = n.id }
+      }
+    }
+    // No #75 fallback pass needed: with gold-first the scan above already
+    // covers every node with reserves (gold nodes while gold lasts, any
+    // node once it does not), so a missing bestId means the map genuinely
+    // has no reserves left — idling is then correct for both factions.
     if (bestId) {
       const node = get().entitiesById.get(bestId) as ResourceNode
       get().moveUnit(u.id, node.position, bestId)
@@ -196,8 +318,8 @@ export function gatheringPhase(ctx: TickCtx): void {
       // No base to return to — credit the whole inventory directly so the
       // resources are not lost (the old code credited only the last tick's
       // take and left the unit stuck with a full inventory).
-      get().gatherGold(u.inventory.gold)
-      get().gatherWood(u.inventory.wood)
+      // #75: routed through creditFaction so AI gatherers fund their pool.
+      get().creditFaction(u.faction, u.inventory.wood, u.inventory.gold)
       u.inventory = { wood: 0, gold: 0 }
     }
   }

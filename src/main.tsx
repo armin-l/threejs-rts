@@ -815,8 +815,15 @@ const App: React.FC = () => {
           <BoxSelectController />
         </Canvas>
       </CanvasErrorBoundary>
-      <SettingsPanel />
+      {/* #87 e2e regression fix: the settings overlay must stack ABOVE the
+          build menu. Both panels are right-aligned and physically overlap;
+          with the menu first in DOM order, its pointer-interactive buttons
+          painted over the settings keybinding inputs and swallowed clicks
+          (the taller 7-button menu after #69 made the overlap hit the pause
+          input — BUG-012 e2e guard). DOM order, not z-index: a z-index here
+          would also lift the panel above MainMenu/GameOverBanner. */}
       <BuildMenu />
+      <SettingsPanel />
       <TechPanel />
       <MatchLogPanel />
       {phase === 'gameover' && <GameOverBanner winner={winner ?? null} reason={reason ?? null} />}

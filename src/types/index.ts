@@ -29,6 +29,11 @@ export interface Unit extends BaseEntity {
   /** Set when the player moved this unit explicitly; suppresses the
    *  #5 auto-gather pass so the worker stays put until re-ordered. */
   noAutoGather?: boolean
+  /** #88: resource nodes this worker proved unreachable (empty path short
+   *  of the gather radius). The auto-gather scan skips them so the worker
+   *  tries a reachable alternative instead of re-issuing the same
+   *  impossible move every tick. */
+  failedNodeIds?: string[]
   path: Vector3[]
   moveSpeed: number
   attackDamage?: number

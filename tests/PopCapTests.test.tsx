@@ -227,10 +227,14 @@ describe('#69 AI respects the same pop cap', () => {
     } as Building
     entities.set('b1', b)
     for (let i = 0; i < POP_CAP_BASE; i++) entities.set(`u${i}`, unitEnt(`u${i}`, 'neutral_ai'))
-    new AISystem('normal').enqueueProduction(entities)
+    // #75: production is paid — the wallet stub always approves, so the
+    // pop cap stays the only gate under test here.
+    new AISystem('normal').enqueueProduction(entities, { tryPay: () => true })
     expect(b.productionQueue).toHaveLength(0) // cap reached — refused
     entities.set('h1', houseEnt('h1', 'neutral_ai'))
-    new AISystem('normal').enqueueProduction(entities)
+    // #75: production is paid — the wallet stub always approves, so the
+    // pop cap stays the only gate under test here.
+    new AISystem('normal').enqueueProduction(entities, { tryPay: () => true })
     expect(b.productionQueue).toHaveLength(1) // house lifted the cap
   })
 
@@ -246,7 +250,9 @@ describe('#69 AI respects the same pop cap', () => {
     entities.set('b1', b1)
     entities.set('b2', b2)
     for (let i = 0; i < POP_CAP_BASE - 1; i++) entities.set(`u${i}`, unitEnt(`u${i}`, 'neutral_ai'))
-    new AISystem('normal').enqueueProduction(entities)
+    // #75: production is paid — the wallet stub always approves, so the
+    // pop cap stays the only gate under test here.
+    new AISystem('normal').enqueueProduction(entities, { tryPay: () => true })
     // 9 living + one free slot: exactly ONE order across BOTH buildings —
     // the pre-fix loop checked the cap once and pushed at every building.
     expect(b1.productionQueue.length + b2.productionQueue.length).toBe(1)

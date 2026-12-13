@@ -171,9 +171,17 @@ export const createEntitySlice = (deps: SliceDeps): SliceCreator<EntitySlice> =>
 
     evaluateWin() {
       const s = get()
+      // #75: the #16 resource tiebreak now sees the AI pools too — on
+      // equal scores the richer faction (player or AI) wins the third.
+      const resourcesByFaction: Partial<Record<FactionValue, number>> = {
+        player_1: s.playerResources.wood + s.playerResources.gold,
+      }
+      for (const [f, r] of Object.entries(s.aiResources)) {
+        if (r) resourcesByFaction[f as FactionValue] = r.wood + r.gold
+      }
       return deps.winConditionSystem.evaluate(s.entitiesById, undefined, {
         elapsedSeconds: s.matchElapsedSeconds,
-        resourcesByFaction: { player_1: s.playerResources.wood + s.playerResources.gold },
+        resourcesByFaction,
       })
     },
   })
