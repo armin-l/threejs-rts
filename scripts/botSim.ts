@@ -71,9 +71,14 @@ function setupWorld(store: Store): void {
   placeBuilding(store, 'barracks', 'player_1', 20, 16)
   placeBuilding(store, 'towncenter', 'neutral_ai', 36, 36)
   placeBuilding(store, 'barracks', 'neutral_ai', 32, 36)
-  // Mirrored node pairs (x,z) around centre (26,26):
+  // Mirrored node pairs (x,z) around centre (26,26). #75: sized for the
+  // paid economy — with production costing resources the 4 default
+  // nodes (100 each) were exhausted around t≈130s and every match
+  // stalled at worker level (observed in the 100-seed run). Gold 3000 /
+  // wood 2000 per node keeps both economies alive for the full 900s.
+  const NODE_AMOUNT: Record<'gold' | 'wood', number> = { gold: 3000, wood: 2000 }
   for (const [x, z, type] of [[12, 28, 'gold'], [28, 12, 'wood'], [40, 24, 'gold'], [24, 40, 'wood']] as const) {
-    s().addResourceNode({ position: { x, y: 0, z }, resourceType: type })
+    s().addResourceNode({ position: { x, y: 0, z }, resourceType: type, amount: NODE_AMOUNT[type] })
   }
   // #75: bootstrap both bots — the harness has no seeded units, so each
   // faction starts with the AI purse to buy its first workers. The
@@ -221,7 +226,7 @@ function main(): void {
       maxSeconds: MAX_SECONDS,
       sampleEverySeconds: SAMPLE_EVERY_SECONDS,
       tickMs: TICK_MS,
-      note: '#75: AI production is resource-driven (gatherer cycle) — both bots bootstrap with AI_START_RESOURCES; per-faction resource pools are sampled.',
+      note: '#75: AI production is resource-driven (gatherer cycle) — both bots bootstrap with AI_START_RESOURCES and the mirrored nodes are sized for the paid economy (gold 3000 / wood 2000 each); per-faction resource pools are sampled.',
       wallClockMs: Date.now() - started,
     },
     summary: {
