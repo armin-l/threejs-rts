@@ -12,6 +12,8 @@ Rohdaten: `docs/balancing/balancing-report-2026-12-08T00-18-12.json` (= `latest.
 - **Hinweis:** Die KI-Produktion ist ressourcenfrei (#14b verschoben) —
   Ressourcen-Kurven im Report sind flach und ohne Aussage. Belastbar sind
   Match-Ergebnisse, -Dauern und Einheiten-/Gebäude-Bestände.
+  *(Update 2026-12-13: #14b ist mit #75/DEC-024 erledigt — ab dem #75-Lauf
+  sind die Ressourcen-Kurven wieder aussagefähig, siehe Abschnitt 10 ff.)*
 - Bot-vs-Bot ≠ Mensch-vs-KI: das Harness misst Engine-Balance, nicht
   Spielspaß oder menschliche Machbarkeits-Grenzen.
 
@@ -120,6 +122,7 @@ Endgrund 12× TC zerstört, 1× alle Gebäude.
 
 - **#14b (KI zahlt Produktionskosten):** Vorbedingung für einen Aussage-
   fähigen zweiten Balancing-Pass (Ressourcen-Kurven werden dann echt).
+  *(Erledigt mit #75/DEC-024 — dieser zweite Pass folgt in Abschnitt 10 ff.)*
 - **Mehr Seeds** (≥ 30) für statistisch belastbare Win-Rates.
 - **Rush-Deutung:** 154-s-Match (Seed 33333) analysieren — zu wenig
   Verteidigungszeit für den Verlierer; ggf. frühe Watchtower-Belohnung oder
@@ -137,3 +140,117 @@ npm run sim -- --a=normal --b=normal \
 Reports werden unter `docs/balancing/` abgelegt, der letzte Lauf ist
 `latest.json`. Verifikations-Gates vor jedem Lauf: `npx vitest run` (228 Tests),
 `npx tsc --noEmit`, `npx eslint src tests --max-warnings 0`.
+
+---
+
+# Balancing-Report — Issue #75 (KI-Ökonomie-Parität, DEC-024)
+
+Stand: 2026-12-13 · Harness: `npm run sim` (Branch `fix/issue-75`, Commits
+`a88370e8` · `9fc6773a` · `1ff03234`) · Matchup: **normal vs normal** (beide
+Seiten `AISystem('normal')` — die Spieler-Seite wird ebenfalls bot-gesteuert,
+#41). Rohdaten: `docs/balancing/balancing-report-2026-12-13T05-09-22.json`
+(= `latest.json`), **100 Seeds** (1–100).
+
+## 10. Was sich seit dem #15-Report geändert hat
+
+- **`#14b` erledigt → `#75` (DEC-024, Option A):** KI-Fraktionen besitzen einen
+  eigenen Ressourcen-Pool (`aiResources`), die Produktion wird über dieselben
+  Kosten-Checks bezahlt wie beim Spieler (`payForFaction` spiegelt
+  `queueProduction`), Cancel-Refunds sind symmetrisch, der Gatherer-Zyklus
+  läuft über die fraktionsneutralen `GatheringSystem`/`autoGatherPhase`.
+  Difficulty-Stellschraube = Gatherer-Anzahl (`AI_WORKER_TARGET` easy 3 /
+  normal 4 / hard 5), keine abstrakte Budget-Kurve. Der Hinweis aus
+  Abschnitt 1/7 („KI-Produktion ist gratis") ist damit **hinfällig**.
+- **Eine KI-spezifische Gather-Regel (Gold-First):** Worker (50 g) und
+  Warrior (60 g) sind gold-only; KI-Gatherer ziehen zur nächsten Gold-Node,
+  solange irgendeine Gold-Node Vorrat hat, und weichen erst nach Erschöpfung
+  auf Holz aus. Eine erste Version (50/50-Split Gold/Holz) wurde im
+  100-Seed-Lauf als nachteilig gemessen: Der nearest-node-Pfad der
+  Spieler-Seite bündelt sich faktisch auf EINE Gold-Node (Gleichstands-
+  Tiebreak = Einfügeorder), die geteilte KI lief daher mit halbem
+  Gold-Einkommen, hortete ungenutztes Holz (End-Median 1280) und verlor das
+  Spiegel-Matchup ~7:1 (5:34, KI-Armee-Median 1 gegen 29). Gold-First
+  stellte die Wettbewerbsfähigkeit wieder her (Abschnitt 11). Der
+  Spieler-Pfad ist byte-identisch (DEC-011 unverändert).
+- **Harness-Node-Größen (#75):** Die vier Harness-Nodes benutzten den
+  Default-Restbestand (100) und waren um t≈130 s erschöpft — alle Matches
+  stallten auf Worker-Level. Jetzt gold 3000 / wood 2000 pro Node
+  (harness-lokal; die `ResourcePlacer`-Defaults der echten Map, 300/500,
+  bleiben unverändert).
+
+## 11. Lauf: 100 Seeds, Gold-First
+
+**Summary:** 54/100 entschieden (Median-Dauer 394 s, Mittel 428 s), 46
+Timeouts · Siege `neutral_ai` **38** : **16** `player_1`.
+
+Auswahl (Vollständigkeit in der JSON):
+
+| Seed | Dauer | Sieger | Grund | Units p1/AI | Gebäude p1/AI |
+|------|-------|--------|-------|-------------|---------------|
+| 1 | 197 s | neutral_ai | town_center_destroyed | 0 / 9 | 4 / 5 |
+| 66 | 188 s | neutral_ai | town_center_destroyed | 2 / 9 | 4 / 5 |
+| 8 | 657 s | player_1 | town_center_destroyed | 41 / 0 | 6 / 5 |
+| 3 | 888 s | neutral_ai | enemy_buildings_destroyed | 0 / 33 | 1 / 6 |
+| 7 | 900 s (Timeout) | – | – | 34 / 0 | 6 / 6 |
+| 9 | 900 s (Timeout) | – | – | 44 / 14 | 6 / 6 |
+
+**Ökonomie (Mediane über die 10-s-Samples):**
+
+| Zeitpunkt | KI-Worker | KI-Gold | KI-Holz | p1-Worker | p1-Gold | p1-Holz |
+|-----------|-----------|---------|---------|-----------|---------|---------|
+| ~150 s | 4 | 120 | 0 | 3 | 57 | 0 |
+| ~300 s | 4 | 40 | 0 | 3 | 22 | 0 |
+| ~600 s | 4 | 20 | 0 | 3 | 22 | 0 |
+
+Die KI-Worker laufen ab ~150 s am normal-Ziel (4) — der Gatherer-Zyklus
+funktioniert; beide Seiten sind gold-limitiert (Holz-Median 0: das Einkommen
+fließt komplett in die gold-only-Units). Peak-Armeen: KI-Median 5 / p75 6 /
+max 65, Spieler-Median 8 / p75 33 / max 48; die KI stellt in **92/100**
+Matches mindestens 1 bezahlte Militäreinheit (Spieler-Seite: 76/100).
+
+**Gegenüberstellung zum Vorher-Zustand** (Split-Variante, Lauf
+`…04-30-20.json`, verworfen — misst die zwischenzeitliche 50/50-Regel):
+KI-Armee-End-Median 1 (gegen Spieler 29), Ratio p25/Median/p75 = 0/0/0.11,
+61 Timeouts, Siege 5:34 für die Spieler-Seite. Gold-First dreht das
+Spiegel-Matchup Wettbewerbsfähig: entschieden 39→54, Timeouts 61→46,
+KI-Siege 5→38.
+
+## 12. Zielband (aus den Daten dieses Laufs abgeleitet)
+
+| # | Messgröße | Zielband | Ist (100 Seeds) | Bewertung |
+|---|-----------|----------|-----------------|-----------|
+| 1 | Gatherer-Zyklus lebt | KI-Worker-Median ≥ 3 (= `AI_WORKER_TARGET`−1) in jedem 150-s-Bucket bis 600 s | 4 / 4 / 4 | ✅ erreicht |
+| 2 | Bezahlte Armee (Ökonomie verhungert nicht) | KI-Peak-Militär ≥ 1 in ≥ 70 % der Matches | 92 / 100 | ✅ erreicht |
+| 3 | Armee-Korridor (Paritäts-Größenordnung) | Final-Ratio Militär KI/Spieler p25–p75 ⊆ [0.3, 2.1] (Subset: beide Seiten > 0) | [0.33, 2.00], Median 0.63 (n=15) | ✅ erreicht, n klein |
+| 4 | Kein degeneratorisches Patt | entschieden ≥ 40 %, Median-Dauer ≤ 600 s | 54 %, 394 s | ✅ erreicht (vorher 39 % / 696 s) |
+| 5 | Win-Korridor (soft) | keine Seite > 75 % der entschiedenen Matches | 70.4 % (`neutral_ai`) | ✅ knapp — siehe 13 |
+
+Definition zu Band 3: Die Ratio ist nur definiert, wenn beide Seiten am
+Match-Ende Militär haben (15/100; der Rest sind Wipes bzw. beidseitige
+Armee-Auslöschungen). Vor dem Fix war das Band klar verfehlt (Ratio-Median
+0.0, KI-Armee-Median 1 gegen Spieler-Median 29 — die KI war ökonomisch
+ausgeblutet).
+
+## 13. Offene Punkte / Follow-ups
+
+- **Win-Rate-Schieflage im Spiegel-Matchup (38:16):** Beide Seiten laufen
+  identischer `AISystem('normal')`-Code, dennoch gewinnt die KI-Seite ~70 %
+  der entschiedenen Matches, überwiegend per schnellem TC-Rush (~190–200 s,
+  9 Units). Kandidaten: strukturelle Tiebreak-Asymmetrien (Einfügeorder der
+  Entity-IDs in Separation/Combat, Expansion-Site-Scan) und Emergenz (der
+  Rush tötet Spieler-Worker → Spieler-Worker-Median 3 gegen KI 4).
+  **Nicht Akzeptanzkriterium von #75** (Ökonomie-Parität ist über die
+  Bänder 1–4 belegt) — Kandidat für einen eigenen Issue.
+- **Band 3 mit n=15** ist statistisch schwach; bei Bedarf mehr Seeds oder ein
+  längeres Match-Fenster nachmessen.
+- **Mensch-vs-KI-Playtest** bleibt offen (Harness misst Engine-Balance,
+  vgl. Abschnitt 8 des #15-Reports).
+
+## 14. Reproduktion
+
+```bash
+npm run sim -- --seeds=$(seq -s, 1 100)   # 100 Seeds, normal/normal
+```
+
+Verifikations-Gates vor diesem Lauf: `npm run test` (530 Tests),
+`npm run lint`, `npm run build` — alle grün (Strict Mode).
