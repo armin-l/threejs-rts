@@ -19,6 +19,7 @@
 
 import type { BaseEntity, BuildingTypeValue, FactionValue, Unit, Vector3 } from '../types'
 import { planResourceNodes } from '../systems/ResourcePlacer'
+import { AI_START_RESOURCES } from '../systems/AISystem'
 
 interface TerrainLike {
   snapshot(): { passable: boolean }[][]
@@ -37,6 +38,8 @@ export interface SeedWorldState {
   addResourceNode(opts: { position: Vector3; resourceType: 'gold' | 'wood'; amount?: number }): string
   addUnit(opts?: Partial<Unit>): string
   moveUnit(unitId: string, target: Vector3, targetNodeId?: string): void
+  /** #75: credit a faction's resource pool (AI starting grant). */
+  creditFaction(faction: FactionValue, wood: number, gold: number): void
 }
 
 /** A terrain cell in world coordinates (x = col, z = row). */
@@ -233,4 +236,12 @@ export function seedWorld(store: SeedWorldState): void {
   if (spawnSpots[1]) occupied.add(cellKey(spawnSpots[1]))
   if (node1) store.moveUnit(u1, node1.position, goldNode!)
   if (node2) store.moveUnit(u2, node2.position, woodNode!)
+
+  // 7) #75: the AI starting purse. The player bootstraps with two seeded
+  //    workers; the AI has no seeded units (the seed roster asserts that),
+  //    so it gets the gold equivalent of two workers to buy its first
+  //    gatherers — then its economy has to pay for itself. seedWorld bases
+  //    the AI town center, so that faction gets the grant; custom rosters
+  //    grant themselves.
+  store.creditFaction('neutral_ai', AI_START_RESOURCES.wood, AI_START_RESOURCES.gold)
 }

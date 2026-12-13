@@ -7,7 +7,7 @@
 // The store handles actual spawning; this system makes decisions.
 // ============================================================
 
-import type { Unit, Building, BaseEntity, FactionValue, BuildingTypeValue } from '../types'
+import type { Unit, Building, BaseEntity, FactionValue, BuildingTypeValue, Resources } from '../types'
 import { UNIT_COMBAT_STATS } from './CombatSystem'
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
@@ -44,6 +44,33 @@ const DAMAGE_MULT: Record<Difficulty, number> = {
   hard: 1.3,
 }
 
+/** #75: AI worker target per difficulty — the gatherer-count dial (the
+ *  issue's "einfach halten" knob instead of an abstract budget curve).
+ *  More workers = more income = larger armies later; the military cadence
+ *  (BUILD_TIME) and the expansion cycle are unchanged. */
+export const AI_WORKER_TARGET: Record<Difficulty, number> = {
+  easy: 3,
+  normal: 4,
+  hard: 5,
+}
+
+/** #75: AI starting purse. The player bootstraps with two seeded workers;
+ *  the AI has no seeded units (the seed roster asserts exactly that), so
+ *  it gets the gold equivalent of two workers to buy its first gatherers —
+ *  then its economy has to pay for itself. Granted by seedWorld(). */
+export const AI_START_RESOURCES: Resources = { wood: 0, gold: 100 }
+
+/** #75: AI worker build time — parity with the player's queueProduction
+ *  default (10 s), NOT BUILD_TIME[difficulty] (that dials military pace). */
+export const AI_WORKER_BUILD_TIME = 10
+
+/** #75: production wallet handed to enqueueProduction — the store's
+ *  payForFaction bridge. tryPay returns false when the faction cannot
+ *  afford the unit; the AI must not produce for free anymore. */
+export interface AIProductionWallet {
+  tryPay: (unitTypeId: string, buildingType?: BuildingTypeValue) => boolean
+}
+
 export class AISystem {
   readonly faction: FactionValue
   readonly difficulty: Difficulty
@@ -78,20 +105,48 @@ export class AISystem {
     this.expansionTimer = 0
   }
 
-  /** Enqueue one unit at each idle AI production building. */
-  enqueueProduction(entities: Map<string, BaseEntity>): void {
+  /** Enqueue one unit at each idle AI production building. #75: production
+   *  is PAID — `wallet.tryPay` must confirm and deduct the cost (same
+   *  checks as the player) before an item is pushed; unaffordable buildings
+   *  are simply skipped. Town centers train workers until
+   *  AI_WORKER_TARGET[difficulty] is reached — the gatherer cycle that
+   *  funds everything else. */
+  enqueueProduction(entities: Map<string, BaseEntity>, wallet: AIProductionWallet): void {
+    // Count living + queued workers so several TCs don't overshoot the
+    // target when their queues drain in the same tick.
+    let aiWorkers = 0
+    for (const e of entities.values()) {
+      if (e.type !== 'unit') continue
+      const u = e as Unit
+      if (u.faction === this.faction && u.unitType === 'worker' && !u.dying) aiWorkers++
+    }
     for (const e of entities.values()) {
       if (e.type !== 'building' || e.faction !== this.faction) continue
       const b = e as Building
-      if (b.buildingType !== 'barracks' && b.buildingType !== 'bow_caserne') continue
-      if (b.productionQueue.length === 0) {
-        const unitTypeId = b.buildingType === 'bow_caserne' ? 'archer' : 'warrior'
-        b.productionQueue.push({
-          unitTypeId,
-          buildTimeSeconds: BUILD_TIME[this.difficulty],
-          elapsedSeconds: 0,
-        })
+      // #64: construction sites train nothing — and must not pay for it.
+      if (b.state === 'site') continue
+      if (b.productionQueue.length > 0) continue
+      if (b.buildingType === 'towncenter') {
+        if (aiWorkers >= AI_WORKER_TARGET[this.difficulty]) continue
+        if (!wallet.tryPay('worker', 'towncenter')) continue
+        b.productionQueue.push({ unitTypeId: 'worker', buildTimeSeconds: AI_WORKER_BUILD_TIME, elapsedSeconds: 0 })
+        aiWorkers++
+        continue
       }
+      if (b.buildingType !== 'barracks' && b.buildingType !== 'bow_caserne') continue
+      // #75: economy first — military buildings idle until the gatherer
+      // target is met. Otherwise a starting purse buys one warrior before
+      // the town center completes, and the AI can never afford its first
+      // workers (no workers → no income → no army; observed as a 0-unit
+      // stalemate in the sim harness).
+      if (aiWorkers < AI_WORKER_TARGET[this.difficulty]) continue
+      const unitTypeId = b.buildingType === 'bow_caserne' ? 'archer' : 'warrior'
+      if (!wallet.tryPay(unitTypeId, b.buildingType)) continue
+      b.productionQueue.push({
+        unitTypeId,
+        buildTimeSeconds: BUILD_TIME[this.difficulty],
+        elapsedSeconds: 0,
+      })
     }
   }
 

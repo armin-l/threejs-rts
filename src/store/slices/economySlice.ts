@@ -7,12 +7,15 @@ import type { Building } from '../../types'
 import { canAffordUnit, canProduce, refundForUnit, unitCost } from '../../systems/ProductionLogic'
 import { techUiSnapshot } from '../../systems/TechTreeSystem'
 
-export type EconomySlice = Pick<GameState, 'playerResources' | 'tech' | 'techUi' | 'gatherGold' | 'gatherWood' | 'spendGold' | 'spendWood' | 'queueProduction' | 'cancelQueueItem' | 'startResearch'>
+export type EconomySlice = Pick<GameState, 'playerResources' | 'aiResources' | 'tech' | 'techUi' | 'gatherGold' | 'gatherWood' | 'creditFaction' | 'payForFaction' | 'spendGold' | 'spendWood' | 'queueProduction' | 'cancelQueueItem' | 'startResearch'>
 
 export const createEconomySlice = (deps: SliceDeps): SliceCreator<EconomySlice> =>
   (set, get) => ({
     // ---- State ----
     playerResources: { wood: 0, gold: 0 },
+    // #75: AI-owned resource pools (faction → balance), lazily created on
+    // first credit. seedWorld()/resetMatch() manage the starting purse.
+    aiResources: {},
     tech: deps.techSystem,
     techUi: techUiSnapshot(deps.techSystem.getState()),
 
@@ -23,6 +26,45 @@ export const createEconomySlice = (deps: SliceDeps): SliceCreator<EconomySlice> 
 
     gatherWood(amount) {
       set((s) => ({ playerResources: { ...s.playerResources, wood: s.playerResources.wood + amount } }))
+    },
+
+    /** #75: credit resources to the pool `faction` spends from — routes
+     *  player_1 to playerResources (gatherGold/gatherWood, unchanged) and
+     *  AI factions to their aiResources entry. Used by gatherer deposits
+     *  (any faction) and the match-starting grants. */
+    creditFaction(faction, wood, gold) {
+      if (faction === 'player_1') {
+        if (wood > 0) get().gatherWood(wood)
+        if (gold > 0) get().gatherGold(gold)
+        return
+      }
+      set((s) => {
+        const cur = s.aiResources[faction] ?? { wood: 0, gold: 0 }
+        return { aiResources: { ...s.aiResources, [faction]: { wood: cur.wood + wood, gold: cur.gold + gold } } }
+      })
+    },
+
+    /** #75: check-and-deduct a unit cost for `faction` — the same checks
+     *  queueProduction applies to the player (canProduce + canAffordUnit).
+     *  Returns false (nothing deducted) when unaffordable; the AI's
+     *  production wallet (AISystem.enqueueProduction) is built on this. */
+    payForFaction(faction, unitTypeId, buildingType) {
+      if (buildingType !== undefined && !canProduce(buildingType, unitTypeId)) return false
+      const cost = unitCost(unitTypeId)
+      if (!cost) return false
+      if (faction === 'player_1') {
+        if (!canAffordUnit(get().playerResources, unitTypeId)) return false
+        if (cost.gold > 0 && !get().spendGold(cost.gold)) return false
+        if (cost.wood > 0 && !get().spendWood(cost.wood)) return false
+        return true
+      }
+      const res = get().aiResources[faction] ?? { wood: 0, gold: 0 }
+      if (!canAffordUnit(res, unitTypeId)) return false
+      set((s) => {
+        const cur = s.aiResources[faction] ?? { wood: 0, gold: 0 }
+        return { aiResources: { ...s.aiResources, [faction]: { wood: cur.wood - cost.wood, gold: cur.gold - cost.gold } } }
+      })
+      return true
     },
 
     spendGold(amount) {
@@ -78,12 +120,12 @@ export const createEconomySlice = (deps: SliceDeps): SliceCreator<EconomySlice> 
       // Already-completed items are about to be filtered out — no refund.
       if (!item || item.completedAt !== undefined) return false
       building.productionQueue.splice(index, 1)
-      // Partial refund (#10) — only for the player's own buildings; the
-      // AI's queues are free and must not mint resources.
-      if (building.faction === 'player_1') {
-        const refund = refundForUnit(item.unitTypeId ?? 'warrior')
-        if (refund.gold > 0) get().gatherGold(refund.gold)
-        if (refund.wood > 0) get().gatherWood(refund.wood)
+      // Partial refund (#10) — #75: symmetric. The refund goes to the pool
+      // of the faction that owns the building (player_1 → playerResources,
+      // AI → aiResources); AI cancels no longer mint player resources.
+      const refund = refundForUnit(item.unitTypeId ?? 'warrior')
+      if (refund.gold > 0 || refund.wood > 0) {
+        get().creditFaction(building.faction, refund.wood, refund.gold)
       }
       set(() => ({})) // refresh the queue UI even while paused
       return true

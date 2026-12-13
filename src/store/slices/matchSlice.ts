@@ -53,6 +53,9 @@ export const createMatchSlice = (deps: SliceDeps, world: WorldHandles): SliceCre
         entityVersion: 0, // #36
         playerResources: { wood: 0, gold: 0 },
         matchElapsedSeconds: 0,
+        // #75: AI resource pools start empty — seedWorld() below grants
+        // the fresh starting purse (no carry-over across matches).
+        aiResources: {},
         // #71: republish the (possibly menu-changed) limit — restarts keep it.
         timeLimitSeconds: deps.winConditionSystem.getTimeLimitSeconds(),
         unitFlashes: {},

@@ -150,18 +150,23 @@ describe('Queue cancel (#10)', () => {
     expect(store.getState().playerResources.gold).toBe(gold)
   })
 
-  it('cancelQueueItem on an AI building does not refund the player', () => {
+  it('cancelQueueItem on an AI building refunds the AI pool, not the player (#75)', () => {
     const aiTC = findEntity<Building>(
       store,
       (e) => e.type === 'building' && e.faction === 'neutral_ai',
     )
     const b = store.getState().entitiesById.get(aiTC.id) as Building
-    // AI queues are free — pushing an item directly mirrors AISystem.
+    // #75: the AI pays when queueing — pushing an item directly mirrors
+    // what AISystem.enqueueProduction does after its wallet deducted.
     b.productionQueue.push({ unitTypeId: 'warrior', buildTimeSeconds: 5, elapsedSeconds: 0 })
     const gold = store.getState().playerResources.gold
+    const aiGold = store.getState().aiResources.neutral_ai?.gold ?? 0
     expect(store.getState().cancelQueueItem(aiTC.id, 0)).toBe(true)
     expect(b.productionQueue).toHaveLength(0)
+    // Symmetric refund (#75): the AI pool gets 50 % back (warrior 60g →
+    // 30g), the player's resources are never touched by AI cancels.
     expect(store.getState().playerResources.gold).toBe(gold)
+    expect(store.getState().aiResources.neutral_ai?.gold).toBe(aiGold + 30)
   })
 
   it('cancelQueueItem with an invalid index or building returns false', () => {

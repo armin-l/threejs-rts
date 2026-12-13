@@ -8,16 +8,17 @@
 //
 // Usage: npm run sim
 //
-// Note: AI production is resource-free by design (real AI economy
-// with worker logic is #14b, deferred), so resource curves stay
-// flat — the meaningful metrics here are unit/building counts,
-// survival time and match length.
+// Note (#75): AI production is resource-driven — both bots own a
+// resource pool, buy workers from their town centers and fund
+// military production from gatherer income. The harness grants both
+// sides AI_START_RESOURCES at setup (it never runs seedWorld, which
+// grants the purse in the real game).
 // ============================================================
 
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { createGameStore } from '../src/store/gameStore'
-import { AISystem } from '../src/systems/AISystem'
+import { AISystem, AI_START_RESOURCES } from '../src/systems/AISystem'
 import type { FactionValue, Vector3, BuildingTypeValue, Unit } from '../src/types'
 
 const SEEDS = [1337, 424242, 777777, 31337, 900113]
@@ -74,6 +75,11 @@ function setupWorld(store: Store): void {
   for (const [x, z, type] of [[12, 28, 'gold'], [28, 12, 'wood'], [40, 24, 'gold'], [24, 40, 'wood']] as const) {
     s().addResourceNode({ position: { x, y: 0, z }, resourceType: type })
   }
+  // #75: bootstrap both bots — the harness has no seeded units, so each
+  // faction starts with the AI purse to buy its first workers. The
+  // player-side bot spends from playerResources (creditFaction routes).
+  s().creditFaction('player_1', AI_START_RESOURCES.wood, AI_START_RESOURCES.gold)
+  s().creditFaction('neutral_ai', AI_START_RESOURCES.wood, AI_START_RESOURCES.gold)
 }
 
 interface FactionSample {
@@ -81,6 +87,9 @@ interface FactionSample {
   unitsByType: Record<string, number>
   buildings: number
   buildingHp: number
+  /** #75: the faction's resource pool at sample time (player pool for
+   *  player_1, aiResources entry for AI factions). */
+  resources: { wood: number; gold: number }
 }
 
 interface Sample {
@@ -93,7 +102,7 @@ function sample(store: Store, t: number): Sample {
   const st = store.getState()
   const factions: Record<string, FactionSample> = {}
   for (const f of FACTIONS) {
-    factions[f] = { units: 0, unitsByType: {}, buildings: 0, buildingHp: 0 }
+    factions[f] = { units: 0, unitsByType: {}, buildings: 0, buildingHp: 0, resources: { wood: 0, gold: 0 } }
   }
   for (const e of st.entitiesById.values()) {
     const bucket = factions[e.faction]
@@ -107,6 +116,10 @@ function sample(store: Store, t: number): Sample {
       bucket.buildingHp += e.hp
     }
   }
+  // #75: per-faction economy snapshot — the player pool vs the AI pool.
+  factions.player_1.resources = { wood: st.playerResources.wood, gold: st.playerResources.gold }
+  const aiRes = st.aiResources.neutral_ai
+  factions.neutral_ai.resources = { wood: aiRes?.wood ?? 0, gold: aiRes?.gold ?? 0 }
   return {
     t,
     factions,
@@ -208,7 +221,7 @@ function main(): void {
       maxSeconds: MAX_SECONDS,
       sampleEverySeconds: SAMPLE_EVERY_SECONDS,
       tickMs: TICK_MS,
-      note: 'AI production is resource-free (#14b deferred) — resource curves are flat by design.',
+      note: '#75: AI production is resource-driven (gatherer cycle) — both bots bootstrap with AI_START_RESOURCES; per-faction resource pools are sampled.',
       wallClockMs: Date.now() - started,
     },
     summary: {

@@ -169,7 +169,13 @@ export function aiPhase(ctx: TickCtx): void {
   // the placement guard, so water/mountain cells are rejected; the
   // timer only resets on a successful build.
   for (const aiSystem of world.aiSystems) {
-    aiSystem.enqueueProduction(prev.entitiesById)
+    // #75: AI production is paid from the faction's own resource pool —
+    // the wallet bridges AISystem to payForFaction (same cost checks as
+    // the player); unaffordable buildings are simply skipped.
+    const faction = aiSystem.faction
+    aiSystem.enqueueProduction(prev.entitiesById, {
+      tryPay: (unitTypeId, buildingType) => get().payForFaction(faction, unitTypeId, buildingType),
+    })
     aiSystem.tick(prev.entitiesById)
 
     const plannedType = aiSystem.planNextBuilding(prev.entitiesById, dt)

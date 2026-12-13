@@ -46,6 +46,19 @@ export function nudgeUnitsOutOfBlockedCells(ctx: TickCtx): void {
   }
 }
 
+/** #75: release a gather order COMPLETELY (target, path, action). Going
+ *  idle while `targetNodeId` stays set is a permanent stall: the #5
+ *  auto-gather pass skips units with a target, so the worker is never
+ *  reassigned. Used when a gatherer's path comes up empty short of the
+ *  node (unreachable/blocked) or the target node vanished mid-walk
+ *  (#46 sweep) — the same release semantics the sweep itself uses. */
+function releaseGatherOrder(u: Unit): void {
+  u.targetNodeId = undefined
+  u.target = null
+  u.path = []
+  u.action = 'idle'
+}
+
 export function movementPhase(ctx: TickCtx): void {
   const { get, dt, prev } = ctx
   const { soundSystem, matchLogSystem, basePathfinder } = ctx.deps
@@ -82,8 +95,9 @@ export function movementPhase(ctx: TickCtx): void {
     if (u.action === 'returning' && u.path.length === 0) {
       const carried = u.inventory.wood + u.inventory.gold
       if (carried > 0) {
-        get().gatherWood(u.inventory.wood)
-        get().gatherGold(u.inventory.gold)
+        // #75: deposits credit the gatherer's OWN faction pool — AI
+        // workers fund aiResources, player workers playerResources.
+        get().creditFaction(u.faction, u.inventory.wood, u.inventory.gold)
         u.inventory = { wood: 0, gold: 0 }
         soundSystem.play('deposit')
         matchLogSystem.addEntityEvent('deposit', u, `deposited ${carried} resources`)
@@ -98,7 +112,10 @@ export function movementPhase(ctx: TickCtx): void {
         u.path = basePathfinder.findPath(u.position, node.position)
         u.action = 'moving'
       } else {
-        u.action = 'idle'
+        // #75: the target node is gone — the depleted-node sweep (#46)
+        // removed it while this gatherer was en route. Release completely
+        // so auto-gather can reassign (see releaseGatherOrder).
+        releaseGatherOrder(u)
       }
       continue
     }
@@ -110,9 +127,14 @@ export function movementPhase(ctx: TickCtx): void {
       if (node && node.type === 'resource_node') {
         const d = Math.hypot(node.position.x - u.position.x, node.position.z - u.position.z)
         if (d <= GATHER_RADIUS) u.action = 'gathering'
-        else u.action = 'idle'
+        // #75: the path came up empty (unreachable/blocked — e.g. AI
+        // expansion buildings ring the node) but the worker stands short
+        // of the gather radius. Release completely so auto-gather retries
+        // next tick; idle + targetNodeId would stall it forever.
+        else releaseGatherOrder(u)
       } else {
-        u.action = 'idle'
+        // #75: target node vanished mid-walk — same full release.
+        releaseGatherOrder(u)
       }
     }
   }
@@ -141,20 +163,60 @@ export function autoGatherPhase(ctx: TickCtx): void {
   // commands land (Epic 2), an explicit stop order will clear targetNodeId
   // so this pass skips such units. #82: workers harvest ANY node type —
   // the nearest node wins (DEC-011: no gold-first preference).
+  // #75: AI factions get the one sanctioned exception — the issue's
+  // "Gatherer-Priorität" knob. Workers (50g) and warriors (60g) cost GOLD
+  // only, so a nearest-node AI parks every gatherer on one wood node and
+  // its production wallet (DEC-024) never fills. AI gatherers therefore
+  // split: while fewer than half of the AI's workers sit on gold, fresh
+  // orders prefer the nearest gold node; the rest take the nearest wood
+  // node. Stateless — recomputed from current assignments each tick, so
+  // deaths/respawns rebalance automatically. The player_1 path below is
+  // byte-identical to the #5/#82 behaviour (DEC-011 stands).
+  const aiWorkersTotal = { n: 0, onGold: 0 }
+  for (const e of get().entitiesById.values()) {
+    if (e.type !== 'unit') continue
+    const u = e as Unit
+    if (u.faction === 'player_1' || u.dying || !GATHERER_UNITS.has(u.unitType)) continue
+    aiWorkersTotal.n++
+    const tn = u.targetNodeId ? get().entitiesById.get(u.targetNodeId) : undefined
+    if (tn?.type === 'resource_node' && (tn as ResourceNode).resourceType === 'gold') aiWorkersTotal.onGold++
+  }
+  const aiWantsGold = aiWorkersTotal.onGold < Math.ceil(aiWorkersTotal.n / 2)
   for (const e of Array.from(get().entitiesById.values())) {
     if (e.type !== 'unit') continue
     const u = e as Unit
     if (u.action !== 'idle' || u.targetNodeId || u.noAutoGather) continue
     if (!GATHERER_UNITS.has(u.unitType)) continue
+    const aiFaction = u.faction !== 'player_1'
     let bestId: string | null = null
     let bestD = Infinity
     for (const n of get().entitiesById.values()) {
       if (n.type !== 'resource_node') continue
+      const rn = n as ResourceNode
+      if (aiFaction) {
+        if (rn.amount <= 0) continue
+        if (aiWantsGold && rn.resourceType !== 'gold') continue
+        if (!aiWantsGold && rn.resourceType === 'gold') continue
+      }
       const d = Math.hypot(
-        (n as ResourceNode).position.x - u.position.x,
-        (n as ResourceNode).position.z - u.position.z,
+        rn.position.x - u.position.x,
+        rn.position.z - u.position.z,
       )
       if (d < bestD) { bestD = d; bestId = n.id }
+    }
+    if (!bestId && aiFaction) {
+      // #75: no node of the preferred type left — fall back to ANY node
+      // with reserves so the gatherer never idles while resources exist.
+      for (const n of get().entitiesById.values()) {
+        if (n.type !== 'resource_node') continue
+        const rn = n as ResourceNode
+        if (rn.amount <= 0) continue
+        const d = Math.hypot(
+          rn.position.x - u.position.x,
+          rn.position.z - u.position.z,
+        )
+        if (d < bestD) { bestD = d; bestId = n.id }
+      }
     }
     if (bestId) {
       const node = get().entitiesById.get(bestId) as ResourceNode
@@ -196,8 +258,8 @@ export function gatheringPhase(ctx: TickCtx): void {
       // No base to return to — credit the whole inventory directly so the
       // resources are not lost (the old code credited only the last tick's
       // take and left the unit stuck with a full inventory).
-      get().gatherGold(u.inventory.gold)
-      get().gatherWood(u.inventory.wood)
+      // #75: routed through creditFaction so AI gatherers fund their pool.
+      get().creditFaction(u.faction, u.inventory.wood, u.inventory.gold)
       u.inventory = { wood: 0, gold: 0 }
     }
   }
