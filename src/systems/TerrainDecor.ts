@@ -71,6 +71,14 @@ export const DECOR_BUDGET = {
   maxFlowers: 400,
   maxStumps: 150,
   maxFallenTrees: 80,
+  /**
+   * Hard global ceiling over all decoration instances, enforced in planDecor.
+   * Relief is excluded: a slab is terrain height bounded by the grid, not
+   * decoration (DEC-019). The per-kind caps sum to 1730 > maxDecoTotal, so on a
+   * full-size map this total — not the individual caps — is the constraint that
+   * actually binds (#103 review: the declared budget is now enforced, not only
+   * declared; see the enforcement test).
+   */
   maxDecoTotal: 1500,
   /** InstancedMeshes the decor layer may open at most. */
   maxDrawCalls: 12,
@@ -113,6 +121,14 @@ export function planByKind(plan: DecorPlan): DecorPlanByKind {
     stump: plan.stumps,
     fallenTree: plan.fallenTrees,
   }
+}
+
+/** Deco instances the plan emits, relief excluded — the maxDecoTotal budget view. */
+export function decorTotal(plan: DecorPlan): number {
+  const buckets = planByKind(plan)
+  return (Object.keys(buckets) as DecorKind[])
+    .filter((kind) => kind !== 'relief')
+    .reduce((sum, kind) => sum + buckets[kind].length, 0)
 }
 
 /** InstancedMeshes the plan actually needs (a material opens only if it has items). */
@@ -161,6 +177,11 @@ export function planDecor(terrain: TerrainGenerator, caps: Record<DecorKind, num
   }
   const buckets = planByKind(plan)
 
+  // #103 review: maxDecoTotal is a hard stop, not a declared number. The per-kind
+  // caps together allow more than the total budget, so the global budget has to
+  // be checked on every push; relief does not count against it (DEC-019).
+  let totalDeco = 0
+
   const push = (kind: DecorKind, r: number, c: number, rule: GrassRule): void => {
     // Variation is drawn before the cap check: a cap hit truncates the kind,
     // it never shifts the layout of the cells behind it.
@@ -172,7 +193,11 @@ export function planDecor(terrain: TerrainGenerator, caps: Record<DecorKind, num
       tilt: rule.tiltBase + rng() * rule.tiltMax,
       variant: rule.variants > 1 ? Math.floor(rng() * rule.variants) : 0,
     }
-    if (buckets[kind].length < caps[kind]) buckets[kind].push(item)
+    if (totalDeco >= DECOR_BUDGET.maxDecoTotal) return
+    if (buckets[kind].length < caps[kind]) {
+      buckets[kind].push(item)
+      totalDeco++
+    }
   }
 
   for (let r = 0; r < terrain.gridSize; r++) {

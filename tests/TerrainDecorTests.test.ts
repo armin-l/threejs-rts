@@ -20,6 +20,7 @@ import {
   planByKind,
   groupByVariant,
   DEFAULT_CAPS,
+  decorTotal,
   type DecorKind,
 } from '../src/systems/TerrainDecor'
 
@@ -220,6 +221,32 @@ describe('TerrainDecor planner — new deco kinds and variation (#103)', () => {
     expect(tight.bush).toEqual(full.bush.slice(0, 4))
     expect(tight.flower).toEqual(full.flower.slice(0, 6))
     expect(tight.stump).toEqual(full.stump.slice(0, 3))
+  })
+
+  it('enforces the global deco budget — maxDecoTotal is a hard stop, not a declaration (#103 review)', () => {
+    // The per-kind caps together allow more than the declared total (600+250+250+
+    // 400+150+80 = 1730 > 1500), so the total only means something if the planner
+    // checks it on every push.
+    const capsSum = ALL_KINDS.reduce((s, k) => s + (Number.isFinite(CAPS[k]) ? CAPS[k] : 0), 0)
+    expect(capsSum).toBeGreaterThan(DECOR_BUDGET.maxDecoTotal)
+
+    for (const seed of SEEDS) {
+      const plan = planDecor(new TerrainGenerator(128, 1, seed))
+      const buckets = planByKind(plan)
+      expect(decorTotal(plan)).toBeLessThanOrEqual(DECOR_BUDGET.maxDecoTotal)
+      for (const kind of ALL_KINDS) expect(buckets[kind].length).toBeLessThanOrEqual(CAPS[kind])
+    }
+
+    // On the largest map preset the total binds: it is reached, not merely respected.
+    const full = planDecor(new TerrainGenerator(128, 1, 424242))
+    expect(decorTotal(full)).toBe(DECOR_BUDGET.maxDecoTotal)
+
+    // Same proof without the per-kind caps: lifted caps, the total alone limits the plan.
+    const open = Object.fromEntries(ALL_KINDS.map((k) => [k, Infinity])) as Record<DecorKind, number>
+    expect(decorTotal(planDecor(new TerrainGenerator(128, 1, 424242), open))).toBe(DECOR_BUDGET.maxDecoTotal)
+
+    // Small maps stay under the total, so enforcement does not change their look.
+    expect(decorTotal(planDecor(new TerrainGenerator(40, 1, 424242)))).toBeLessThan(DECOR_BUDGET.maxDecoTotal)
   })
 
   it('visual-only contract: the planner never mutates the terrain it reads', () => {

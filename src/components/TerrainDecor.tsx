@@ -16,7 +16,9 @@ import { planDecor, groupByVariant, FLOWER_PALETTE, type DecorItem } from '../sy
  */
 const scratchColor = new THREE.Color();
 
-function writeInstances(mesh: THREE.InstancedMesh, items: DecorItem[], cs: number, baseY: number, flatTop: boolean, colors?: readonly string[]): void {
+/** Exported so the instancing benchmark (tests/TerrainDecorBenchmark.test.ts)
+ *  measures the writer the layer actually runs, not a copy of it. */
+export function writeInstances(mesh: THREE.InstancedMesh, items: DecorItem[], cs: number, baseY: number, flatTop: boolean, colors?: readonly string[]): void {
   const dummy = new THREE.Object3D();
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
