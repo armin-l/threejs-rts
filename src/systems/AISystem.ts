@@ -83,12 +83,15 @@ export class AISystem {
   enqueueProduction(entities: Map<string, BaseEntity>): void {
     // #69: the AI trains within the same faction pop cap — symmetric
     // enforcement (queueProduction's gates apply to every faction).
-    if (!canTrainUnit(entities, this.faction)) return
+    // #87: recheck right before each push — canTrainUnit counts the
+    // unfinished orders too, so later buildings respect the
+    // reservations made by earlier ones in the same loop.
     for (const e of entities.values()) {
       if (e.type !== 'building' || e.faction !== this.faction) continue
       const b = e as Building
       if (b.buildingType !== 'barracks' && b.buildingType !== 'bow_caserne') continue
       if (b.productionQueue.length === 0) {
+        if (!canTrainUnit(entities, this.faction)) break
         const unitTypeId = b.buildingType === 'bow_caserne' ? 'archer' : 'warrior'
         b.productionQueue.push({
           unitTypeId,

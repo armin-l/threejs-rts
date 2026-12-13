@@ -1,7 +1,7 @@
 import React from 'react';
 import { Html } from '@react-three/drei';
 import { gameStore } from '../store/gameStore';
-import { PRODUCIBLE_UNITS, QUEUE_CAP, UNIT_COSTS, canAffordUnit, countLivingUnits, popCapFor } from '../systems/ProductionLogic';
+import { PRODUCIBLE_UNITS, QUEUE_CAP, UNIT_COSTS, canAffordUnit, countLivingUnits, countQueuedUnits, popCapFor } from '../systems/ProductionLogic';
 import { buildingLabel, unitLabel } from '../systems/Labels';
 import type { Building, Unit } from '../types';
 
@@ -56,8 +56,10 @@ export const SpawnPanel: React.FC = () => {
     // construction view to the production buttons the moment a site ends.
     // #69: the faction's pop is part of the key too — the train buttons
     // disable the moment the cap fills (roster changes ride entityVersion,
-    // the #36 cadence; no per-frame polling).
-    const pop = `${countLivingUnits(s.entitiesById, b.faction)}/${popCapFor(s.entitiesById, b.faction)}`;
+    // the #36 cadence; no per-frame polling). #87: queued (in-training)
+    // units reserve pop too, so the key counts them — the buttons disable
+    // as soon as the reservations fill the cap.
+    const pop = `${countLivingUnits(s.entitiesById, b.faction) + countQueuedUnits(s.entitiesById, b.faction)}/${popCapFor(s.entitiesById, b.faction)}`;
     return `${b.state ?? 'done'}|${b.productionQueue.map((q) => q.unitTypeId).join('|')}|${pop}`;
   });
   const building = buildingId
@@ -102,8 +104,10 @@ export const SpawnPanel: React.FC = () => {
   const queue = building.productionQueue;
   // #69: caps — visible refusal: the train buttons disable when the
   // queue or the faction pop is full (same pattern as affordability).
+  // #87: pop "used" includes the faction's unfinished orders — queued
+  // units reserve their slot, matching the store's admission check.
   const snap = gameStore.getState();
-  const popUsed = countLivingUnits(snap.entitiesById, building.faction);
+  const popUsed = countLivingUnits(snap.entitiesById, building.faction) + countQueuedUnits(snap.entitiesById, building.faction);
   const popCap = popCapFor(snap.entitiesById, building.faction);
   const queueFull = queue.length >= QUEUE_CAP;
   const popFull = popUsed >= popCap;

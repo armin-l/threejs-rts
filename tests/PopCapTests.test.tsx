@@ -12,12 +12,14 @@ import {
   QUEUE_CAP,
   countHouses,
   countLivingUnits,
+  countQueuedUnits,
   popCapFor,
   canTrainUnit,
 } from '../src/systems/ProductionLogic'
 import { BUILDABLE_TYPES, BUILD_COST, BUILDING_HP, BUILD_SECONDS } from '../src/systems/BuildMenuLogic'
 import { createGameStore, gameStore } from '../src/store/gameStore'
 import { seedSimWorld, findEntity, simulate, type GameStore } from './helpers/simClock'
+import { markDying } from '../src/systems/HitFeedback'
 import { PopIndicator } from '../src/components/HUDOverlay'
 import { AISystem } from '../src/systems/AISystem'
 import type { BaseEntity, Building, Unit, FactionValue } from '../src/types'
@@ -79,6 +81,23 @@ describe('#69 pop cap logic (pure)', () => {
     expect(canTrainUnit(m, 'player_1')).toBe(false)
     m.delete('u0')
     expect(canTrainUnit(m, 'player_1')).toBe(true)
+  })
+
+  it('#87: unfinished orders reserve pop; finished ones do not', () => {
+    const m = new Map<string, BaseEntity>()
+    const b = {
+      id: 'b1', type: 'building', buildingType: 'barracks', faction: 'player_1',
+      position: { x: 0, y: 0, z: 0 }, hp: 800, maxHp: 800,
+      productionQueue: [
+        { unitTypeId: 'warrior', buildTimeSeconds: 10, elapsedSeconds: 0 },
+        { unitTypeId: 'warrior', buildTimeSeconds: 10, elapsedSeconds: 10, completedAt: 123 },
+      ],
+      researchProgress: {},
+    } as Building
+    m.set('b1', b)
+    expect(countQueuedUnits(m, 'player_1')).toBe(1) // completed item leaves the count
+    for (let i = 0; i < POP_CAP_BASE - 1; i++) m.set(`u${i}`, unitEnt(`u${i}`, 'player_1'))
+    expect(canTrainUnit(m, 'player_1')).toBe(false) // 9 living + 1 queued = cap
   })
 })
 
@@ -180,6 +199,19 @@ describe('#69 queueProduction cap enforcement', () => {
     expect(tc(store).productionQueue).toHaveLength(QUEUE_CAP)
     expect(store.getState().playerResources.gold).toBe(gold) // refusal charges nothing
   })
+
+  it('#87: queued orders reserve pop — 9/10 + five orders never complete at 14/10', () => {
+    fillPop(store, POP_CAP_BASE - 1) // 9 living, one free slot
+    let accepted = 0
+    for (let i = 0; i < QUEUE_CAP; i++) {
+      if (store.getState().queueProduction(tc(store).id, 'worker')) accepted++
+    }
+    expect(accepted).toBe(1) // only the single free slot is admitted
+    expect(tc(store).productionQueue).toHaveLength(1)
+    simulate(store, 12) // worker builds in 10 s
+    // the roster ends at the cap — NOT at 14/10 like before the fix
+    expect(countLivingUnits(store.getState().entitiesById, 'player_1')).toBe(POP_CAP_BASE)
+  })
 })
 
 // ------------------------------------------------------------
@@ -200,6 +232,24 @@ describe('#69 AI respects the same pop cap', () => {
     entities.set('h1', houseEnt('h1', 'neutral_ai'))
     new AISystem('normal').enqueueProduction(entities)
     expect(b.productionQueue).toHaveLength(1) // house lifted the cap
+  })
+
+  it('#87: rechecks the cap before each push — later buildings respect earlier reservations', () => {
+    const entities = new Map<string, BaseEntity>()
+    const mkBarracks = (id: string): Building => ({
+      id, type: 'building', buildingType: 'barracks', faction: 'neutral_ai',
+      position: { x: 5, y: 0, z: 5 }, hp: 800, maxHp: 800,
+      productionQueue: [], researchProgress: {},
+    } as Building)
+    const b1 = mkBarracks('b1')
+    const b2 = mkBarracks('b2')
+    entities.set('b1', b1)
+    entities.set('b2', b2)
+    for (let i = 0; i < POP_CAP_BASE - 1; i++) entities.set(`u${i}`, unitEnt(`u${i}`, 'neutral_ai'))
+    new AISystem('normal').enqueueProduction(entities)
+    // 9 living + one free slot: exactly ONE order across BOTH buildings —
+    // the pre-fix loop checked the cap once and pushed at every building.
+    expect(b1.productionQueue.length + b2.productionQueue.length).toBe(1)
   })
 })
 
@@ -225,5 +275,37 @@ describe('#69 HUD pop indicator', () => {
       gameStore.setState({ entitiesById: m2, entityVersion: 2 })
     })
     expect(screen.getByTestId('rts-pop-indicator').textContent).toBe('\u{1F465} 1/15')
+  })
+
+  // #87: constructionPhase flips site -> done IN PLACE without bumping
+  // entityVersion — a version-only subscription left the cap stale.
+  it('#87: a house finishing (site -> done, no version bump) refreshes the cap', () => {
+    const house = houseEnt('h1', 'player_1', true) // site
+    const m = new Map<string, BaseEntity>([['h1', house]])
+    gameStore.setState({ entitiesById: m, entityVersion: 1 })
+    render(<PopIndicator />)
+    expect(screen.getByTestId('rts-pop-indicator').textContent).toBe('\u{1F465} 0/10')
+
+    act(() => {
+      house.state = 'done' // constructionPhase mutation — NO entityVersion bump
+      gameStore.setState({}) // the tick's set() — same as in the real loop
+    })
+    expect(screen.getByTestId('rts-pop-indicator').textContent).toBe('\u{1F465} 0/15')
+  })
+
+  // #87: combat marks units dying IN PLACE before the roster version
+  // changes — corpses must stop counting without waiting for a bump.
+  it('#87: a unit dying (no version bump) refreshes the used count', () => {
+    const u = unitEnt('u1', 'player_1')
+    const m = new Map<string, BaseEntity>([['u1', u]])
+    gameStore.setState({ entitiesById: m, entityVersion: 1 })
+    render(<PopIndicator />)
+    expect(screen.getByTestId('rts-pop-indicator').textContent).toBe('\u{1F465} 1/10')
+
+    act(() => {
+      markDying(u, 0) // combat mutation — NO entityVersion bump
+      gameStore.setState({})
+    })
+    expect(screen.getByTestId('rts-pop-indicator').textContent).toBe('\u{1F465} 0/10')
   })
 })

@@ -87,17 +87,22 @@ export const GameOverBanner: React.FC<{ winner: string | null; reason: string | 
 }
 
 /** #69: population readout (used/cap) for the player's faction.
- *  Subscribes to entityVersion — the roster cadence (#36): pop only
- *  changes when units or buildings enter/leave the roster, so this
- *  never polls per frame. */
+ *  #87: subscribes to the DERIVED pop values instead of entityVersion —
+ *  constructionPhase (site -> done) and combat (unit -> dying) mutate the
+ *  roster in place without bumping entityVersion, so a version-only
+ *  subscription left the readout stale (old cap after a house finished,
+ *  corpses still counted). The selector returns a string, so zustand's
+ *  value comparison only re-renders when used/cap actually changes —
+ *  still no per-frame re-render churn. */
 export const PopIndicator: React.FC = () => {
-  gameStore((s) => s.entityVersion);
-  const s = gameStore.getState();
-  const used = countLivingUnits(s.entitiesById, 'player_1');
-  const cap = popCapFor(s.entitiesById, 'player_1');
+  const pop = gameStore((s) => {
+    const used = countLivingUnits(s.entitiesById, 'player_1');
+    const cap = popCapFor(s.entitiesById, 'player_1');
+    return `${used}/${cap}`;
+  });
   return (
     <span data-testid="rts-pop-indicator" title="Population (used / cap)">
-      👥 {used}/{cap}
+      👥 {pop}
     </span>
   );
 };

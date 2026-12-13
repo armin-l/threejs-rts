@@ -118,14 +118,34 @@ export function countLivingUnits(entities: Map<string, BaseEntity>, faction: Fac
   return n
 }
 
+/** #87: count the faction's unfinished production orders — units already
+ *  in training reserve a pop slot, so a faction at 9/10 cannot queue its
+ *  way past the cap. Items with `completedAt` set are about to leave the
+ *  queue (their unit is already on the roster at that point), so they
+ *  don't count — no double reservation. */
+export function countQueuedUnits(entities: Map<string, BaseEntity>, faction: FactionValue): number {
+  let n = 0
+  for (const e of entities.values()) {
+    if (e.type === 'building' && e.faction === faction) {
+      for (const item of (e as Building).productionQueue) {
+        if (item.completedAt === undefined) n++
+      }
+    }
+  }
+  return n
+}
+
 /** #69: effective pop cap = base + 5 per finished house. */
 export function popCapFor(entities: Map<string, BaseEntity>, faction: FactionValue): number {
   return POP_CAP_BASE + HOUSE_POP_BONUS * countHouses(entities, faction)
 }
 
-/** #69: true while the faction may start NEW unit training. */
+/** #69: true while the faction may start NEW unit training.
+ *  #87: queued (in-training) units reserve pop too — accepted orders
+ *  still finish after a house loss (productionPhase never re-checks the
+ *  cap), but no NEW order may push the faction past its cap. */
 export function canTrainUnit(entities: Map<string, BaseEntity>, faction: FactionValue): boolean {
-  return countLivingUnits(entities, faction) < popCapFor(entities, faction)
+  return countLivingUnits(entities, faction) + countQueuedUnits(entities, faction) < popCapFor(entities, faction)
 }
 
 export function refundForUnit(unitTypeId: string): ResourceCost {
