@@ -4,11 +4,15 @@
 // Contract: every store unit type ('worker' | 'warrior' | 'archer' |
 // 'sapper') gets a distinct prism silhouette. The simple kinds carry
 // the minimal #26 recipe (one body part + one accent tool part);
-// the detailed kinds (#91 archer, #92 sapper) compose a multi-part
-// model around the SAME faction-tinted body prism. The accent
-// colours are the E2E pixel discriminators and must stay pairwise
-// far apart — and the detail colours must not collide with any
-// accent either.
+// the detailed kinds (#90 warrior, #91 archer, #92 sapper) compose
+// a multi-part model around the SAME faction-tinted body prism. The
+// accent colours are the E2E pixel discriminators and must stay
+// pairwise far apart — and the detail colours must not collide with
+// any accent either.
+//
+// The seeded per-unit variation API (unitVariantSeed / unitVariant,
+// #91) yields a deterministic yaw + scale over the entity id so
+// rows never look cloned — pinned here against the caps.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -21,13 +25,16 @@ import {
   UNIT_VARIANT,
   ARCHER_LEATHER,
   SAPPER_IRON,
+  WARRIOR_CREST,
+  WARRIOR_SHIELD,
   type UnitKind,
 } from '../src/systems/UnitVisuals'
 
 const ALL: UnitKind[] = ['worker', 'warrior', 'archer', 'sapper']
 /** Kinds that still carry the minimal #26 recipe (one body + one
- *  accent tool). The detailed kinds get their own suites below. */
-const SIMPLE_KINDS: UnitKind[] = ['worker', 'warrior']
+ *  accent tool). The detailed kinds (#90 warrior, #91 archer,
+ *  #92 sapper) get their own suites below. */
+const SIMPLE_KINDS: UnitKind[] = ['worker']
 
 /** Body dimensions as [w, h, d]. */
 function bodyDims(kind: UnitKind): [number, number, number] {
@@ -53,7 +60,7 @@ describe('unit silhouette recipes (#26)', () => {
     expect([...UNIT_KINDS].sort()).toEqual([...ALL].sort())
   })
 
-  it('worker/warrior recipes = one body part + one accent tool part', () => {
+  it('worker recipe = one body part + one accent tool part', () => {
     for (const kind of SIMPLE_KINDS) {
       const parts = unitParts(kind)
       expect(parts.filter((p) => p.tint === 'body')).toHaveLength(1)
@@ -61,6 +68,35 @@ describe('unit silhouette recipes (#26)', () => {
       expect(a, `${kind} needs an accent tool`).toBeDefined()
       expect(a!.color).toBe(UNIT_ACCENTS[kind])
     }
+  })
+
+  it('#90 warrior recipe = detailed multi-part model', () => {
+    const parts = unitParts('warrior')
+    // Detailed model: torso, head, helmet, crest, 2 shoulder plates,
+    // 2 legs, 2 boots, shield, sword — well beyond body + tool.
+    expect(parts.length).toBeGreaterThanOrEqual(10)
+    // Part 0 stays the faction-tinted torso prism (E2E projection
+    // anchor + body-size contract, unchanged from #26).
+    expect(parts[0].tint).toBe('body')
+    expect(parts[0].args).toEqual([0.6, 0.85, 0.6])
+    // The steel accent stays on the model (sword + helmet) — it is
+    // the E2E discriminator for the warrior.
+    const steel = parts.filter((p) => p.color === UNIT_ACCENTS.warrior)
+    expect(steel.length).toBeGreaterThanOrEqual(1)
+    // Detail parts: crest ridge + shield carry their own colours.
+    expect(parts.some((p) => p.color === WARRIOR_CREST)).toBe(true)
+    expect(parts.some((p) => p.color === WARRIOR_SHIELD)).toBe(true)
+    // Only box primitives — no GLTF pipeline (#26 constraint).
+    expect(parts.every((p) => p.geometry === 'box')).toBe(true)
+  })
+
+  it('unitParts returns fresh copies (callers may hold on safely)', () => {
+    const a = unitParts('warrior')
+    const b = unitParts('warrior')
+    expect(a).not.toBe(b)
+    expect(a[0]).not.toBe(b[0])
+    a[0].position = [99, 99, 99]
+    expect(unitParts('warrior')[0].position).not.toEqual([99, 99, 99])
   })
 
   it('sizes encode the type (worker small, sapper low, archer slim-tall, warrior biggest body)', () => {
@@ -90,6 +126,20 @@ describe('unit silhouette recipes (#26)', () => {
         expect(
           d,
           `accents ${ALL[i]}/${ALL[j]} too close (${d.toFixed(0)})`,
+        ).toBeGreaterThanOrEqual(70)
+      }
+    }
+  })
+
+  it('#90 warrior detail colours stay far from every accent ref (E2E safety)', () => {
+    // Crest red + shield brown must never read as another kind's
+    // discriminator tool inside the E2E sampling box.
+    for (const detail of [WARRIOR_CREST, WARRIOR_SHIELD]) {
+      for (const kind of ALL) {
+        const d = dist(rgb(detail), rgb(UNIT_ACCENTS[kind]))
+        expect(
+          d,
+          `warrior detail ${detail} too close to ${kind} accent (${d.toFixed(0)})`,
         ).toBeGreaterThanOrEqual(70)
       }
     }
@@ -288,5 +338,41 @@ describe('#91 seeded per-unit variation', () => {
     const a = unitVariant(seed)
     const b = unitVariant(seed)
     expect(a).toEqual(b)
+  })
+})
+
+describe('#90 seeded per-unit variation (seed over entity id)', () => {
+  it('unitVariantSeed is deterministic and id-stable', () => {
+    const s = unitVariantSeed('unit_42')
+    expect(unitVariantSeed('unit_42')).toBe(s)
+    expect(unitVariantSeed('unit_43')).not.toBe(s)
+    expect(Number.isInteger(s)).toBe(true)
+    expect(s).toBeGreaterThanOrEqual(0)
+    expect(s).toBeLessThanOrEqual(0xffffffff)
+  })
+
+  it('seed 0 = canonical pose (no variation)', () => {
+    expect(unitVariant(0)).toEqual({ yaw: 0, scale: 1 })
+  })
+
+  it('unitVariant is deterministic per seed and within the caps', () => {
+    for (const id of ['unit_1', 'unit_2', 'unit_3', 'u_abc']) {
+      const seed = unitVariantSeed(id)
+      const v = unitVariant(seed)
+      expect(unitVariant(seed)).toEqual(v) // same seed → same pose
+      expect(Math.abs(v.yaw)).toBeLessThanOrEqual(UNIT_VARIANT.maxYaw)
+      expect(v.scale).toBeGreaterThanOrEqual(UNIT_VARIANT.minScale)
+      expect(v.scale).toBeLessThanOrEqual(UNIT_VARIANT.maxScale)
+    }
+  })
+
+  it('distinct seeds yield distinct poses (rows never look cloned)', () => {
+    const poses = new Set<string>()
+    for (let i = 0; i < 50; i++) {
+      const v = unitVariant(unitVariantSeed(`u_${i}`))
+      poses.add(`${v.yaw.toFixed(6)}|${v.scale.toFixed(6)}`)
+    }
+    // Deterministic (mulberry32) — the count is a stable assertion.
+    expect(poses.size).toBeGreaterThan(40)
   })
 })

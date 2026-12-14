@@ -185,6 +185,10 @@ describe('Game World Rendering Tests', () => {
       expect(archer.length).toBeGreaterThanOrEqual(15);
       expect(archer[0].tint).toBe('body');
       expect(archer[0].args).toEqual([0.35, 0.9, 0.35]);
+      // #90: the warrior carries the detailed multi-part recipe
+      // (torso, head, helmet, crest, shoulder plates, legs, boots,
+      // shield, steel sword) — part 0 stays the torso prism.
+      expect(warrior.length).toBeGreaterThanOrEqual(10);
     });
 
     it('BuildingEntity silhouette recipe matches the #23 contract', () => {

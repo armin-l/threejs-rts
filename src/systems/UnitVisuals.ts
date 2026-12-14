@@ -36,6 +36,19 @@
 // read as another kind's tool. Still box/cylinder primitives only
 // (no GLTF pipeline).
 //
+// #90 detail pass — WARRIOR: the warrior recipe is a detailed
+// multi-part model — torso, head, steel helmet with a red crest,
+// shoulder plates, legs and boots, a shield on the left arm and the
+// steel sword held in an angled attack stance — around the SAME
+// faction-tinted body prism (0.6×0.85×0.6, part 0 unchanged, #26
+// size contract). Still box/cylinder primitives only (no GLTF
+// pipeline), and the steel accent (#D5D8DC) stays the E2E
+// discriminator: sword + helmet carry it, nothing else, and the
+// sword keeps roughly its old screen envelope around the projected
+// unit centre. The extra warrior colours (crest red, shield brown)
+// are checked against every accent ref in UnitVisualsTests so they
+// can never read as another kind's tool.
+//
 // #91: per-instance variation — `unitVariantSeed(id)` hashes the
 // entity id, `unitVariant(seed)` yields a small deterministic yaw
 // + scale so rows of units never look cloned. Both render paths
@@ -69,7 +82,7 @@ export interface UnitPart {
 /** Accent tool colours — pairwise >= 70 apart (E2E discriminators). */
 export const UNIT_ACCENTS: Record<UnitKind, string> = {
   worker: '#E8C170', // sandy tool wedge
-  warrior: '#D5D8DC', // steel sword
+  warrior: '#D5D8DC', // steel sword (+ helmet, #90)
   archer: '#FF2D95', // hot pink bow — teal collided with lit blue body faces
   sapper: '#8E44AD', // violet powder barrel — far from every accent
   // and every natural scene colour (grass/water/trunks), so the
@@ -89,6 +102,14 @@ export const ARCHER_LEATHER = '#8A5A33'
  *  ≈ 111 — all well over the E2E TOL of 40), so it never reads as
  *  another kind's discriminator tool inside the sampling box. */
 export const SAPPER_IRON = '#4B4B55'
+
+/** #90 warrior detail colours — deliberately NOT steel and far from
+ *  every accent ref (crest vs archer ≈ 124, vs sapper ≈ 139, vs worker
+ *  ≈ 158; shield vs sapper ≈ 127, vs archer ≈ 177, vs worker ≈ 181 —
+ *  all well over the E2E TOL of 40), so they never read as another
+ *  kind's discriminator tool. */
+export const WARRIOR_CREST = '#C0392B'
+export const WARRIOR_SHIELD = '#6E4B32'
 
 /** Body dimensions [w, h, d] per type — size encodes the role. */
 const BODY_DIMS: Record<UnitKind, [number, number, number]> = {
@@ -235,6 +256,38 @@ const SAPPER_PARTS: UnitPart[] = [
   { geometry: 'cylinder', args: [0.02, 0.02, 0.2, 6], position: [0.1, 0.68, 0.48], rotation: [0.25, 0, 0], tint: 'accent', color: SAPPER_IRON },
 ]
 
+// #90: detailed warrior recipe — 12 box primitives. Part 0 stays
+// the faction-tinted torso prism (0.6×0.85×0.6) so the body-size
+// contract and the E2E projection anchor are unchanged; the steel
+// sword (last part) keeps roughly the old screen envelope around
+// the unit centre. Everything else stacks on top of / protrudes
+// from the torso so the silhouette reads at RTS camera distance.
+// ------------------------------------------------------------
+const WARRIOR_PARTS: UnitPart[] = [
+  // 0 — torso (faction-tinted body prism, unchanged size).
+  { geometry: 'box', args: [0.6, 0.85, 0.6], position: [0, 0.425, 0], tint: 'body' },
+  // 1 — head, fused onto the torso top.
+  { geometry: 'box', args: [0.3, 0.26, 0.3], position: [0, 0.97, 0], tint: 'body' },
+  // 2 — steel helmet cap (accent steel reinforces the E2E ref).
+  { geometry: 'box', args: [0.38, 0.14, 0.38], position: [0, 1.14, 0], tint: 'accent', color: UNIT_ACCENTS.warrior },
+  // 3 — crest ridge, front-to-back over the helmet.
+  { geometry: 'box', args: [0.06, 0.14, 0.42], position: [0, 1.26, 0], tint: 'accent', color: WARRIOR_CREST },
+  // 4/5 — shoulder plates, protruding past the torso sides.
+  { geometry: 'box', args: [0.2, 0.16, 0.44], position: [-0.38, 0.78, 0], tint: 'body' },
+  { geometry: 'box', args: [0.2, 0.16, 0.44], position: [0.38, 0.78, 0], tint: 'body' },
+  // 6/7 — legs flanking the lower torso (visible from the side).
+  { geometry: 'box', args: [0.16, 0.32, 0.26], position: [-0.33, 0.16, 0.04], tint: 'body' },
+  { geometry: 'box', args: [0.16, 0.32, 0.26], position: [0.33, 0.16, 0.04], tint: 'body' },
+  // 8/9 — boots stepping forward (front silhouette hint).
+  { geometry: 'box', args: [0.18, 0.14, 0.3], position: [-0.15, 0.07, 0.22], tint: 'body' },
+  { geometry: 'box', args: [0.18, 0.14, 0.3], position: [0.15, 0.07, 0.22], tint: 'body' },
+  // 10 — shield on the left arm, protruding left (brown, never steel).
+  { geometry: 'box', args: [0.09, 0.5, 0.42], position: [-0.44, 0.52, 0], tint: 'accent', color: WARRIOR_SHIELD },
+  // 11 — steel sword in an angled attack stance (tilted up-and-out,
+  // blade passing just outside the right shoulder plate).
+  { geometry: 'box', args: [0.22, 0.78, 0.22], position: [0.44, 0.64, 0.1], rotation: [0, 0, -0.45], tint: 'accent', color: UNIT_ACCENTS.warrior },
+]
+
 /** Deep-copy one recipe part (#92 Copilot review): `args`,
  *  `position` and `rotation` are arrays SHARED with the
  *  module-level recipes — a shallow spread (`{ ...p }`) would
@@ -251,17 +304,21 @@ function clonePart(p: UnitPart): UnitPart {
 }
 
 /** Silhouette recipe for one kind: body box + accent tool (#26);
- *  the archer carries the detailed #91 recipe, the sapper the
- *  detailed #92 one. Always returns a fresh array of fresh part
- *  objects with DEEP-COPIED args/position/rotation arrays —
- *  callers may mutate anything they get back without touching
- *  the shared recipes (#92 Copilot review). */
+ *  the warrior carries the detailed #90 recipe, the archer the
+ *  detailed #91 one and the sapper the detailed #92 one. Always
+ *  returns a fresh array of fresh part objects with DEEP-COPIED
+ *  args/position/rotation arrays — callers may mutate anything they
+ *  get back without touching the shared recipes (#92 Copilot
+ *  review). */
 export function unitParts(kind: UnitKind): UnitPart[] {
   if (kind === 'archer') {
     return ARCHER_PARTS.map(clonePart)
   }
   if (kind === 'sapper') {
     return SAPPER_PARTS.map(clonePart)
+  }
+  if (kind === 'warrior') {
+    return WARRIOR_PARTS.map(clonePart)
   }
   const [w, h, d] = BODY_DIMS[kind]
   return [
