@@ -21,6 +21,21 @@
 // body prism (0.35×0.9×0.35) — body-size contract + E2E
 // projection anchor unchanged.
 //
+// #92 detail pass — SAPPER: the low+wide prism + a plain violet
+// cylinder was the least readable carry pose of all. The sapper
+// recipe now composes a crouched figure — head + iron helmet,
+// hunched back, two arms reaching down to the barrel, two feet
+// planted forward — around the SAME faction-tinted body prism
+// (0.65×0.5×0.65, part 0 unchanged). The powder barrel keeps its
+// #26 position/size envelope ([0, 0.26, 0.48], r 0.24 × 0.45) so
+// the E2E pixel crop stays calibrated, and gains an iron plug
+// (Daumen) + fuse (Docht) on top plus two iron hoops. The violet
+// accent (#8E44AD) stays the E2E discriminator on the barrel; the
+// iron detail colour (helmet, hoops, plug, fuse) is checked
+// against every accent ref in UnitVisualsTests so it can never
+// read as another kind's tool. Still box/cylinder primitives only
+// (no GLTF pipeline).
+//
 // #91: per-instance variation — `unitVariantSeed(id)` hashes the
 // entity id, `unitVariant(seed)` yields a small deterministic yaw
 // + scale so rows of units never look cloned. Both render paths
@@ -68,6 +83,13 @@ export const UNIT_ACCENTS: Record<UnitKind, string> = {
  *  discriminator tool inside the sampling box. */
 export const ARCHER_LEATHER = '#8A5A33'
 
+/** #92 sapper detail colour — iron (helmet, barrel hoops, plug,
+ *  fuse). Deliberately NOT violet and far from every accent ref
+ *  (vs worker ≈ 198, vs warrior ≈ 239, vs archer ≈ 193, vs sapper
+ *  ≈ 111 — all well over the E2E TOL of 40), so it never reads as
+ *  another kind's discriminator tool inside the sampling box. */
+export const SAPPER_IRON = '#4B4B55'
+
 /** Body dimensions [w, h, d] per type — size encodes the role. */
 const BODY_DIMS: Record<UnitKind, [number, number, number]> = {
   worker: [0.45, 0.6, 0.45],
@@ -103,6 +125,8 @@ const TOOLS: Record<UnitKind, UnitPart> = {
     color: UNIT_ACCENTS.archer,
   },
   sapper: {
+    // Superseded by SAPPER_PARTS (#92) — kept for the Record type;
+    // unitParts() routes 'sapper' to the detailed recipe.
     geometry: 'cylinder',
     args: [0.24, 0.24, 0.45, 8],
     position: [0, 0.26, 0.48],
@@ -166,18 +190,83 @@ const ARCHER_PARTS: UnitPart[] = [
   { geometry: 'box', args: [0.08, 0.12, 0.08], position: [0.18, 1.03, -0.33], tint: 'accent', color: UNIT_ACCENTS.archer },
 ]
 
+// ------------------------------------------------------------
+// #92: detailed sapper recipe — 14 primitives. Part 0 stays the
+// faction-tinted body prism (0.65×0.5×0.65, unchanged #26 dims so
+// the size-encoding contract and the E2E projection anchor hold).
+// The powder barrel keeps roughly the old screen envelope around
+// the unit centre (old cylinder: r 0.24 × 0.45 at [0, 0.26, 0.48],
+// axis along x — the new barrel is the SAME primitive at the SAME
+// pose) so the E2E pixel crop stays calibrated. Everything else
+// stacks on top of / protrudes from the prism so the crouched
+// carry pose reads at RTS camera distance: hunched back + head +
+// iron helmet above, arms reaching down-forward to the barrel,
+// feet planted forward, iron hoops + plug + fuse on the barrel.
+// ------------------------------------------------------------
+const SAPPER_PARTS: UnitPart[] = [
+  // 0 — body prism (#26 contract: one faction-tinted body part).
+  { geometry: 'box', args: [0.65, 0.5, 0.65], position: [0, 0.25, 0], tint: 'body' },
+  // 1 — hunched back: slab on the prism top, tilted forward over
+  // the barrel (the crouch reads as a hunched shoulder line).
+  { geometry: 'box', args: [0.5, 0.16, 0.38], position: [0, 0.55, -0.04], rotation: [0.3, 0, 0], tint: 'body' },
+  // 2 — head, low and pushed forward between the shoulders.
+  { geometry: 'box', args: [0.2, 0.18, 0.2], position: [0, 0.62, 0.14], tint: 'body' },
+  // 3/4 — iron helmet: wide brim wrapping the head top + cap.
+  { geometry: 'box', args: [0.34, 0.05, 0.34], position: [0, 0.68, 0.14], tint: 'accent', color: SAPPER_IRON },
+  { geometry: 'box', args: [0.3, 0.1, 0.3], position: [0, 0.74, 0.14], tint: 'accent', color: SAPPER_IRON },
+  // 5/6 — arms: from the prism shoulders down-forward to the
+  // barrel ends (hands grip near the end caps, y ≈ 0.31).
+  { geometry: 'box', args: [0.09, 0.34, 0.09], position: [-0.27, 0.42, 0.3], rotation: [-0.85, 0, 0.12], tint: 'body' },
+  { geometry: 'box', args: [0.09, 0.34, 0.09], position: [0.27, 0.42, 0.3], rotation: [-0.85, 0, -0.12], tint: 'body' },
+  // 7/8 — feet planted forward under the prism (bent-knee crouch).
+  { geometry: 'box', args: [0.14, 0.1, 0.28], position: [-0.26, 0.05, 0.3], tint: 'body' },
+  { geometry: 'box', args: [0.14, 0.1, 0.28], position: [0.26, 0.05, 0.3], tint: 'body' },
+  // 9 — the powder barrel: the #26 accent cylinder, same pose and
+  // size (r 0.24 × 0.45, axis along x) — the E2E discriminator.
+  { geometry: 'cylinder', args: [0.24, 0.24, 0.45, 8], position: [0, 0.26, 0.48], rotation: [0, 0, Math.PI / 2], tint: 'accent', color: UNIT_ACCENTS.sapper },
+  // 10/11 — iron hoops around the barrel (slightly proud of the
+  // staves; powder barrels are bound).
+  { geometry: 'cylinder', args: [0.25, 0.25, 0.05, 8], position: [-0.14, 0.26, 0.48], rotation: [0, 0, Math.PI / 2], tint: 'accent', color: SAPPER_IRON },
+  { geometry: 'cylinder', args: [0.25, 0.25, 0.05, 8], position: [0.14, 0.26, 0.48], rotation: [0, 0, Math.PI / 2], tint: 'accent', color: SAPPER_IRON },
+  // 12 — the plug (Daumen): iron stopper in the barrel top.
+  { geometry: 'cylinder', args: [0.055, 0.055, 0.1, 8], position: [0.1, 0.55, 0.48], tint: 'accent', color: SAPPER_IRON },
+  // 13 — the fuse (Docht): thin stick out of the plug, tilted
+  // forward so it never hides behind the helmet from the camera.
+  { geometry: 'cylinder', args: [0.02, 0.02, 0.2, 6], position: [0.1, 0.68, 0.48], rotation: [0.25, 0, 0], tint: 'accent', color: SAPPER_IRON },
+]
+
+/** Deep-copy one recipe part (#92 Copilot review): `args`,
+ *  `position` and `rotation` are arrays SHARED with the
+ *  module-level recipes — a shallow spread (`{ ...p }`) would
+ *  alias them, so a caller mutating `part.args[0]` in place
+ *  would corrupt the recipe for every future `unitParts()` call.
+ *  Every array is cloned per returned part. */
+function clonePart(p: UnitPart): UnitPart {
+  return {
+    ...p,
+    args: [...p.args],
+    position: [...p.position],
+    ...(p.rotation ? { rotation: [...p.rotation] } : {}),
+  }
+}
+
 /** Silhouette recipe for one kind: body box + accent tool (#26);
- *  the archer carries the detailed #91 recipe. Always returns a
- *  fresh array of fresh part objects — callers may hold on to it
- *  safely. */
+ *  the archer carries the detailed #91 recipe, the sapper the
+ *  detailed #92 one. Always returns a fresh array of fresh part
+ *  objects with DEEP-COPIED args/position/rotation arrays —
+ *  callers may mutate anything they get back without touching
+ *  the shared recipes (#92 Copilot review). */
 export function unitParts(kind: UnitKind): UnitPart[] {
   if (kind === 'archer') {
-    return ARCHER_PARTS.map((p) => ({ ...p }))
+    return ARCHER_PARTS.map(clonePart)
+  }
+  if (kind === 'sapper') {
+    return SAPPER_PARTS.map(clonePart)
   }
   const [w, h, d] = BODY_DIMS[kind]
   return [
     { geometry: 'box', args: [w, h, d], position: [0, h / 2, 0], tint: 'body' },
-    { ...TOOLS[kind] },
+    clonePart(TOOLS[kind]),
   ]
 }
 

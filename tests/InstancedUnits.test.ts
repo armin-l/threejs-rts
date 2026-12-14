@@ -34,6 +34,7 @@ import { factionColorSet } from '../src/systems/FactionColors'
 import {
   UNIT_ACCENTS,
   ARCHER_LEATHER,
+  SAPPER_IRON,
   unitParts,
   unitVariant,
   unitVariantSeed,
@@ -178,6 +179,23 @@ describe('batch construction (#70)', () => {
     const quiver = batches.find((b) => b.id === 'archer:13')!
     expect(quiver.accentColor).toBe(ARCHER_LEATHER)
   })
+
+  it('#92: the detailed sapper recipe yields one batch per part', () => {
+    const id = store.getState().addUnit({ unitType: 'sapper', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
+    const batches = buildInstancedBatches([store.getState().entitiesById.get(id) as Unit])
+    const parts = unitParts('sapper')
+    expect(batches).toHaveLength(parts.length)
+    expect(batches.every((b) => b.kind === 'sapper')).toBe(true)
+    // part 0 = faction-tinted body prism; the violet barrel batch
+    // keeps the E2E discriminator (#8E44AD), the iron details
+    // (helmet, hoops, plug, fuse) carry SAPPER_IRON.
+    expect(bodyBatch(batches, 'sapper').colorMode).toBe('body')
+    const barrel = batches.find((b) => b.id === 'sapper:9')!
+    expect(barrel.colorMode).toBe('accent')
+    expect(barrel.accentColor).toBe(UNIT_ACCENTS.sapper)
+    const fuse = batches.find((b) => b.id === 'sapper:13')!
+    expect(fuse.accentColor).toBe(SAPPER_IRON)
+  })
 })
 
 describe('instance writer contract (#70 — behaviour identical)', () => {
@@ -299,6 +317,64 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
     const after = new THREE.Matrix4()
     mesh.getMatrixAt(0, after)
     expect(after.equals(before)).toBe(true)
+  })
+
+  it('#92 regression: variant cache is WeakMap-keyed — removed units stop mattering, replacements derive their own id-seeded pose', () => {
+    // Copilot review on PR #110: the old module-level Map<string, …>
+    // keyed on the entity id never evicted entries — every unit that
+    // ever rendered through the instanced path kept id + pose for the
+    // rest of the session (unbounded growth under spawn/loss churn).
+    // The cache is now WeakMap-keyed on the live unit object: a
+    // removed unit's entry dies with it, and a replacement unit
+    // (uid() mints a new id after a death) derives its pose from ITS
+    // id — deterministically, matching the classic path (DEC-008).
+    const decompose = (mesh: THREE.InstancedMesh, i: number) => {
+      const m = new THREE.Matrix4()
+      const pos = new THREE.Vector3()
+      const quat = new THREE.Quaternion()
+      const scale = new THREE.Vector3()
+      mesh.getMatrixAt(i, m)
+      m.decompose(pos, quat, scale)
+      const euler = new THREE.Euler().setFromQuaternion(quat, 'YXZ')
+      return { yaw: euler.y, scale: scale.x }
+    }
+    const renderFirst = (u: Unit) => {
+      const spec = bodyBatch(buildInstancedBatches([u]), 'worker')
+      const mesh = makeMesh(4)
+      spec.mesh = mesh
+      writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+      return decompose(mesh, 0)
+    }
+
+    const first = makeUnits(1, 'worker')[0]
+    const firstId = first.id
+    const poseFirst = renderFirst(first)
+    const expectedFirst = unitVariant(unitVariantSeed(firstId))
+    expect(poseFirst.yaw).toBeCloseTo(expectedFirst.yaw, 5)
+    expect(poseFirst.scale).toBeCloseTo(expectedFirst.scale, 5)
+
+    // Normal death cleanup: the unit leaves entitiesById — its cache
+    // entry dies with the object (WeakMap), so nothing keyed on the
+    // removed unit can resurface in later frames.
+    store.getState().entitiesById.delete(firstId)
+
+    // Replacement unit (as uid() mints after a death): new object,
+    // new id — pose must come from the replacement's own id, not any
+    // stale entry of the removed unit.
+    const replacement = makeUnits(1, 'worker')[0]
+    expect(replacement.id).not.toBe(firstId)
+    const poseRepl = renderFirst(replacement)
+    const expectedRepl = unitVariant(unitVariantSeed(replacement.id))
+    expect(poseRepl.yaw).toBeCloseTo(expectedRepl.yaw, 5)
+    expect(poseRepl.scale).toBeCloseTo(expectedRepl.scale, 5)
+
+    // Same id on a fresh object still yields the same pose (cache is
+    // keyed per object but seeded per id — deterministic across
+    // respawns and frame loops; DEC-008 parity with the classic path).
+    const sameIdClone: Unit = { ...replacement, id: firstId }
+    const poseClone = renderFirst(sameIdClone)
+    expect(poseClone.yaw).toBeCloseTo(expectedFirst.yaw, 5)
+    expect(poseClone.scale).toBeCloseTo(expectedFirst.scale, 5)
   })
 
   it('clamps to the mesh capacity — a stale (smaller) mesh never overflows', () => {

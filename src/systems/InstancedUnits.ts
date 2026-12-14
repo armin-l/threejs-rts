@@ -94,7 +94,8 @@ export function barMembershipKey(
 /** Group visible units by silhouette kind and build one batch per
  *  (kind, part) pair — the #26 body + accent tool recipe, or the
  *  full detailed recipe for kinds that carry one (#91 archer: 18
- *  parts → 18 batches). Batch `units` hold live references: the
+ *  parts → 18 batches, #92 sapper: 14 parts → 14 batches). Batch
+ *  `units` hold live references: the
  *  store mutates entities in place, so the per-frame writer reads
  *  current positions from them without re-scanning the roster. */
 export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpec[] {
@@ -171,15 +172,22 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
 }
 
-/** #91: per-unit variant pose, cached by entity id — the seed hash is
- *  deterministic, so the cache never goes stale across frames (and
- *  both render paths derive the SAME pose for the same unit). */
-const _variants = new Map<string, UnitVariant>()
-function variantOf(id: string): UnitVariant {
-  let v = _variants.get(id)
+/** #91: per-unit variant pose, cached per live unit object.
+ *  WeakMap-keyed on the Unit (#92 Copilot review — the old
+ *  Map<string, …> keyed on the entity id never evicted entries:
+ *  every unit that ever rendered through the instanced path kept
+ *  id + pose for the rest of the session, so matches with constant
+ *  spawn/loss grew the map unboundedly). WeakMap entries die with
+ *  the unit object (death cleanup, roster removal, match reset);
+ *  the seed still derives from the stable entity id, so the pose
+ *  stays deterministic per id — DEC-008 parity with the classic
+ *  path (both render paths derive the SAME pose for the same id). */
+const _variantCache = new WeakMap<Unit, UnitVariant>()
+function variantOf(u: Unit): UnitVariant {
+  let v = _variantCache.get(u)
   if (!v) {
-    v = unitVariant(unitVariantSeed(id))
-    _variants.set(id, v)
+    v = unitVariant(unitVariantSeed(u.id))
+    _variantCache.set(u, v)
   }
   return v
 }
@@ -234,7 +242,7 @@ export function writeInstancedBatch(spec: InstancedBatchSpec, ctx: InstancedWrit
   for (let i = 0; i < n; i++) {
     const u = spec.units[i]
     const fade = u.dying ? clamp01(deathFadeProgress(u.dyingAt, ctx.simTime)) : 0
-    const v = variantOf(u.id)
+    const v = variantOf(u)
     const scale = Math.max(1 - fade, 0.001) * v.scale
     const flash = clamp01(flashIntensity(ctx.flashes, u.id, ctx.simTime))
     _trans.makeTranslation(u.position.x, 0, u.position.z)
