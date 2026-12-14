@@ -93,11 +93,12 @@ export function barMembershipKey(
 
 /** Group visible units by silhouette kind and build one batch per
  *  (kind, part) pair — the #26 body + accent tool recipe, or the
- *  full detailed recipe for kinds that carry one (#91 archer: 18
- *  parts → 18 batches, #92 sapper: 14 parts → 14 batches). Batch
- *  `units` hold live references: the
- *  store mutates entities in place, so the per-frame writer reads
- *  current positions from them without re-scanning the roster. */
+ *  full detailed recipe for kinds that carry one (#90 warrior: 12
+ *  parts → 12 batches, #91 archer: 18 parts → 18 batches, #92
+ *  sapper: 14 parts → 14 batches). Batch `units` hold live
+ *  references: the store mutates entities in place, so the per-frame
+ *  writer reads current positions from them without re-scanning the
+ *  roster. */
 export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpec[] {
   const byKind = new Map<UnitKind, Unit[]>()
   for (const u of units) {
@@ -162,11 +163,11 @@ export interface InstancedBatchSpec {
 
 const _mat = new THREE.Matrix4()
 const _trans = new THREE.Matrix4()
-const _color = new THREE.Color()
-const _white = new THREE.Color('#ffffff')
 const _quat = new THREE.Quaternion()
 const _up = new THREE.Vector3(0, 1, 0)
 const _scaleV = new THREE.Vector3()
+const _color = new THREE.Color()
+const _white = new THREE.Color('#ffffff')
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
