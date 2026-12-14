@@ -2,7 +2,7 @@ import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import type { IUnitEntity, IBuildingEntity, IResourceNode } from '../src/types/entity';
 import { UnitEntity } from '../src/components/UnitEntity';
-import { BuildingEntity } from '../src/components/BuildingEntity';
+import { BuildingEntity, partColor } from '../src/components/BuildingEntity';
 import { ResourceNode } from '../src/components/ResourceNode';
 import { GameWorldCanvas, GroundPlane, GridMap, generateSampleEntities } from '../src/components/GameWorld';
 import { SelectionRing } from '../src/components/SelectionRing';
@@ -188,13 +188,27 @@ describe('Game World Rendering Tests', () => {
     });
 
     it('BuildingEntity silhouette recipe matches the #23 contract', () => {
-      // Every type composes 2–4 primitives; the barracks body is the
-      // familiar BUILDING_COLOR brown #8B4513.
+      // Simple types compose 2–4 primitives (#93 keeps this for every
+      // type except the towncenter); the barracks body is the familiar
+      // BUILDING_COLOR brown #8B4513.
       const parts = buildingParts('barracks');
       expect(parts.length).toBeGreaterThanOrEqual(2);
       expect(parts.length).toBeLessThanOrEqual(4);
       expect(parts[0].geometry).toBe('box');
       expect(parts[0].color).toBe('#8B4513');
+    });
+
+    it('faction-tinted parts use the building base colour (#93)', () => {
+      // The town centre flag renders in the faction colour; selection
+      // gold wins; the faction-neutral demo canvas falls back to the
+      // recipe colour.
+      const tc = buildingParts('towncenter');
+      const flag = tc.find((p) => p.tint === 'faction');
+      expect(flag).toBeDefined();
+      expect(partColor(flag!, '#4A90D9', false)).toBe('#4A90D9');
+      expect(partColor(flag!, undefined, false)).toBe(flag!.color);
+      expect(partColor(flag!, '#4A90D9', true)).toBe('#FFD700');
+      expect(partColor(tc[0], '#4A90D9', false)).toBe(tc[0].color);
     });
 
     it('ResourceNode part recipes match the #25 contract', () => {

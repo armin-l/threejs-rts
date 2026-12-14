@@ -4,7 +4,8 @@ import { PLINTH } from '../systems/FactionColors';
 import type { BuildingTypeValue } from '../types';
 
 interface IBuildingProps {
-  /** Silhouette recipe key (#23): each type composes 2–4 primitives. */
+  /** Silhouette recipe key (#23): simple types compose 2–4 primitives;
+   *  the towncenter is the detailed #93 recipe. */
   buildingType: BuildingTypeValue;
   selected?: boolean;
   /** Faction base plate colour (#24); omit for faction-neutral
@@ -41,9 +42,23 @@ function PartGeometry({ part }: { part: SilhouettePart }) {
 }
 
 /**
+ * Material colour for one silhouette part (#93): selection gold wins;
+ * otherwise faction-tinted parts (the town centre flag) render in the
+ * building's baseColor, falling back to the recipe colour on the
+ * faction-neutral demo canvas (no baseColor).
+ */
+export function partColor(part: SilhouettePart, baseColor: string | undefined, selected: boolean): string {
+  if (selected) return '#FFD700';
+  if (part.tint === 'faction' && baseColor) return baseColor;
+  return part.color;
+}
+
+/**
  * BuildingEntity (#23) – composed from the per-type silhouette
- * recipe (2–4 primitives, base-relative offsets). The gameplay
- * footprint stays 1.5×1.5; highlights gold when selected.
+ * recipe (base-relative offsets). The gameplay footprint stays
+ * 1.5×1.5; highlights gold when selected. Parts flagged
+ * tint:'faction' (#93 town centre flag) render in the building's
+ * baseColor via partColor.
  */
 export const BuildingEntity: React.FC<IBuildingProps & { position: [number, number, number] }> = ({
   buildingType,
@@ -74,7 +89,7 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
         <mesh key={i} castShadow receiveShadow position={p.position} rotation={p.rotation}>
           <PartGeometry part={p} />
           <meshStandardMaterial
-            color={selected ? '#FFD700' : p.color}
+            color={partColor(p, baseColor, selected)}
             emissive={selected ? '#806000' : '#000000'}
           />
         </mesh>

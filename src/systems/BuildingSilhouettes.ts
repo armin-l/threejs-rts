@@ -1,10 +1,12 @@
 // ============================================================
 // Three.js RTS Game — Building silhouette definitions (#23)
-// Pure data: every building type is composed of 2–4 standard
+// Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
-// different shapes at a glance. No three.js imports here —
-// BuildingEntity maps the parts onto meshes, which keeps the
-// definitions unit-testable without a DOM/WebGL context.
+// different shapes at a glance. Simple types use 2–4 parts;
+// #93 gives the towncenter a detailed civic silhouette. No
+// three.js imports here — BuildingEntity maps the parts onto
+// meshes, which keeps the definitions unit-testable without a
+// DOM/WebGL context.
 //
 // Coordinate frame: the group sits at the building's ground
 // position (y = 0 at terrain level); part positions are
@@ -31,6 +33,12 @@ export interface SilhouettePart {
   /** Optional euler rotation in radians. */
   rotation?: [number, number, number]
   color: string
+  /**
+   * Optional faction tint (#93): 'faction' makes the renderer use the
+   * building's baseColor (faction palette) instead of `color` — used for
+   * the town centre flag. Parts without a tint keep their recipe colour.
+   */
+  tint?: 'faction'
 }
 
 // Shared wood palette — the body colour stays the familiar
@@ -43,11 +51,15 @@ const STONE_WARM = '#A1887F'
 const STONE_WARM_DARK = '#8D776E'
 const CRATE = '#7A5230'
 const SILO = '#C19A6B'
+/** Faction-flag fallback (#93) — dark red, clearly distinct from wood. */
+const FLAG = '#A93226'
 
 /**
- * Silhouette recipe per building type. Every entry uses 2–4
- * primitives; heights span ~0.85 (barracks) to ~3.5 (watchtower)
- * so tall vs. low is readable from the default camera.
+ * Silhouette recipe per building type. Simple types use 2–4
+ * primitives (the #23 mesh-count guard); #93 turns the towncenter
+ * into the first detailed recipe. Heights span ~0.85 (barracks) to
+ * ~3.5 (watchtower, towncenter pole) so tall vs. low is readable
+ * from the default camera.
  *
  * Sizing rule (e2e building-silhouettes measures the rendered
  * warm-pixel mask): every part that carries height must be
@@ -57,11 +69,32 @@ const SILO = '#C19A6B'
  * ≥ 0.5 u across; detail props stay decorative.
  */
 const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
-  // Keep: big lower block + chunky upper keep + pyramid roof.
+  // Town centre (#93): the biggest building and the faction's
+  // identity on the map — gable roof with ridge beam, faction flag
+  // on the ridge pole, arched entrance on the +z face. Purely
+  // visual: the 1.5×1.5 gameplay footprint, the faction plinth and
+  // the HP-bar anchor are untouched (#23/#24 contract). Body and
+  // upper storey keep the familiar masses; everything above is new
+  // detail. Rotated parts respect the conservative test bound
+  // (|z| 0.28 + max-extent 0.6 = 0.88 ≤ 0.9).
   towncenter: [
     { geometry: 'box', args: [1.4, 1.6, 1.4], position: [0, 0.8, 0], color: WOOD },
-    { geometry: 'box', args: [0.95, 1.4, 0.95], position: [0, 2.3, 0], color: WOOD_MID },
-    { geometry: 'cone', args: [0.65, 0.6, 4], position: [0, 3.25, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
+    { geometry: 'box', args: [1.05, 0.55, 1.05], position: [0, 1.875, 0], color: WOOD_MID },
+    // Gable roof: two slabs leaning against a ridge along x. Eaves at
+    // y≈2.11 / z≈±0.63 rest on the upper storey, ridge ends meet at y≈2.89.
+    { geometry: 'box', args: [1.2, 0.09, 0.95], position: [0, 2.5, 0.28], rotation: [0.85, 0, 0], color: WOOD_DARK },
+    { geometry: 'box', args: [1.2, 0.09, 0.95], position: [0, 2.5, -0.28], rotation: [-0.85, 0, 0], color: WOOD_DARK },
+    // Ridge beam caps the seam and gives the pole something to sit in.
+    { geometry: 'box', args: [1.26, 0.1, 0.22], position: [0, 2.88, 0], color: WOOD_DARK },
+    // Flag pole on the ridge; the flag carries the faction colour via
+    // tint: 'faction' (BuildingEntity swaps in the building's baseColor).
+    { geometry: 'cylinder', args: [0.03, 0.045, 0.62, 6], position: [0, 3.2, 0], color: GATE },
+    { geometry: 'box', args: [0.3, 0.2, 0.03], position: [0.17, 3.38, 0], color: FLAG, tint: 'faction' },
+    // Arched entrance on the +z face: dark door slab + half-cylinder
+    // arch. thetaStart π/2 + rotation [π/2,0,0] makes the half disc
+    // bulge UP (verified against the real CylinderGeometry mapping).
+    { geometry: 'box', args: [0.44, 0.62, 0.12], position: [0, 0.31, 0.66], color: GATE },
+    { geometry: 'cylinder', args: [0.26, 0.26, 0.14, 12, 1, false, Math.PI / 2, Math.PI], position: [0, 0.62, 0.66], rotation: [Math.PI / 2, 0, 0], color: WOOD_DARK },
   ],
   // Barracks: low wide block + dark gate + half-cylinder gate arch.
   barracks: [
@@ -124,7 +157,7 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives). */
+/** Silhouette parts for a building type (2–4 primitives; towncenter is the detailed #93 recipe). */
 export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
   return SILHOUETTES[type]
 }
