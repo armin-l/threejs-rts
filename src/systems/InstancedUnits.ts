@@ -94,9 +94,9 @@ export function barMembershipKey(
 /** Group visible units by silhouette kind and build one batch per
  *  (kind, part) pair — the #26 body + accent tool recipe, or the
  *  full detailed recipe for kinds that carry one (#89 worker: 9
- *  parts → 9 batches, #91 archer: 18 parts → 18 batches, #92
- *  sapper: 14 parts → 14 batches). Batch
- *  `units` hold live references: the
+ *  parts → 9 batches, #90 warrior: 12 parts → 12 batches, #91
+ *  archer: 18 parts → 18 batches, #92 sapper: 14 parts → 14
+ *  batches). Batch `units` hold live references: the
  *  store mutates entities in place, so the per-frame writer reads
  *  current positions from them without re-scanning the roster. */
 export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpec[] {
@@ -165,11 +165,11 @@ export interface InstancedBatchSpec {
 
 const _mat = new THREE.Matrix4()
 const _trans = new THREE.Matrix4()
-const _color = new THREE.Color()
-const _white = new THREE.Color('#ffffff')
 const _quat = new THREE.Quaternion()
 const _up = new THREE.Vector3(0, 1, 0)
 const _scaleV = new THREE.Vector3()
+const _color = new THREE.Color()
+const _white = new THREE.Color('#ffffff')
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
@@ -245,6 +245,8 @@ export function writeInstancedBatch(spec: InstancedBatchSpec, ctx: InstancedWrit
   for (let i = 0; i < n; i++) {
     const u = spec.units[i]
     const fade = u.dying ? clamp01(deathFadeProgress(u.dyingAt, ctx.simTime)) : 0
+    // #90: seeded pose — variant scale multiplies the death-fade
+    // scale (both uniform, so one S() covers both).
     const v = variantOf(u)
     const scale = Math.max(1 - fade, 0.001) * v.scale
     const flash = clamp01(flashIntensity(ctx.flashes, u.id, ctx.simTime))

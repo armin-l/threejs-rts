@@ -168,14 +168,16 @@ describe('Game World Rendering Tests', () => {
   });
 
   describe('Geometry Specifications Verification', () => {
-    it('UnitEntity silhouette recipes match the #26/#89/#91 contract', () => {
+    it('UnitEntity silhouette recipes match the #26/#89/#90/#91 contract', () => {
       // Every kind = one faction-tinted body part; the worker body is
       // the small 0.45×0.6×0.45 box, the warrior the biggest
       // (0.6×0.85×0.6). #89: the worker carries the detail recipe
       // (head, hat, backpack, arms, hoe) around that same body part.
-      // #91: the archer keeps the same faction-tinted body prism
-      // (0.35×0.9×0.35, part 0) but composes a detailed multi-part
-      // model on top of it.
+      // #90: the warrior composes the detailed multi-part recipe
+      // (torso, head, helmet, crest, shoulder plates, legs, boots,
+      // shield, steel sword). #91: the archer keeps the same
+      // faction-tinted body prism (0.35×0.9×0.35, part 0) but
+      // composes a detailed multi-part model on top of it.
       const worker = unitParts('worker');
       expect(worker[0].tint).toBe('body');
       expect(worker[0].args).toEqual([0.45, 0.6, 0.45]);
@@ -183,12 +185,15 @@ describe('Game World Rendering Tests', () => {
       expect(worker.some((p) => p.tint === 'detail')).toBe(true);
       expect(worker.some((p) => p.tint === 'accent')).toBe(true);
       const warrior = unitParts('warrior');
-      expect(warrior).toHaveLength(2);
       expect(warrior[0].args).toEqual([0.6, 0.85, 0.6]);
       const archer = unitParts('archer');
       expect(archer.length).toBeGreaterThanOrEqual(15);
       expect(archer[0].tint).toBe('body');
       expect(archer[0].args).toEqual([0.35, 0.9, 0.35]);
+      // #90: the warrior carries the detailed multi-part recipe
+      // (torso, head, helmet, crest, shoulder plates, legs, boots,
+      // shield, steel sword) — part 0 stays the torso prism.
+      expect(warrior.length).toBeGreaterThanOrEqual(10);
     });
 
     it('BuildingEntity silhouette recipe matches the #23 contract', () => {

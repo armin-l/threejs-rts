@@ -12,6 +12,12 @@
 //
 // Headless: the writer runs against a real THREE.InstancedMesh —
 // matrices and instance colours need no WebGL context.
+//
+// #90: the warrior recipe became a detailed multi-part model, so
+// batch counts follow the recipe (not a fixed 2 per kind) and the
+// writer applies the seeded per-unit variant pose (yaw + scale over
+// the entity id) — pinned here to stay identical to the classic
+// path's group transform.
 // ============================================================
 
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -146,8 +152,10 @@ describe('batch construction (#70)', () => {
     const units = ids.map((id) => store.getState().entitiesById.get(id) as Unit)
 
     const batches = buildInstancedBatches(units)
-    // #89: worker carries the detail recipe (unitParts('worker')
-    // parts), warrior stays 2 parts (body + accent).
+    // #89/#90: worker AND warrior carry detailed recipes — the
+    // expected batch ids follow the recipes, not fixed counts.
+    const warriorParts = unitParts('warrior').length
+    expect(warriorParts).toBeGreaterThanOrEqual(10)
     const expected = [
       ...unitParts('warrior').map((_, i) => `warrior:${i}`),
       ...unitParts('worker').map((_, i) => `worker:${i}`),
@@ -168,10 +176,28 @@ describe('batch construction (#70)', () => {
     expect(wb.units[0]).toBe(store.getState().entitiesById.get(ids[0]))
   })
 
+  it('#90 warrior batches mirror every recipe part (instanced ≡ classic)', () => {
+    const id = store.getState().addUnit({ unitType: 'warrior', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
+    const units = [store.getState().entitiesById.get(id) as Unit]
+    const batches = buildInstancedBatches(units)
+    const parts = unitParts('warrior')
+    expect(batches).toHaveLength(parts.length)
+    expect(batches.every((b) => b.kind === 'warrior')).toBe(true)
+    // Batch i draws recipe part i, in recipe order.
+    for (let i = 0; i < parts.length; i++) {
+      expect(batches[i].part).toEqual(parts[i])
+      expect(batches[i].colorMode).toBe(parts[i].tint === 'body' ? 'body' : 'accent')
+    }
+    // The steel sword batch keeps the E2E discriminator colour.
+    const sword = batches[parts.length - 1]
+    expect(sword.accentColor).toBe(UNIT_ACCENTS.warrior)
+  })
+
   it('skips kinds with no units', () => {
     const id = store.getState().addUnit({ unitType: 'warrior', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
     const batches = buildInstancedBatches([store.getState().entitiesById.get(id) as Unit])
-    expect(batches).toHaveLength(2)
+    // #90: warrior carries the detailed recipe — one batch per part.
+    expect(batches).toHaveLength(unitParts('warrior').length)
     expect(batches.every((b) => b.kind === 'warrior')).toBe(true)
   })
 
@@ -390,6 +416,90 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
     expect(poseClone.scale).toBeCloseTo(expectedFirst.scale, 5)
   })
 
+  it('#90 per-unit variant pose: seeded yaw + scale from the entity id', () => {
+    const units = makeUnits(3, 'warrior')
+    const batches = buildInstancedBatches(units)
+    const spec = bodyBatch(batches, 'warrior')
+    const mesh = makeMesh(4)
+    spec.mesh = mesh
+    writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+    const m = new THREE.Matrix4()
+    const pos = new THREE.Vector3()
+    const quat = new THREE.Quaternion()
+    const scale = new THREE.Vector3()
+    for (let i = 0; i < units.length; i++) {
+      const expected = unitVariant(unitVariantSeed(units[i].id))
+      mesh.getMatrixAt(i, m)
+      m.decompose(pos, quat, scale)
+      // yaw around the unit's vertical axis (body part 0 has no
+      // own rotation, so the decomposed Y-yaw IS the variant yaw).
+      const euler = new THREE.Euler().setFromQuaternion(quat, 'YXZ')
+      expect(euler.y, `unit ${i} yaw`).toBeCloseTo(expected.yaw, 5)
+      expect(scale.x, `unit ${i} scale`).toBeCloseTo(expected.scale, 5)
+      expect(scale.y).toBeCloseTo(expected.scale, 5)
+      expect(scale.z).toBeCloseTo(expected.scale, 5)
+      // deterministic: same id → same pose, frame after frame.
+      writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+      mesh.getMatrixAt(i, m)
+      const quat2 = new THREE.Quaternion()
+      m.decompose(pos, quat2, scale)
+      expect(quat2.y).toBeCloseTo(quat.y, 10)
+    }
+  })
+
+  it('#90 regression: variant cache is WeakMap-keyed — replacement units get their own id-derived pose (no stale entries)', () => {
+    // Copilot review on PR #108: the old module-level Map<string, …>
+    // grew with every historical spawn (uid() mints new ids for
+    // replacements). The WeakMap must key on the live unit object:
+    // a removed unit's entry stops mattering once the object is
+    // gone, and a replacement unit derives its pose from ITS id —
+    // deterministically, matching the classic path (DEC-008).
+    const first = makeUnits(1, 'warrior')[0]
+    const firstId = first.id
+    const batches1 = buildInstancedBatches([first])
+    const spec1 = bodyBatch(batches1, 'warrior')
+    const mesh1 = makeMesh(4)
+    spec1.mesh = mesh1
+    writeInstancedBatch(spec1, { flashes: {}, simTime: 0, palette: 'default' })
+
+    // Replacement unit (as uid() mints after a death): new object,
+    // new id — pose must come from the replacement's own id.
+    const replacement = makeUnits(1, 'warrior')[0]
+    expect(replacement.id).not.toBe(firstId)
+    const batches2 = buildInstancedBatches([replacement])
+    const spec2 = bodyBatch(batches2, 'warrior')
+    const mesh2 = makeMesh(4)
+    spec2.mesh = mesh2
+    writeInstancedBatch(spec2, { flashes: {}, simTime: 0, palette: 'default' })
+
+    const m = new THREE.Matrix4()
+    const pos = new THREE.Vector3()
+    const quat = new THREE.Quaternion()
+    const scale = new THREE.Vector3()
+    const expectedRepl = unitVariant(unitVariantSeed(replacement.id))
+    mesh2.getMatrixAt(0, m)
+    m.decompose(pos, quat, scale)
+    const euler = new THREE.Euler().setFromQuaternion(quat, 'YXZ')
+    expect(euler.y).toBeCloseTo(expectedRepl.yaw, 5)
+    expect(scale.x).toBeCloseTo(expectedRepl.scale, 5)
+
+    // Same id on a fresh object still yields the same pose (cache is
+    // keyed per object but seeded per id — deterministic across
+    // respawns and frame loops).
+    const sameIdClone: Unit = { ...replacement, id: firstId }
+    const batches3 = buildInstancedBatches([sameIdClone])
+    const spec3 = bodyBatch(batches3, 'warrior')
+    const mesh3 = makeMesh(4)
+    spec3.mesh = mesh3
+    writeInstancedBatch(spec3, { flashes: {}, simTime: 0, palette: 'default' })
+    mesh3.getMatrixAt(0, m)
+    m.decompose(pos, quat, scale)
+    const expectedFirst = unitVariant(unitVariantSeed(firstId))
+    const euler3 = new THREE.Euler().setFromQuaternion(quat, 'YXZ')
+    expect(euler3.y).toBeCloseTo(expectedFirst.yaw, 5)
+    expect(scale.x).toBeCloseTo(expectedFirst.scale, 5)
+  })
+
   it('clamps to the mesh capacity — a stale (smaller) mesh never overflows', () => {
     const units = makeUnits(3, 'worker')
     const batches = buildInstancedBatches(units)
@@ -404,13 +514,13 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
 
 describe('150-unit render benchmark (#70, DEC-008)', () => {
   // DOCUMENTED RESULT (measured 2026-12-14, Node v26, this suite,
-  // post-merge of #89 + #91): 150 units (75 worker + 75 warrior →
-  // 11 batches — the worker detail recipe yields 9 part batches,
-  // the warrior the minimal 2) full-frame instance write avg
-  // 0.84 ms / p95 1.29 ms; overlay membership scan avg 0.01 ms —
-  // ~12× headroom under the 16 ms frame budget. (History: pre-#91
-  // 4 batches avg 0.32 / p95 0.52; #91 variant poses avg 0.49 /
-  // 0.64; #89 worker parts avg 0.84 / 1.29.)
+  // after the #89 worker + #90 warrior detail recipes): 150 units
+  // (75 worker + 75 warrior → 9 + 12 = 21 batches) full-frame
+  // instance write avg 2.20 ms / p95 5.07 ms; overlay membership
+  // scan avg 0.02 ms — still ~3–7× headroom under the 16 ms frame
+  // budget. (History: pre-#89/#90 4 batches avg 0.32 / p95 0.52;
+  // #91 variant poses 0.49 / 0.64; #89 alone 11 batches 0.84 /
+  // 1.29; #90 alone 14 batches 1.05 / 1.76.)
   // Behaviour is identical to the classic path: the contract tests
   // above pin positions, faction tints, accent colours, hit flash,
   // death fade and the variant pose; selection/commands map
