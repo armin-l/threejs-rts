@@ -2,7 +2,7 @@ import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import type { IUnitEntity, IBuildingEntity, IResourceNode } from '../src/types/entity';
 import { UnitEntity } from '../src/components/UnitEntity';
-import { BuildingEntity } from '../src/components/BuildingEntity';
+import { BuildingEntity, partColor } from '../src/components/BuildingEntity';
 import { ResourceNode } from '../src/components/ResourceNode';
 import { GameWorldCanvas, GroundPlane, GridMap, generateSampleEntities } from '../src/components/GameWorld';
 import { SelectionRing } from '../src/components/SelectionRing';
@@ -168,11 +168,14 @@ describe('Game World Rendering Tests', () => {
   });
 
   describe('Geometry Specifications Verification', () => {
-    it('UnitEntity silhouette recipes match the #26/#89 contract', () => {
+    it('UnitEntity silhouette recipes match the #26/#89/#91 contract', () => {
       // Every kind = one faction-tinted body part; the worker body is
       // the small 0.45×0.6×0.45 box, the warrior the biggest
       // (0.6×0.85×0.6). #89: the worker carries the detail recipe
       // (head, hat, backpack, arms, hoe) around that same body part.
+      // #91: the archer keeps the same faction-tinted body prism
+      // (0.35×0.9×0.35, part 0) but composes a detailed multi-part
+      // model on top of it.
       const worker = unitParts('worker');
       expect(worker[0].tint).toBe('body');
       expect(worker[0].args).toEqual([0.45, 0.6, 0.45]);
@@ -182,11 +185,16 @@ describe('Game World Rendering Tests', () => {
       const warrior = unitParts('warrior');
       expect(warrior).toHaveLength(2);
       expect(warrior[0].args).toEqual([0.6, 0.85, 0.6]);
+      const archer = unitParts('archer');
+      expect(archer.length).toBeGreaterThanOrEqual(15);
+      expect(archer[0].tint).toBe('body');
+      expect(archer[0].args).toEqual([0.35, 0.9, 0.35]);
     });
 
     it('BuildingEntity silhouette recipe matches the #23 contract', () => {
-      // Every type composes 2–4 primitives; the barracks body is the
-      // familiar BUILDING_COLOR brown #8B4513.
+      // Simple types compose 2–4 primitives (#93 keeps this for every
+      // type except the towncenter); the barracks body is the familiar
+      // BUILDING_COLOR brown #8B4513.
       const parts = buildingParts('barracks');
       expect(parts.length).toBeGreaterThanOrEqual(2);
       expect(parts.length).toBeLessThanOrEqual(4);
@@ -194,19 +202,36 @@ describe('Game World Rendering Tests', () => {
       expect(parts[0].color).toBe('#8B4513');
     });
 
+    it('faction-tinted parts use the building base colour (#93)', () => {
+      // The town centre flag renders in the faction colour; selection
+      // gold wins; the faction-neutral demo canvas falls back to the
+      // recipe colour.
+      const tc = buildingParts('towncenter');
+      const flag = tc.find((p) => p.tint === 'faction');
+      expect(flag).toBeDefined();
+      expect(partColor(flag!, '#4A90D9', false)).toBe('#4A90D9');
+      expect(partColor(flag!, undefined, false)).toBe(flag!.color);
+      expect(partColor(flag!, '#4A90D9', true)).toBe('#FFD700');
+      expect(partColor(tc[0], '#4A90D9', false)).toBe(tc[0].color);
+    });
+
     it('ResourceNode part recipes match the #25 contract', () => {
-      // wood: brown trunk box first, green canopy boxes after (2–3 parts)
+      // #104: wood = brown trunk box first, then layered green canopy tiers
+      // and the root foot; gold = octahedron crystals in a grey rock bed.
       const wood = resourceParts('wood');
-      expect(wood.length).toBeGreaterThanOrEqual(2);
-      expect(wood.length).toBeLessThanOrEqual(3);
+      expect(wood.length).toBeGreaterThanOrEqual(5);
+      expect(wood.every((p) => p.geometry === 'box')).toBe(true);
       expect(wood[0].geometry).toBe('box');
       expect(wood[0].color).toBe('#8B5A2B');
-      // gold: octahedron crystals in legacy gold with the #FFA500 glow
       const gold = resourceParts('gold');
-      expect(gold.length).toBeGreaterThanOrEqual(2);
-      expect(gold.every((p) => p.geometry === 'octahedron')).toBe(true);
+      expect(gold.length).toBeGreaterThanOrEqual(3);
+      expect(gold[0].geometry).toBe('octahedron');
       expect(gold[0].color).toBe('#FFD700');
       expect(gold[0].emissive).toBe('#FFA500');
+      // colour separation survives the refinement (E2E discriminator)
+      const woodColors = new Set(wood.map((p) => p.color));
+      const goldColors = new Set(gold.map((p) => p.color));
+      expect([...woodColors].some((c) => goldColors.has(c))).toBe(false);
     });
 
     it('PlaneGeometry ground plane matches spec', () => {

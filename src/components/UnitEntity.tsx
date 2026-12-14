@@ -11,6 +11,11 @@ interface IUnitProps {
   unitType?: UnitKind;
   /** Body colour (faction tint); tool accents keep their recipe colours. */
   color?: string;
+  /** #91: deterministic pose seed (unitVariantSeed(entity id)); 0 =
+   *  canonical recipe. Applied as a group yaw + uniform scale so
+   *  rows of units never look cloned — the instanced path applies
+   *  the SAME variant in writeInstancedBatch. */
+  variantSeed?: number;
   onHover?: (hovered: boolean) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onContextMenu?: (e: ThreeEvent<MouseEvent>) => void;
@@ -19,10 +24,6 @@ interface IUnitProps {
    *  imperatively, so neither effect ever triggers a React re-render.
    *  The group transform is owned by the driver's wrapper group. */
   matRefs?: React.RefObject<THREE.MeshStandardMaterial[]>;
-  /** #89: entity id seeding the per-unit pose variant (rotation +
-   *  scale jitter). Worker-only — the other kinds ignore it and keep
-   *  the exact #26 transform until their own detail pass. */
-  variantId?: string;
 }
 
 /** #36: memo — all props are stable (module-constant position, useCallback
@@ -32,24 +33,25 @@ export const UnitEntity = React.memo(function UnitEntity({
   position,
   unitType = 'worker',
   color = UNIT_COLOR,
+  variantSeed = 0,
   onHover,
   onClick,
   onContextMenu,
   matRefs,
-  variantId,
 }: IUnitProps & { position: [number, number, number] }) {
   const parts = unitParts(unitType);
+  // #91: seeded pose variation — yaw + uniform scale on the group.
+  // The uniform scale commutes with the yaw, so this stays visually
+  // identical to the instanced writer's T · R · S · partMatrix chain.
+  const variant = unitVariant(variantSeed);
   const internalMats = React.useRef<THREE.MeshStandardMaterial[]>([]);
   const mats = matRefs ?? internalMats;
-  // #89: deterministic pose jitter from the entity id — same seed as
-  // the instanced writer, so both paths render the identical pose.
-  const variant = unitType === 'worker' && variantId ? unitVariant(variantId) : null;
 
   return (
     <group
       position={[position[0], position[1], position[2]]}
-      rotation={variant ? [0, variant.rotY, 0] : undefined}
-      scale={variant ? variant.scale : undefined}
+      rotation={[0, variant.yaw, 0]}
+      scale={variant.scale}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
       onClick={(e) => { e.stopPropagation(); onClick?.(e); }}
@@ -69,6 +71,9 @@ export const UnitEntity = React.memo(function UnitEntity({
           )}
           <meshStandardMaterial
             ref={(m) => { if (m && mats.current) mats.current[i] = m; }}
+            /* #89: only 'accent' parts keep their fixed recipe
+               colour — 'body' AND 'detail' parts carry the faction
+               tint (worker head / arms / backpack). */
             color={part.tint === 'accent' ? part.color : color}
             emissive="#ffffff"
             /* #36: the driver owns these two from the first frame on —
