@@ -3,7 +3,8 @@
 // Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. Simple types use 2–4 parts;
-// #93 gives the towncenter a detailed civic silhouette. No
+// #93 gives the towncenter a detailed civic silhouette and #95 the
+// bow caserne an archery-range recipe. No
 // three.js imports here — BuildingEntity maps the parts onto
 // meshes, which keeps the definitions unit-testable without a
 // DOM/WebGL context.
@@ -56,8 +57,8 @@ const FLAG = '#A93226'
 
 /**
  * Silhouette recipe per building type. Simple types use 2–4
- * primitives (the #23 mesh-count guard); #93 turns the towncenter
- * into the first detailed recipe. Heights span ~1.1 (barracks apex)
+ * primitives (the #23 mesh-count guard); #93/#95 turn the towncenter
+ * and the bow caserne into detailed recipes. Heights span ~1.1 (barracks apex)
  * to ~3.5 (watchtower, towncenter pole) so tall vs. low is readable
  * from the default camera.
  *
@@ -115,16 +116,36 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     // protruding 0.13 so it survives the e2e warm-pixel mask.
     { geometry: 'box', args: [0.4, 0.24, 0.22], position: [0.48, 0.12, 0.77], color: SILO },
   ],
-  // Archer camp: narrow block + pyramid roof.
+  // Archer camp (#95): the old 2-part block + cone hid the bow
+  // theme completely. The detailed recipe adds the three issue
+  // identifiers — a shooting-range target wall (Zielwand) on the +z
+  // face, a bow rack (Bogenständer) on the +x flank and a roof
+  // cupola (Dachreiter) on the ridge — while keeping the pyramid
+  // roofline and the faction plinth. Every part respects the #23
+  // contract bounds (|extent| ≤ 0.9, top ≤ 3.6); the bullseye keeps
+  // the faction palette alive via tint: 'faction' (#93 pattern).
   bow_caserne: [
-    { geometry: 'box', args: [1.05, 1.3, 1.5], position: [0, 0.65, 0], color: WOOD },
-    {
-      geometry: 'cone',
-      args: [0.92, 0.8, 4],
-      position: [0, 1.7, 0],
-      rotation: [0, Math.PI / 4, 0],
-      color: WOOD_DARK,
-    },
+    // Hall: wide, low body — the archery range house.
+    { geometry: 'box', args: [1.4, 1.0, 1.4], position: [0, 0.5, 0], color: WOOD },
+    // Pyramid roof: r 1.06 rotated 45° covers the 1.4-wide hall
+    // (half-side r·√2/2 ≈ 0.75); apex y 1.5.
+    { geometry: 'cone', args: [1.06, 0.5, 4], position: [0, 1.25, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
+    // Dachreiter (#95 identifier): a lantern box on the ridge with
+    // its own pyramid cap — reads from above and from the side.
+    { geometry: 'box', args: [0.3, 0.3, 0.3], position: [0, 1.62, 0], color: WOOD_MID },
+    { geometry: 'cone', args: [0.26, 0.26, 4], position: [0, 1.9, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
+    // Schießstand (#95 identifier): a free-standing target butt on
+    // the +z face — dark backboard, straw target face, and a
+    // faction-tinted bullseye (BuildingEntity swaps in baseColor).
+    { geometry: 'box', args: [0.8, 0.66, 0.1], position: [-0.28, 0.33, 0.78], color: WOOD_DARK },
+    { geometry: 'box', args: [0.52, 0.52, 0.05], position: [-0.28, 0.44, 0.85], color: SILO },
+    { geometry: 'box', args: [0.2, 0.2, 0.05], position: [-0.28, 0.44, 0.87], color: FLAG, tint: 'faction' },
+    // Bogenständer (#95 identifier): a rack panel against the +x
+    // flank with a crossbar and two stored bows (slim cylinders).
+    { geometry: 'box', args: [0.1, 0.72, 0.7], position: [0.75, 0.36, 0], color: WOOD_MID },
+    { geometry: 'box', args: [0.12, 0.08, 0.76], position: [0.78, 0.64, 0], color: WOOD_DARK },
+    { geometry: 'cylinder', args: [0.04, 0.04, 0.56, 6], position: [0.83, 0.32, 0.17], color: CRATE },
+    { geometry: 'cylinder', args: [0.04, 0.04, 0.56, 6], position: [0.83, 0.32, -0.17], color: CRATE },
   ],
   // Mine fortress: block + corner chimney + roof crate. The
   // chimney is dark wood (not grey stone) so the tall corner
@@ -164,7 +185,7 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives; towncenter is the detailed #93 recipe). */
+/** Silhouette parts for a building type (2–4 primitives; towncenter #93 and bow_caserne #95 are the detailed recipes). */
 export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
   return SILHOUETTES[type]
 }
