@@ -217,6 +217,39 @@ describe('#92 sapper recipe = detailed multi-part model', () => {
     expect(b[0].args).toEqual([0.65, 0.5, 0.65])
     expect(b.length).toBe(a.length - 1)
   })
+
+  it('#92 regression: in-place mutation of returned arrays never touches the shared recipe', () => {
+    // Copilot review on PR #110: `{ ...p }` cloned only the part
+    // object — args/position/rotation still aliased the module-level
+    // recipes, so mutating `a[0].args[0]` in place corrupted every
+    // future unitParts() call (e.g. the next sapper barrel rendering
+    // as [99, 99, 99]). Every returned array must be an independent
+    // copy — for the detailed recipes AND the TOOLS path.
+    for (const kind of ALL) {
+      const pristine = JSON.stringify(unitParts(kind))
+      const parts = unitParts(kind)
+      for (const p of parts) {
+        p.args[0] = 99
+        p.position[0] = 99
+        p.position[1] = 99
+        if (p.rotation) p.rotation[0] = 99
+      }
+      expect(JSON.stringify(unitParts(kind)), `${kind} recipe corrupted`).toBe(pristine)
+    }
+    // Consecutive calls are fully independent objects AND arrays.
+    const x = unitParts('sapper')
+    const y = unitParts('sapper')
+    expect(x[0]).not.toBe(y[0])
+    expect(x[0].args).not.toBe(y[0].args)
+    expect(x[0].position).not.toBe(y[0].position)
+    // worker/warrior accent tools come from the shared TOOLS record —
+    // their arrays must be copies too, not aliases of TOOLS[kind].
+    const w1 = unitParts('worker')[1]
+    const w2 = unitParts('worker')[1]
+    expect(w1.args).not.toBe(w2.args)
+    expect(w1.position).not.toBe(w2.position)
+    expect(w1.rotation).not.toBe(w2.rotation)
+  })
 })
 
 describe('#91 seeded per-unit variation', () => {

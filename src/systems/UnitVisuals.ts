@@ -235,21 +235,38 @@ const SAPPER_PARTS: UnitPart[] = [
   { geometry: 'cylinder', args: [0.02, 0.02, 0.2, 6], position: [0.1, 0.68, 0.48], rotation: [0.25, 0, 0], tint: 'accent', color: SAPPER_IRON },
 ]
 
+/** Deep-copy one recipe part (#92 Copilot review): `args`,
+ *  `position` and `rotation` are arrays SHARED with the
+ *  module-level recipes — a shallow spread (`{ ...p }`) would
+ *  alias them, so a caller mutating `part.args[0]` in place
+ *  would corrupt the recipe for every future `unitParts()` call.
+ *  Every array is cloned per returned part. */
+function clonePart(p: UnitPart): UnitPart {
+  return {
+    ...p,
+    args: [...p.args],
+    position: [...p.position],
+    ...(p.rotation ? { rotation: [...p.rotation] } : {}),
+  }
+}
+
 /** Silhouette recipe for one kind: body box + accent tool (#26);
  *  the archer carries the detailed #91 recipe, the sapper the
  *  detailed #92 one. Always returns a fresh array of fresh part
- *  objects — callers may hold on to it safely. */
+ *  objects with DEEP-COPIED args/position/rotation arrays —
+ *  callers may mutate anything they get back without touching
+ *  the shared recipes (#92 Copilot review). */
 export function unitParts(kind: UnitKind): UnitPart[] {
   if (kind === 'archer') {
-    return ARCHER_PARTS.map((p) => ({ ...p }))
+    return ARCHER_PARTS.map(clonePart)
   }
   if (kind === 'sapper') {
-    return SAPPER_PARTS.map((p) => ({ ...p }))
+    return SAPPER_PARTS.map(clonePart)
   }
   const [w, h, d] = BODY_DIMS[kind]
   return [
     { geometry: 'box', args: [w, h, d], position: [0, h / 2, 0], tint: 'body' },
-    { ...TOOLS[kind] },
+    clonePart(TOOLS[kind]),
   ]
 }
 
