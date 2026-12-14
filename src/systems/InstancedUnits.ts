@@ -18,7 +18,7 @@
 // ============================================================
 
 import * as THREE from 'three'
-import { unitParts, UNIT_ACCENTS, type UnitKind, type UnitPart } from './UnitVisuals'
+import { unitParts, unitVariant, unitVariantSeed, UNIT_ACCENTS, type UnitKind, type UnitPart, type UnitVariant } from './UnitVisuals'
 import { factionColorSet, type FactionPalette } from './FactionColors'
 import { flashIntensity, deathFadeProgress, type FlashMap } from './HitFeedback'
 import type { FactionValue, Unit } from '../types'
@@ -92,10 +92,12 @@ export function barMembershipKey(
 // ============================================================
 
 /** Group visible units by silhouette kind and build one batch per
- *  (kind, part) pair — body + accent tool, the #26 recipe. Batch
- *  `units` hold live references: the store mutates entities in
- *  place, so the per-frame writer reads current positions from
- *  them without re-scanning the roster. */
+ *  (kind, part) pair — the #26 body + accent tool recipe, or the
+ *  full detailed recipe for kinds that carry one (#91 archer: 18
+ *  parts → 18 batches, #92 sapper: 14 parts → 14 batches). Batch
+ *  `units` hold live references: the
+ *  store mutates entities in place, so the per-frame writer reads
+ *  current positions from them without re-scanning the roster. */
 export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpec[] {
   const byKind = new Map<UnitKind, Unit[]>()
   for (const u of units) {
@@ -162,9 +164,32 @@ const _mat = new THREE.Matrix4()
 const _trans = new THREE.Matrix4()
 const _color = new THREE.Color()
 const _white = new THREE.Color('#ffffff')
+const _quat = new THREE.Quaternion()
+const _up = new THREE.Vector3(0, 1, 0)
+const _scaleV = new THREE.Vector3()
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
+}
+
+/** #91: per-unit variant pose, cached per live unit object.
+ *  WeakMap-keyed on the Unit (#92 Copilot review — the old
+ *  Map<string, …> keyed on the entity id never evicted entries:
+ *  every unit that ever rendered through the instanced path kept
+ *  id + pose for the rest of the session, so matches with constant
+ *  spawn/loss grew the map unboundedly). WeakMap entries die with
+ *  the unit object (death cleanup, roster removal, match reset);
+ *  the seed still derives from the stable entity id, so the pose
+ *  stays deterministic per id — DEC-008 parity with the classic
+ *  path (both render paths derive the SAME pose for the same id). */
+const _variantCache = new WeakMap<Unit, UnitVariant>()
+function variantOf(u: Unit): UnitVariant {
+  let v = _variantCache.get(u)
+  if (!v) {
+    v = unitVariant(unitVariantSeed(u.id))
+    _variantCache.set(u, v)
+  }
+  return v
 }
 
 /** Static local matrix of one silhouette part (module-cached — the
@@ -191,10 +216,12 @@ export function partLocalMatrix(kind: UnitKind, partIndex: number): THREE.Matrix
 /** #70: write one frame of instance matrices + colours for a batch.
  *
  *  Matrix contract — identical to the classic wrapper-group nesting
- *  T(unitPos) · S(deathFade) · T(partPos) · R(partRot):
- *    world = T(pos) · S(scale) · partMatrix
+ *  T(unitPos) · R(yaw) · S(deathFade · variantScale) · partMatrix:
+ *    world = T(pos) · R(variant.yaw) · S(fade · variant.scale) · partMatrix
  *  so part offsets scale with the death fade exactly like the
- *  wrapper group did in LiveUnit.
+ *  wrapper group did in LiveUnit, and the #91 variant yaw + scale
+ *  ride the SAME chain the classic path applies on the UnitEntity
+ *  group (uniform scale commutes with the yaw → pixel-identical).
  *
  *  Colour contract: body parts get the faction tint, accents keep
  *  their recipe colour; the #28 hit flash whitens the instance
@@ -215,10 +242,17 @@ export function writeInstancedBatch(spec: InstancedBatchSpec, ctx: InstancedWrit
   for (let i = 0; i < n; i++) {
     const u = spec.units[i]
     const fade = u.dying ? clamp01(deathFadeProgress(u.dyingAt, ctx.simTime)) : 0
-    const scale = Math.max(1 - fade, 0.001)
+    const v = variantOf(u)
+    const scale = Math.max(1 - fade, 0.001) * v.scale
     const flash = clamp01(flashIntensity(ctx.flashes, u.id, ctx.simTime))
     _trans.makeTranslation(u.position.x, 0, u.position.z)
-    _mat.makeScale(scale, scale, scale).premultiply(_trans).multiply(spec.partMatrix)
+    // #91: T(pos) · R(variant.yaw) · S(fade · variant.scale) · partMatrix
+    _quat.setFromAxisAngle(_up, v.yaw)
+    _mat.makeRotationFromQuaternion(_quat)
+    _mat.premultiply(_trans)
+    _scaleV.set(scale, scale, scale)
+    _mat.scale(_scaleV)
+    _mat.multiply(spec.partMatrix)
     mesh.setMatrixAt(i, _mat)
     _color.set(
       spec.colorMode === 'body'

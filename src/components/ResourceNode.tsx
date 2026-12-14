@@ -1,27 +1,35 @@
 import * as React from 'react';
-import { resourceParts, type ResourceKind } from '../systems/ResourceVisuals';
+import { instanceSeed, resourceParts, type ResourceKind } from '../systems/ResourceVisuals';
 
 interface IResourceNodeProps {
-  /** Node kind — tree cluster (wood) or golden crystals (gold). */
+  /** Node kind — tree cluster (wood) or crystal cluster (gold). */
   resourceType?: ResourceKind;
+  /**
+   * #104: per-instance layout seed. Defaults to the hash of the ground
+   * anchor, so a node keeps its exact layout across frames and reloads.
+   */
+  variantSeed?: number;
   onContextMenu?: () => void;
   onHover?: (hovered: boolean) => void;
 }
 
 /**
- * ResourceNode – #25: wood nodes render as a brown-trunk tree
- * cluster, gold nodes as golden crystal prisms. The part recipes
- * live in systems/ResourceVisuals.ts (single source of truth for
- * renderer + tests). Events sit on the wrapping group so every
- * primitive of the cluster is hoverable/clickable.
+ * ResourceNode – #25 refined by #104: wood renders as a layered tree
+ * (trunk + root foot + offset canopy tiers), gold as crystals of three
+ * sizes in a grey rock bed, still in the legacy #FFA500 glow. The part
+ * recipes live in systems/ResourceVisuals.ts (single source of truth for
+ * renderer + tests); the per-instance jitter is deterministic per seed.
+ * Events sit on the wrapping group so every primitive is hoverable/clickable.
  */
 export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, number, number] }> = ({
   position,
   resourceType = 'gold',
+  variantSeed,
   onContextMenu,
   onHover,
 }) => {
-  const parts = resourceParts(resourceType);
+  const seed = variantSeed ?? instanceSeed(position[0], position[2], resourceType);
+  const parts = resourceParts(resourceType, seed);
 
   return (
     <group
@@ -31,7 +39,7 @@ export const ResourceNode: React.FC<IResourceNodeProps & { position: [number, nu
       onPointerOut={() => onHover?.(false)}
     >
       {parts.map((p, i) => (
-        <mesh key={i} castShadow position={p.position}>
+        <mesh key={i} castShadow position={p.position} rotation={p.rotation}>
           {p.geometry === 'box' ? (
             <boxGeometry args={p.args as [number, number, number]} />
           ) : (

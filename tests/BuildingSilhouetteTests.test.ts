@@ -1,9 +1,12 @@
 // ============================================================
 // Three.js RTS Game — Building silhouette tests (#23)
-// Pure-logic contract for the per-type silhouettes: 2–4
-// primitives each, all 7 types structurally distinct, parts
-// inside the gameplay footprint (1.5×1.5, overhang tolerance)
-// and below the height cap. No DOM/three needed.
+// Pure-logic contract for the per-type silhouettes: simple
+// types compose 2–4 primitives each, all types structurally
+// distinct, parts inside the gameplay footprint (1.5×1.5,
+// overhang tolerance) and below the height cap. #93 turns the
+// towncenter into the first detailed recipe (gable roof,
+// faction flag, arched entrance) — covered below. No DOM/three
+// needed.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -68,16 +71,26 @@ function halfExtentZ(p: SilhouettePart): number {
 }
 
 function signature(p: SilhouettePart): string {
-  return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color])
+  return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color, p.tint ?? null])
 }
 
+// #93: the towncenter is the first detailed recipe; every other
+// type stays within the original 2–4 primitive cap.
+const SIMPLE_TYPES: BuildingTypeValue[] = TYPES.filter((t) => t !== 'towncenter')
+
 describe('building silhouettes (#23)', () => {
-  it('every building type gets 2–4 primitives (no mesh explosion)', () => {
-    for (const t of TYPES) {
+  it('simple building types stay within 2–4 primitives (no mesh explosion)', () => {
+    for (const t of SIMPLE_TYPES) {
       const parts = buildingParts(t)
       expect(parts.length, t).toBeGreaterThanOrEqual(2)
       expect(parts.length, t).toBeLessThanOrEqual(4)
     }
+  })
+
+  it('towncenter is the detailed #93 recipe within a sane mesh budget', () => {
+    const parts = buildingParts('towncenter')
+    expect(parts.length).toBeGreaterThanOrEqual(5)
+    expect(parts.length).toBeLessThanOrEqual(12)
   })
 
   it('all 7 silhouettes are structurally distinct', () => {
@@ -124,5 +137,99 @@ describe('building silhouettes (#23)', () => {
     // There must be a clearly tall and a clearly low type (e2e pixel mask
     // relies on this spread); watchtower/TC tall, barracks/fortress low.
     expect(Math.max(...tops) / Math.min(...tops)).toBeGreaterThanOrEqual(2)
+  })
+  // #94: the barracks is no longer a flat block — its old gate slab
+  // and arch sat INSIDE the body (z 0.63–0.73 vs. the hall face at
+  // 0.75) and never rendered. The detail recipe adds a pyramid roof,
+  // a protruding entrance door and a sandbag pile at the gate.
+  it('barracks detail recipe: roof + protruding gate + sandbags (#94)', () => {
+    const parts = buildingParts('barracks')
+    expect(parts).toHaveLength(4)
+
+    // Pyramid roof: cone with 4 radial segments whose base square
+    // exactly covers the 1.5×1.5 hall (half-side = r·√2/2 ≈ 0.75).
+    const roof = parts.find((p) => p.geometry === 'cone')
+    expect(roof, 'barracks roof').toBeDefined()
+    expect(roof!.args[2]).toBe(4)
+    expect((roof!.args[0] as number) * Math.SQRT1_2).toBeCloseTo(0.75, 1)
+
+    // Entrance door: dark gate colour, protruding past the hall face
+    // (z = 0.75) so it renders instead of hiding inside the body.
+    const door = parts.find((p) => p.geometry === 'box' && p.color === '#3E2723')
+    expect(door, 'barracks door').toBeDefined()
+    const doorFront = door!.position[2] + dimsOf(door!)[2] / 2
+    expect(doorFront).toBeGreaterThan(0.75)
+
+    // Sandbag pile beside the gate: burlap tan, at the entrance
+    // (+z), right of the door, also protruding past the hall face.
+    const sandbags = parts.find((p) => p.geometry === 'box' && p.color === '#C19A6B')
+    expect(sandbags, 'barracks sandbags').toBeDefined()
+    expect(sandbags!.position[2]).toBeGreaterThan(0.5) // at the entrance
+    expect(sandbags!.position[0]).toBeGreaterThan(0) // right of the door
+    const sandbagFront = sandbags!.position[2] + dimsOf(sandbags!)[2] / 2
+    expect(sandbagFront).toBeGreaterThan(0.75)
+    // The pile must not intersect the door slab.
+    const doorRight = door!.position[0] + dimsOf(door!)[0] / 2
+    const sandbagLeft = sandbags!.position[0] - dimsOf(sandbags!)[0] / 2
+    expect(sandbagLeft).toBeGreaterThan(doorRight)
+
+    // Still the low building: the conservative top bound stays ≤ 1.5 u,
+    // keeping barracks in the low tier of the #23 height-spread contract.
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    expect(topOf('barracks')).toBeLessThanOrEqual(1.5)
+  })
+})
+
+
+describe('towncenter detail recipe (#93)', () => {
+  const parts = buildingParts('towncenter')
+  const by = (pred: (p: SilhouettePart) => boolean) => parts.filter(pred)
+
+  it('keeps the familiar #23 body mass', () => {
+    expect(parts[0]).toMatchObject({
+      geometry: 'box',
+      args: [1.4, 1.6, 1.4],
+      position: [0, 0.8, 0],
+      color: '#8B4513',
+    })
+  })
+
+  it('has a gable roof: two mirrored slope slabs + a ridge beam', () => {
+    const slopes = by((p) => p.geometry === 'box' && p.rotation !== undefined && Math.abs(p.rotation[0]) > 0.5)
+    expect(slopes).toHaveLength(2)
+    const [a, b] = slopes
+    expect(a.args).toEqual(b.args)
+    expect(a.rotation![0]).toBeCloseTo(-b.rotation![0], 6) // mirrored pitch
+    expect(a.position[2]).toBeCloseTo(-b.position[2], 6) // mirrored eaves
+    expect(a.position[1]).toBe(b.position[1])
+    // Ridge beam: unrotated, z-centred, above the slope centres, slim.
+    const ridge = by((p) => p.geometry === 'box' && p.rotation === undefined && Math.abs(p.position[2]) < 0.12 && p.position[1] > 2.5 && (p.args[0] as number) > 1)
+    expect(ridge).toHaveLength(1)
+    expect(ridge[0].args[2]).toBeLessThanOrEqual(0.3)
+  })
+
+  it('has a flag pole with a faction-tinted flag', () => {
+    const pole = by((p) => p.geometry === 'cylinder' && Math.max(p.args[0] as number, p.args[1] as number) <= 0.06 && p.position[1] > 2.9)
+    expect(pole).toHaveLength(1)
+    expect(pole[0].position[0]).toBe(0) // centred on the ridge
+    const flag = by((p) => p.tint === 'faction')
+    expect(flag).toHaveLength(1)
+    expect(flag[0].geometry).toBe('box')
+    expect(flag[0].args[2]).toBeLessThanOrEqual(0.05) // thin cloth
+    expect(flag[0].position[1]).toBeGreaterThan(pole[0].position[1]) // hangs from the pole
+    expect(Math.abs(flag[0].position[0])).toBeGreaterThan(0.05) // off to one side
+  })
+
+  it('has an arched entrance on the +z face', () => {
+    const arch = by((p) => p.geometry === 'cylinder' && p.args[7] === Math.PI)
+    expect(arch).toHaveLength(1)
+    expect(arch[0].args[6]).toBeCloseTo(Math.PI / 2, 6) // thetaStart: bulges up after Rx(π/2)
+    expect(arch[0].rotation![0]).toBeCloseTo(Math.PI / 2, 6)
+    expect(arch[0].position[2]).toBeGreaterThan(0.5) // front face
+    const door = by((p) => p.geometry === 'box' && p.position[2] > 0.5 && p.position[1] < 0.5)
+    expect(door).toHaveLength(1)
+    // The arch springs exactly from the door top.
+    expect(door[0].position[1] + (door[0].args[1] as number) / 2).toBeCloseTo(arch[0].position[1], 6)
   })
 })

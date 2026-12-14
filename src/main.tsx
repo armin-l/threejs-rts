@@ -21,6 +21,7 @@ import { FogOverlay } from './components/FogOverlay';
 import { isEntityRendered } from './systems/VisibilitySystem';
 import { InstancedUnitsLayer } from './components/InstancedUnitsLayer';
 import { shouldUseInstancedUnits } from './systems/InstancedUnits';
+import { unitVariantSeed } from './systems/UnitVisuals';
 import { GridMap } from './components/GameWorld';
 import { SpawnPanel } from './components/SpawnPanel';
 import { GhostPreview } from './components/GhostPreview';
@@ -272,6 +273,9 @@ const LiveUnit = React.memo(function LiveUnit({
         unitType={unitType}
         color={colorSet.unit}
         position={ORIGIN}
+        /* #91: seeded pose variation — same seed the instanced path
+           derives for this unit id (canonical pose when 0). */
+        variantSeed={unitVariantSeed(id)}
         matRefs={matRefs}
         onHover={handleHover}
         onClick={handleClick}
