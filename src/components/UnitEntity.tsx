@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as THREE from 'three';
 import { type ThreeEvent } from '@react-three/fiber';
-import { unitParts, type UnitKind } from '../systems/UnitVisuals';
+import { unitParts, unitVariant, type UnitKind } from '../systems/UnitVisuals';
 
 /** Legacy default body tint — callers pass the faction colour (#24). */
 const UNIT_COLOR = '#4A90D9';
@@ -11,6 +11,11 @@ interface IUnitProps {
   unitType?: UnitKind;
   /** Body colour (faction tint); tool accents keep their recipe colours. */
   color?: string;
+  /** #91: deterministic pose seed (unitVariantSeed(entity id)); 0 =
+   *  canonical recipe. Applied as a group yaw + uniform scale so
+   *  rows of units never look cloned — the instanced path applies
+   *  the SAME variant in writeInstancedBatch. */
+  variantSeed?: number;
   onHover?: (hovered: boolean) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onContextMenu?: (e: ThreeEvent<MouseEvent>) => void;
@@ -28,18 +33,25 @@ export const UnitEntity = React.memo(function UnitEntity({
   position,
   unitType = 'worker',
   color = UNIT_COLOR,
+  variantSeed = 0,
   onHover,
   onClick,
   onContextMenu,
   matRefs,
 }: IUnitProps & { position: [number, number, number] }) {
   const parts = unitParts(unitType);
+  // #91: seeded pose variation — yaw + uniform scale on the group.
+  // The uniform scale commutes with the yaw, so this stays visually
+  // identical to the instanced writer's T · R · S · partMatrix chain.
+  const variant = unitVariant(variantSeed);
   const internalMats = React.useRef<THREE.MeshStandardMaterial[]>([]);
   const mats = matRefs ?? internalMats;
 
   return (
     <group
       position={[position[0], position[1], position[2]]}
+      rotation={[0, variant.yaw, 0]}
+      scale={variant.scale}
       onPointerOver={(e) => { e.stopPropagation(); onHover?.(true); }}
       onPointerOut={() => onHover?.(false)}
       onClick={(e) => { e.stopPropagation(); onClick?.(e); }}
