@@ -7,7 +7,30 @@
 // pairwise far apart (>= 70 RGB distance; see UnitVisualsTests).
 // Body sizes encode the role: worker small, sapper low+wide,
 // archer slim+tall, warrior the biggest body.
+//
+// #91 detail pass — ARCHER: the slim prism + a plain box "bow"
+// was the thinnest read of all. The archer recipe now composes
+// head + leather hood, legs, a bow arm reaching forward, a draw
+// arm, a curved bow (five box segments forming an arc), a back
+// quiver and two arrows — still box/cylinder primitives only
+// (no GLTF pipeline). The hot-pink accent (#FF2D95) stays the
+// E2E discriminator: bow segments + arrow fletchings carry it;
+// the leather detail colour (hood/quiver/shafts) is checked
+// against every accent ref in UnitVisualsTests so it can never
+// read as another kind's tool. Part 0 stays the faction-tinted
+// body prism (0.35×0.9×0.35) — body-size contract + E2E
+// projection anchor unchanged.
+//
+// #91: per-instance variation — `unitVariantSeed(id)` hashes the
+// entity id, `unitVariant(seed)` yields a small deterministic yaw
+// + scale so rows of units never look cloned. Both render paths
+// apply the SAME variant: the classic path via the UnitEntity
+// group transform, the instanced path in writeInstancedBatch
+// (T · R(yaw) · S(fade · scale) · partMatrix — uniform scale
+// commutes with the yaw, so both paths stay pixel-identical).
 // ============================================================
+
+import { mulberry32 } from './TerrainGenerator'
 
 export type UnitKind = 'worker' | 'warrior' | 'archer' | 'sapper'
 
@@ -37,6 +60,13 @@ export const UNIT_ACCENTS: Record<UnitKind, string> = {
   // and every natural scene colour (grass/water/trunks), so the
   // E2E discriminator stays clean even on shadowed faces
 }
+
+/** #91 archer detail colour — leather (hood, quiver, arrow shafts).
+ *  Deliberately NOT pink and far from every accent ref (vs worker
+ *  ≈ 152, vs warrior ≈ 224, vs archer ≈ 159, vs sapper ≈ 124 — all
+ *  well over the E2E TOL of 40), so it never reads as another kind's
+ *  discriminator tool inside the sampling box. */
+export const ARCHER_LEATHER = '#8A5A33'
 
 /** Body dimensions [w, h, d] per type — size encodes the role. */
 const BODY_DIMS: Record<UnitKind, [number, number, number]> = {
@@ -82,11 +112,115 @@ const TOOLS: Record<UnitKind, UnitPart> = {
   },
 }
 
-/** Silhouette recipe for one unit kind: body box + accent tool. */
+// ------------------------------------------------------------
+// #91: detailed archer recipe — 18 primitives. Part 0 stays the
+// faction-tinted body prism (0.35×0.9×0.35, unchanged #26 dims so
+// the size-encoding contract and the E2E projection anchor hold).
+// The pink bow keeps roughly the old screen envelope around the
+// unit centre (old box: 0.24×0.95 at x≈-0.32, y 0.05–1.0; new arc:
+// five segments spanning y 0.29–1.01 at x=-0.28) so the E2E pixel
+// crop stays calibrated. Everything else stacks on top of /
+// protrudes from the prism so the silhouette reads at RTS camera
+// distance: hood + head above, legs flanking below, quiver +
+// arrows behind, bow arm forward-left, draw arm right.
+// ------------------------------------------------------------
+const ARCHER_PARTS: UnitPart[] = [
+  // 0 — body prism (#26 contract: one faction-tinted body part).
+  { geometry: 'box', args: [0.35, 0.9, 0.35], position: [0, 0.45, 0], tint: 'body' },
+  // 1 — head, fused onto the prism top (slightly forward).
+  { geometry: 'box', args: [0.22, 0.18, 0.22], position: [0, 0.99, 0.03], tint: 'body' },
+  // 2/3 — leather hood: cap over the head + drape down the back.
+  { geometry: 'box', args: [0.3, 0.09, 0.3], position: [0, 1.1, 0], tint: 'accent', color: ARCHER_LEATHER },
+  { geometry: 'box', args: [0.24, 0.24, 0.09], position: [0, 0.98, -0.13], tint: 'accent', color: ARCHER_LEATHER },
+  // 4/5 — legs flanking the lower prism (protrude past its sides,
+  // visible in the side silhouette).
+  { geometry: 'box', args: [0.1, 0.34, 0.14], position: [-0.21, 0.17, 0.02], tint: 'body' },
+  { geometry: 'box', args: [0.1, 0.34, 0.14], position: [0.21, 0.17, 0.02], tint: 'body' },
+  // 6 — bow arm: reaches forward-left to the bow grip (hand end
+  // near [-0.23, 0.57, 0.21], shoulder end at the prism side).
+  { geometry: 'box', args: [0.09, 0.34, 0.09], position: [-0.23, 0.65, 0.13], rotation: [-1.1, 0, 0], tint: 'body' },
+  // 7 — draw arm: angled up-back-right (elbow out, hand drawn to
+  // the chest — the loose-and-draw stance).
+  { geometry: 'box', args: [0.09, 0.32, 0.09], position: [0.24, 0.68, -0.05], rotation: [-0.8, 0, -0.5], tint: 'body' },
+  // 8–12 — the bow: five thin box segments forming a vertical arc
+  // (tips curl back, grip bulges forward), all hot-pink accent.
+  // Segment thickness keeps the arc a solid >=10 px discriminator
+  // inside the E2E ±24 px crop (measured, not guessed). The arc
+  // sits clearly in FRONT of the body (z 0.25–0.41): at the E2E
+  // camera +z projects ~26 px left per world unit, so the pink
+  // silhouette never touches the blue body pixels — a pink/blue AA
+  // blend reads as sapper violet and would trip the foreign-accent
+  // guard (measured 2026-12-14).
+  { geometry: 'box', args: [0.12, 0.24, 0.12], position: [-0.28, 0.93, 0.25], rotation: [-0.6, 0, 0], tint: 'accent', color: UNIT_ACCENTS.archer },
+  { geometry: 'box', args: [0.12, 0.24, 0.12], position: [-0.28, 0.79, 0.35], rotation: [-0.3, 0, 0], tint: 'accent', color: UNIT_ACCENTS.archer },
+  { geometry: 'box', args: [0.13, 0.26, 0.13], position: [-0.28, 0.61, 0.41], tint: 'accent', color: UNIT_ACCENTS.archer },
+  { geometry: 'box', args: [0.12, 0.24, 0.12], position: [-0.28, 0.43, 0.35], rotation: [0.3, 0, 0], tint: 'accent', color: UNIT_ACCENTS.archer },
+  { geometry: 'box', args: [0.12, 0.24, 0.12], position: [-0.28, 0.29, 0.25], rotation: [0.6, 0, 0], tint: 'accent', color: UNIT_ACCENTS.archer },
+  // 13 — leather quiver on the back, tilted away from the prism.
+  { geometry: 'cylinder', args: [0.08, 0.1, 0.42, 8], position: [0.12, 0.58, -0.24], rotation: [-0.3, 0, -0.15], tint: 'accent', color: ARCHER_LEATHER },
+  // 14–17 — two arrows in the quiver: leather shafts + pink
+  // fletchings (the fletchings reinforce the E2E discriminator).
+  { geometry: 'box', args: [0.03, 0.36, 0.03], position: [0.09, 0.86, -0.3], rotation: [-0.3, 0, -0.15], tint: 'accent', color: ARCHER_LEATHER },
+  { geometry: 'box', args: [0.08, 0.12, 0.08], position: [0.08, 1.05, -0.36], tint: 'accent', color: UNIT_ACCENTS.archer },
+  { geometry: 'box', args: [0.03, 0.36, 0.03], position: [0.17, 0.84, -0.27], rotation: [-0.35, 0, 0.05], tint: 'accent', color: ARCHER_LEATHER },
+  { geometry: 'box', args: [0.08, 0.12, 0.08], position: [0.18, 1.03, -0.33], tint: 'accent', color: UNIT_ACCENTS.archer },
+]
+
+/** Silhouette recipe for one kind: body box + accent tool (#26);
+ *  the archer carries the detailed #91 recipe. Always returns a
+ *  fresh array of fresh part objects — callers may hold on to it
+ *  safely. */
 export function unitParts(kind: UnitKind): UnitPart[] {
+  if (kind === 'archer') {
+    return ARCHER_PARTS.map((p) => ({ ...p }))
+  }
   const [w, h, d] = BODY_DIMS[kind]
   return [
     { geometry: 'box', args: [w, h, d], position: [0, h / 2, 0], tint: 'body' },
-    TOOLS[kind],
+    { ...TOOLS[kind] },
   ]
+}
+
+// ============================================================
+// #91: deterministic per-instance variation (seed over entity id)
+// ============================================================
+
+/** Variation caps — "leicht": a few degrees of yaw, ±4 % scale, so
+ *  rows stop looking cloned without moving any accent pixel far
+ *  from its calibrated E2E reference. */
+export const UNIT_VARIANT = {
+  maxYaw: 0.12, // rad ≈ 7°
+  minScale: 0.96,
+  maxScale: 1.04,
+} as const
+
+export interface UnitVariant {
+  /** Yaw around the unit's vertical axis (rad). */
+  yaw: number
+  /** Uniform scale multiplier. */
+  scale: number
+}
+
+/** FNV-1a hash of the entity id → stable uint32 seed. Same id always
+ *  yields the same seed (and thus the same pose) across frames and
+ *  reloads; distinct short ids never collide here. */
+export function unitVariantSeed(id: string): number {
+  let h = 2166136261
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+/** Seeded variant pose for one unit. Seed 0 is reserved for the
+ *  canonical recipe (no variation — e.g. showcase renderers that
+ *  have no entity id); any other seed derives yaw + scale from
+ *  mulberry32, deterministic per seed. */
+export function unitVariant(seed: number): UnitVariant {
+  if (seed === 0) return { yaw: 0, scale: 1 }
+  const rng = mulberry32(seed >>> 0)
+  const yaw = (rng() * 2 - 1) * UNIT_VARIANT.maxYaw
+  const scale = UNIT_VARIANT.minScale + rng() * (UNIT_VARIANT.maxScale - UNIT_VARIANT.minScale)
+  return { yaw, scale }
 }

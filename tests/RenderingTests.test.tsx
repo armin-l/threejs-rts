@@ -171,7 +171,9 @@ describe('Game World Rendering Tests', () => {
     it('UnitEntity silhouette recipes match the #26 contract', () => {
       // Every kind = one faction-tinted body + one accent tool; the
       // worker body is the small 0.45×0.6×0.45 box, the warrior the
-      // biggest (0.6×0.85×0.6).
+      // biggest (0.6×0.85×0.6). #91: the archer keeps the same
+      // faction-tinted body prism (0.35×0.9×0.35, part 0) but
+      // composes a detailed multi-part model on top of it.
       const worker = unitParts('worker');
       expect(worker).toHaveLength(2);
       expect(worker[0].tint).toBe('body');
@@ -179,6 +181,10 @@ describe('Game World Rendering Tests', () => {
       expect(worker[1].tint).toBe('accent');
       const warrior = unitParts('warrior');
       expect(warrior[0].args).toEqual([0.6, 0.85, 0.6]);
+      const archer = unitParts('archer');
+      expect(archer.length).toBeGreaterThanOrEqual(15);
+      expect(archer[0].tint).toBe('body');
+      expect(archer[0].args).toEqual([0.35, 0.9, 0.35]);
     });
 
     it('BuildingEntity silhouette recipe matches the #23 contract', () => {

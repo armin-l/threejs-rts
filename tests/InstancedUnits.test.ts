@@ -31,7 +31,13 @@ import {
   type InstancedWriteContext,
 } from '../src/systems/InstancedUnits'
 import { factionColorSet } from '../src/systems/FactionColors'
-import { UNIT_ACCENTS } from '../src/systems/UnitVisuals'
+import {
+  UNIT_ACCENTS,
+  ARCHER_LEATHER,
+  unitParts,
+  unitVariant,
+  unitVariantSeed,
+} from '../src/systems/UnitVisuals'
 import { startFlash, type FlashMap } from '../src/systems/HitFeedback'
 
 const FRAME_BUDGET_MS = 16
@@ -151,10 +157,26 @@ describe('batch construction (#70)', () => {
   })
 
   it('skips kinds with no units', () => {
-    const id = store.getState().addUnit({ unitType: 'archer', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
+    const id = store.getState().addUnit({ unitType: 'warrior', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
     const batches = buildInstancedBatches([store.getState().entitiesById.get(id) as Unit])
     expect(batches).toHaveLength(2)
+    expect(batches.every((b) => b.kind === 'warrior')).toBe(true)
+  })
+
+  it('#91: the detailed archer recipe yields one batch per part', () => {
+    const id = store.getState().addUnit({ unitType: 'archer', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
+    const batches = buildInstancedBatches([store.getState().entitiesById.get(id) as Unit])
+    const parts = unitParts('archer')
+    expect(batches).toHaveLength(parts.length)
     expect(batches.every((b) => b.kind === 'archer')).toBe(true)
+    // part 0 = faction-tinted body prism; the leather quiver batch
+    // carries ARCHER_LEATHER, the bow batch the pink discriminator.
+    expect(bodyBatch(batches, 'archer').colorMode).toBe('body')
+    const bow = batches.find((b) => b.id === 'archer:8')!
+    expect(bow.colorMode).toBe('accent')
+    expect(bow.accentColor).toBe(UNIT_ACCENTS.archer)
+    const quiver = batches.find((b) => b.id === 'archer:13')!
+    expect(quiver.accentColor).toBe(ARCHER_LEATHER)
   })
 })
 
@@ -233,17 +255,50 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
     const spec = bodyBatch(batches, 'worker')
     const mesh = makeMesh(4)
     spec.mesh = mesh
-    // halfway through DEATH_FADE_MS (300 ms) → scale 0.5
+    // halfway through DEATH_FADE_MS (300 ms) → fade 0.5, times the
+    // per-unit #91 variant scale.
     writeInstancedBatch(spec, { flashes: {}, simTime: 0.15, palette: 'default' })
     const m = new THREE.Matrix4()
     const scale = new THREE.Vector3()
+    const vDying = unitVariant(unitVariantSeed(units[1].id))
+    const vHealthy = unitVariant(unitVariantSeed(units[0].id))
     mesh.getMatrixAt(1, m)
     m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale)
-    expect(scale.x).toBeCloseTo(0.5, 5)
-    // the healthy neighbour is untouched
+    expect(scale.x).toBeCloseTo(0.5 * vDying.scale, 5)
+    // the healthy neighbour is untouched (only its variant scale)
     mesh.getMatrixAt(0, m)
     m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale)
-    expect(scale.x).toBeCloseTo(1, 5)
+    expect(scale.x).toBeCloseTo(vHealthy.scale, 5)
+  })
+
+  it('#91: the writer applies the seeded variant pose (yaw + scale)', () => {
+    const units = makeUnits(2, 'worker')
+    const batches = buildInstancedBatches(units)
+    const spec = bodyBatch(batches, 'worker')
+    const mesh = makeMesh(4)
+    spec.mesh = mesh
+    writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+    for (let i = 0; i < units.length; i++) {
+      const v = unitVariant(unitVariantSeed(units[i].id))
+      const m = new THREE.Matrix4()
+      const pos = new THREE.Vector3()
+      const quat = new THREE.Quaternion()
+      const scale = new THREE.Vector3()
+      mesh.getMatrixAt(i, m)
+      m.decompose(pos, quat, scale)
+      // pure yaw around +Y → quaternion (0, sin(yaw/2), 0, cos(yaw/2))
+      expect(quat.y).toBeCloseTo(Math.sin(v.yaw / 2), 5)
+      expect(quat.w).toBeCloseTo(Math.cos(v.yaw / 2), 5)
+      expect(scale.x).toBeCloseTo(v.scale, 5)
+      expect(pos.x).toBeCloseTo(units[i].position.x, 5)
+    }
+    // deterministic: a second write reproduces the same matrices.
+    const before = new THREE.Matrix4()
+    mesh.getMatrixAt(0, before)
+    writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
+    const after = new THREE.Matrix4()
+    mesh.getMatrixAt(0, after)
+    expect(after.equals(before)).toBe(true)
   })
 
   it('clamps to the mesh capacity — a stale (smaller) mesh never overflows', () => {
@@ -259,13 +314,16 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
 })
 
 describe('150-unit render benchmark (#70, DEC-008)', () => {
-  // DOCUMENTED RESULT (measured 2026-12-12, Node v26, this suite):
+  // DOCUMENTED RESULT (measured 2026-12-14, Node v26, this suite):
   // 150 units (75 worker + 75 warrior → 4 batches) full-frame
-  // instance write avg 0.32 ms / p95 0.52 ms; overlay membership
-  // scan avg 0.01 ms — both far under the 16 ms frame budget.
+  // instance write avg 0.49 ms / p95 0.64 ms; overlay membership
+  // scan avg 0.02 ms — both far under the 16 ms frame budget.
+  // (#91 variant poses add a per-instance quaternion — still ~3×
+  // headroom; pre-#91 was avg 0.32 / p95 0.52.)
   // Behaviour is identical to the classic path: the contract tests
-  // above pin positions, faction tints, accent colours, hit flash
-  // and death fade; selection/commands map instanceId → unit id.
+  // above pin positions, faction tints, accent colours, hit flash,
+  // death fade and the variant pose; selection/commands map
+  // instanceId → unit id.
 
   it('writes a full 150-unit frame under the 16 ms budget', () => {
     const store = createGameStore()
