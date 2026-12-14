@@ -3,8 +3,8 @@
 // Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. Simple types use 2–4 parts;
-// #93 gives the towncenter a detailed civic silhouette and #95 the
-// bow caserne an archery-range recipe. No
+// #93/#95/#96 give the towncenter, the bow caserne and the mine
+// fortress detailed recipes. No
 // three.js imports here — BuildingEntity maps the parts onto
 // meshes, which keeps the definitions unit-testable without a
 // DOM/WebGL context.
@@ -54,11 +54,18 @@ const CRATE = '#7A5230'
 const SILO = '#C19A6B'
 /** Faction-flag fallback (#93) — dark red, clearly distinct from wood. */
 const FLAG = '#A93226'
+/** Smoke tones (#96) — cool greys with equal RGB channels, deliberately
+ *  NOT warm: the e2e warm-pixel mask (r > g+8 && g >= b && r−b > 25)
+ *  ignores them, so the chimney stays the warm read and the building's
+ *  mask height is unchanged by the plume. */
+const SMOKE = '#8E8E8E'
+const SMOKE_LIGHT = '#ABABAB'
 
 /**
  * Silhouette recipe per building type. Simple types use 2–4
- * primitives (the #23 mesh-count guard); #93/#95 turn the towncenter
- * and the bow caserne into detailed recipes. Heights span ~1.1 (barracks apex)
+ * primitives (the #23 mesh-count guard); #93/#95/#96 turn the
+ * towncenter, the bow caserne and the mine fortress into detailed
+ * recipes. Heights span ~1.1 (barracks apex)
  * to ~3.5 (watchtower, towncenter pole) so tall vs. low is readable
  * from the default camera.
  *
@@ -147,13 +154,52 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     { geometry: 'cylinder', args: [0.04, 0.04, 0.56, 6], position: [0.83, 0.32, 0.17], color: CRATE },
     { geometry: 'cylinder', args: [0.04, 0.04, 0.56, 6], position: [0.83, 0.32, -0.17], color: CRATE },
   ],
-  // Mine fortress: block + corner chimney + roof crate. The
-  // chimney is dark wood (not grey stone) so the tall corner
-  // reads in the warm-pixel mask too.
+  // Mine Fortress (#96): the old three-part stack (block + corner
+  // chimney + roof crate) read as a dwelling. The detailed recipe
+  // keeps the familiar #23 body mass and the corner chimney, then
+  // adds the three issue identifiers — an arched mine portal on the
+  // +z face ("toward the mine"), a mine cart with an ore load on a
+  // short rail bed at the front right, and a hinted smoke plume
+  // above the chimney — plus a flat roof slab, a faction banner and
+  // the roof crate re-cast as the ore depot. The cart assembly sits
+  // on the plinth top (y 0.11): below that line the faction plinth
+  // plate hides the parts. The chimney stays dark wood (not grey
+  // stone) so the tall corner reads in the warm-pixel mask; smoke
+  // tones are cool grey on purpose — outside the mask, so the warm
+  // apex stays at the old 2.2 u chimney top and the height spread
+  // is unchanged.
   mine_fortress: [
+    // Body: the familiar #23 mass — unchanged footprint read.
     { geometry: 'box', args: [1.5, 1.1, 1.5], position: [0, 0.55, 0], color: WOOD },
+    // Flat roof slab with a slight eave overhang — industrial top.
+    { geometry: 'box', args: [1.58, 0.12, 1.58], position: [0, 1.16, 0], color: WOOD_DARK },
+    // Corner chimney: kept landmark, warm apex y 2.2 (dark wood).
     { geometry: 'cylinder', args: [0.26, 0.32, 1.1, 8], position: [0.45, 1.65, -0.45], color: WOOD_DARK },
-    { geometry: 'box', args: [0.5, 0.4, 0.5], position: [-0.4, 1.3, 0.4], color: CRATE },
+    // Smoke (#96 identifier): two cool-grey puffs drifting up from
+    // the chimney — decorative, outside the warm-pixel mask. The
+    // first puff overlaps the chimney top so the plume reads
+    // connected; the second drifts with the wind (+x, −z).
+    { geometry: 'box', args: [0.3, 0.22, 0.3], position: [0.47, 2.3, -0.47], color: SMOKE },
+    { geometry: 'box', args: [0.22, 0.18, 0.22], position: [0.55, 2.5, -0.53], color: SMOKE_LIGHT },
+    // Arched mine portal (#96 identifier) on the +z face: dark mouth
+    // slab protruding 0.04 past the body face (the #94 lesson —
+    // flush parts never render) + timber half-cylinder arch
+    // springing from the mouth top (radius > half the mouth width).
+    { geometry: 'box', args: [0.46, 0.54, 0.14], position: [-0.18, 0.27, 0.72], color: GATE },
+    { geometry: 'cylinder', args: [0.27, 0.27, 0.16, 12, 1, false, Math.PI / 2, Math.PI], position: [-0.18, 0.54, 0.72], rotation: [Math.PI / 2, 0, 0], color: WOOD_DARK },
+    // Mine cart (#96 identifier): rail bed on the plinth top +
+    // crate-toned cart body on two wheels + an ore chunk load.
+    { geometry: 'box', args: [0.5, 0.06, 0.3], position: [0.42, 0.14, 0.66], color: WOOD_DARK },
+    { geometry: 'box', args: [0.4, 0.24, 0.3], position: [0.42, 0.44, 0.66], color: CRATE },
+    { geometry: 'cylinder', args: [0.075, 0.075, 0.05, 8], position: [0.29, 0.245, 0.82], rotation: [Math.PI / 2, 0, 0], color: GATE },
+    { geometry: 'cylinder', args: [0.075, 0.075, 0.05, 8], position: [0.55, 0.245, 0.82], rotation: [Math.PI / 2, 0, 0], color: GATE },
+    { geometry: 'box', args: [0.2, 0.14, 0.2], position: [0.42, 0.63, 0.66], color: STONE_WARM_DARK },
+    // Faction banner (#93 tint pattern) on the +z wall above the
+    // cart — thin slab, protrudes 0.05 past the body face.
+    { geometry: 'box', args: [0.16, 0.3, 0.04], position: [0.42, 0.87, 0.78], color: FLAG, tint: 'faction' },
+    // Ore depot crate on the roof (the old #23 roof crate, re-cast):
+    // bottom lands exactly on the roof slab top (y 1.22).
+    { geometry: 'box', args: [0.46, 0.36, 0.46], position: [-0.38, 1.4, 0.38], color: CRATE },
   ],
   // Watchtower: tall shaft + platform + pyramid roof. Shaft is
   // 0.85 u wide so the tower survives antialiasing as "tall".
@@ -185,7 +231,7 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives; towncenter #93 and bow_caserne #95 are the detailed recipes). */
+/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95 and mine_fortress #96 are the detailed recipes). */
 export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
   return SILHOUETTES[type]
 }

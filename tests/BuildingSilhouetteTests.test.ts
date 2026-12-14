@@ -5,9 +5,10 @@
 // distinct, parts inside the gameplay footprint (1.5×1.5,
 // overhang tolerance) and below the height cap. #93 turns the
 // towncenter into the first detailed recipe (gable roof,
-// faction flag, arched entrance) and #95 the bow caserne into
-// the archery-range recipe (target wall, bow rack, roof cupola)
-// — both covered below. No DOM/three needed.
+// faction flag, arched entrance), #95 the bow caserne into the
+// archery-range recipe (target wall, bow rack, roof cupola) and
+// #96 the mine fortress into the mining recipe (arched portal,
+// ore cart, smoke plume) — all covered below. No DOM/three needed.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -75,9 +76,10 @@ function signature(p: SilhouettePart): string {
   return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color, p.tint ?? null])
 }
 
-// #93/#95: towncenter and bow_caserne are detailed recipes; every
-// other type stays within the original 2–4 primitive cap.
-const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne']
+// #93/#95/#96: towncenter, bow_caserne and mine_fortress are
+// detailed recipes; every other type stays within the original
+// 2–4 primitive cap.
+const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress']
 const SIMPLE_TYPES: BuildingTypeValue[] = TYPES.filter((t) => !DETAILED_TYPES.includes(t))
 
 describe('building silhouettes (#23)', () => {
@@ -318,5 +320,136 @@ describe('bow caserne detail recipe (#95)', () => {
     expect(topOf('bow_caserne')).toBeGreaterThan(topOf('barracks'))
     expect(topOf('bow_caserne')).toBeLessThanOrEqual(2.2)
     expect(topOf('bow_caserne')).toBeLessThan(topOf('watchtower'))
+  })
+})
+
+// #96: the mine fortress was a block + corner chimney + roof crate —
+// the mining theme was invisible and the model read as a dwelling.
+// The detailed recipe adds the three issue identifiers: arched mine
+// portal (Bogen-Eingang), mine cart with an ore load (Grubenkarre)
+// and a smoke plume (Rauch) above the chimney. The #23 body mass,
+// the corner chimney and the footprint/height contracts stay intact.
+describe('mine fortress detail recipe (#96)', () => {
+  const parts = buildingParts('mine_fortress')
+  const by = (pred: (p: SilhouettePart) => boolean) => parts.filter(pred)
+
+  it('stays within a sane mesh budget for a detailed recipe', () => {
+    expect(parts.length).toBeGreaterThanOrEqual(12)
+    expect(parts.length).toBeLessThanOrEqual(14)
+  })
+
+  it('keeps the #23 body mass and the corner chimney', () => {
+    expect(parts[0]).toMatchObject({
+      geometry: 'box',
+      args: [1.5, 1.1, 1.5],
+      position: [0, 0.55, 0],
+      color: '#8B4513',
+    })
+    const chimney = by(
+      (p) => p.geometry === 'cylinder' && p.position[1] > 1.5 && (p.args[2] as number) >= 1,
+    )
+    expect(chimney, 'corner chimney').toHaveLength(1)
+    expect(chimney[0].args[1]).toBeCloseTo(0.32, 6) // wider base taper
+    // Warm apex stays at the old 2.2 u chimney top — the e2e
+    // warm-pixel mask height (and the #23 spread) is unchanged.
+    expect(chimney[0].position[1] + (chimney[0].args[2] as number) / 2).toBeCloseTo(2.2, 6)
+  })
+
+  it('has an arched mine portal (Bogen-Eingang) on the +z face', () => {
+    const arch = by((p) => p.geometry === 'cylinder' && p.args[7] === Math.PI)
+    expect(arch).toHaveLength(1)
+    expect(arch[0].args[6]).toBeCloseTo(Math.PI / 2, 6) // thetaStart: bulges up after Rx(π/2)
+    expect(arch[0].rotation![0]).toBeCloseTo(Math.PI / 2, 6)
+    expect(arch[0].position[2]).toBeGreaterThan(0.5) // front face ("toward the mine")
+    // Dark mouth slab: gate colour, low, protruding past the body
+    // face (z = 0.75) so it renders instead of hiding inside.
+    const mouth = by(
+      (p) => p.geometry === 'box' && p.color === '#3E2723' && p.position[2] > 0.5 && p.position[1] < 0.5,
+    )
+    expect(mouth, 'portal mouth').toHaveLength(1)
+    expect(mouth[0].position[2] + (mouth[0].args[2] as number) / 2).toBeGreaterThan(0.75)
+    // The arch springs exactly from the mouth top and covers its width.
+    expect(mouth[0].position[1] + (mouth[0].args[1] as number) / 2).toBeCloseTo(arch[0].position[1], 6)
+    expect(arch[0].args[0] as number).toBeGreaterThan((mouth[0].args[0] as number) / 2)
+  })
+
+  it('has a mine cart (Grubenkarre) with an ore load at the front', () => {
+    // Rail bed: dark wood slab on the plinth top (y ≥ 0.11), front.
+    const rails = by(
+      (p) => p.geometry === 'box' && p.color === '#5C3317' && p.position[1] >= 0.1 && p.position[1] <= 0.2 && p.position[2] > 0.5,
+    )
+    expect(rails, 'rail bed').toHaveLength(1)
+    // Cart body: crate-toned box riding on the wheels.
+    const cart = by(
+      (p) => p.geometry === 'box' && p.color === '#7A5230' && p.position[2] > 0.5 && p.position[1] < 0.6,
+    )
+    expect(cart, 'cart body').toHaveLength(1)
+    expect(cart[0].position[1] - (cart[0].args[1] as number) / 2).toBeGreaterThan(
+      rails[0].position[1] + (rails[0].args[1] as number) / 2,
+    )
+    // Two wheels: small rotated cylinders (axle along z) between the
+    // rail bed and the cart body, mirrored around the cart centre.
+    const wheels = by(
+      (p) => p.geometry === 'cylinder' && p.rotation !== undefined && (p.args[0] as number) <= 0.1 && p.position[1] < 0.35,
+    )
+    expect(wheels, 'cart wheels').toHaveLength(2)
+    expect(wheels[0].position[0] + wheels[1].position[0]).toBeCloseTo(2 * cart[0].position[0], 6)
+    for (const w of wheels) {
+      expect(w.position[1]).toBeGreaterThan(rails[0].position[1])
+      expect(w.position[1]).toBeLessThan(cart[0].position[1])
+    }
+    // Ore chunk (Grube): stone-dark box resting exactly on the cart top.
+    const ore = by(
+      (p) => p.geometry === 'box' && p.color === '#8D776E' && p.position[2] > 0.5,
+    )
+    expect(ore, 'ore load').toHaveLength(1)
+    expect(ore[0].position[1] - (ore[0].args[1] as number) / 2).toBeCloseTo(
+      cart[0].position[1] + (cart[0].args[1] as number) / 2, 6,
+    )
+  })
+
+  it('hints smoke (Rauch) above the chimney in cool grey', () => {
+    const isGrey = (p: SilhouettePart) => {
+      const r = parseInt(p.color.slice(1, 3), 16)
+      const g = parseInt(p.color.slice(3, 5), 16)
+      const b = parseInt(p.color.slice(5, 7), 16)
+      return r === g && g === b
+    }
+    const puffs = by((p) => p.geometry === 'box' && isGrey(p) && p.position[1] > 2.2)
+    expect(puffs, 'smoke puffs').toHaveLength(2)
+    // Rising from the chimney corner: the first puff overlaps the
+    // chimney top (2.2) so the plume reads connected.
+    for (const s of puffs) {
+      expect(Math.abs(s.position[0] - 0.45)).toBeLessThan(0.2)
+      expect(Math.abs(s.position[2] + 0.45)).toBeLessThan(0.2)
+    }
+    const lowest = Math.min(...puffs.map((p) => p.position[1] - (p.args[1] as number) / 2))
+    expect(lowest).toBeLessThanOrEqual(2.2)
+  })
+
+  it('has a faction banner on the +z wall and an ore depot crate on the roof', () => {
+    // Faction banner (#93 tint pattern): thin cloth on the +z wall.
+    const banner = by((p) => p.tint === 'faction')
+    expect(banner, 'faction banner').toHaveLength(1)
+    expect(banner[0].geometry).toBe('box')
+    expect(banner[0].args[2]).toBeLessThanOrEqual(0.05)
+    expect(banner[0].position[2]).toBeGreaterThan(0.7)
+    expect(banner[0].position[2] + (banner[0].args[2] as number) / 2).toBeGreaterThan(0.75)
+    // Ore depot crate: crate-toned box resting on the roof slab top.
+    const depot = by(
+      (p) => p.geometry === 'box' && p.color === '#7A5230' && p.position[1] > 1.1,
+    )
+    expect(depot, 'roof depot crate').toHaveLength(1)
+    expect(depot[0].position[1] - (depot[0].args[1] as number) / 2).toBeCloseTo(1.22, 6)
+  })
+
+  it('keeps the mid-tier height of the #23 spread (conservative top ≤ 2.7)', () => {
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    // Above the barracks/fortress low tier, clearly below the
+    // watchtower/towncenter tall tier (the smoke plume stays low).
+    expect(topOf('mine_fortress')).toBeGreaterThan(topOf('barracks'))
+    expect(topOf('mine_fortress')).toBeLessThanOrEqual(2.7)
+    expect(topOf('mine_fortress')).toBeLessThan(topOf('watchtower'))
   })
 })
