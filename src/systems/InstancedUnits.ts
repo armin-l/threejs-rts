@@ -94,7 +94,8 @@ export function barMembershipKey(
 /** Group visible units by silhouette kind and build one batch per
  *  (kind, part) pair — the #26 body + accent tool recipe, or the
  *  full detailed recipe for kinds that carry one (#91 archer: 18
- *  parts → 18 batches). Batch `units` hold live references: the
+ *  parts → 18 batches, #92 sapper: 14 parts → 14 batches). Batch
+ *  `units` hold live references: the
  *  store mutates entities in place, so the per-frame writer reads
  *  current positions from them without re-scanning the roster. */
 export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpec[] {

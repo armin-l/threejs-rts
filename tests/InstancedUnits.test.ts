@@ -34,6 +34,7 @@ import { factionColorSet } from '../src/systems/FactionColors'
 import {
   UNIT_ACCENTS,
   ARCHER_LEATHER,
+  SAPPER_IRON,
   unitParts,
   unitVariant,
   unitVariantSeed,
@@ -177,6 +178,23 @@ describe('batch construction (#70)', () => {
     expect(bow.accentColor).toBe(UNIT_ACCENTS.archer)
     const quiver = batches.find((b) => b.id === 'archer:13')!
     expect(quiver.accentColor).toBe(ARCHER_LEATHER)
+  })
+
+  it('#92: the detailed sapper recipe yields one batch per part', () => {
+    const id = store.getState().addUnit({ unitType: 'sapper', faction: 'player_1', position: { x: 0, y: 0, z: 0 } })
+    const batches = buildInstancedBatches([store.getState().entitiesById.get(id) as Unit])
+    const parts = unitParts('sapper')
+    expect(batches).toHaveLength(parts.length)
+    expect(batches.every((b) => b.kind === 'sapper')).toBe(true)
+    // part 0 = faction-tinted body prism; the violet barrel batch
+    // keeps the E2E discriminator (#8E44AD), the iron details
+    // (helmet, hoops, plug, fuse) carry SAPPER_IRON.
+    expect(bodyBatch(batches, 'sapper').colorMode).toBe('body')
+    const barrel = batches.find((b) => b.id === 'sapper:9')!
+    expect(barrel.colorMode).toBe('accent')
+    expect(barrel.accentColor).toBe(UNIT_ACCENTS.sapper)
+    const fuse = batches.find((b) => b.id === 'sapper:13')!
+    expect(fuse.accentColor).toBe(SAPPER_IRON)
   })
 })
 

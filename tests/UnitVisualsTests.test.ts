@@ -4,10 +4,11 @@
 // Contract: every store unit type ('worker' | 'warrior' | 'archer' |
 // 'sapper') gets a distinct prism silhouette. The simple kinds carry
 // the minimal #26 recipe (one body part + one accent tool part);
-// the detailed kinds (#91 archer) compose a multi-part model around
-// the SAME faction-tinted body prism. The accent colours are the
-// E2E pixel discriminators and must stay pairwise far apart — and
-// the detail colours must not collide with any accent either.
+// the detailed kinds (#91 archer, #92 sapper) compose a multi-part
+// model around the SAME faction-tinted body prism. The accent
+// colours are the E2E pixel discriminators and must stay pairwise
+// far apart — and the detail colours must not collide with any
+// accent either.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -19,13 +20,14 @@ import {
   UNIT_KINDS,
   UNIT_VARIANT,
   ARCHER_LEATHER,
+  SAPPER_IRON,
   type UnitKind,
 } from '../src/systems/UnitVisuals'
 
 const ALL: UnitKind[] = ['worker', 'warrior', 'archer', 'sapper']
 /** Kinds that still carry the minimal #26 recipe (one body + one
  *  accent tool). The detailed kinds get their own suites below. */
-const SIMPLE_KINDS: UnitKind[] = ['worker', 'sapper']
+const SIMPLE_KINDS: UnitKind[] = ['worker', 'warrior']
 
 /** Body dimensions as [w, h, d]. */
 function bodyDims(kind: UnitKind): [number, number, number] {
@@ -51,7 +53,7 @@ describe('unit silhouette recipes (#26)', () => {
     expect([...UNIT_KINDS].sort()).toEqual([...ALL].sort())
   })
 
-  it('worker/sapper recipes = one body part + one accent tool part', () => {
+  it('worker/warrior recipes = one body part + one accent tool part', () => {
     for (const kind of SIMPLE_KINDS) {
       const parts = unitParts(kind)
       expect(parts.filter((p) => p.tint === 'body')).toHaveLength(1)
@@ -73,8 +75,12 @@ describe('unit silhouette recipes (#26)', () => {
     expect(new Set(sigs).size).toBe(ALL.length)
   })
 
-  it('sapper carries a cylindrical barrel', () => {
-    expect(accent('sapper')!.geometry).toBe('cylinder')
+  it('sapper carries its cylindrical powder barrel (#92: the violet discriminator part)', () => {
+    const barrel = unitParts('sapper').find(
+      (p) => p.tint === 'accent' && p.color === UNIT_ACCENTS.sapper,
+    )
+    expect(barrel, 'sapper needs a violet barrel part').toBeDefined()
+    expect(barrel!.geometry).toBe('cylinder')
   })
 
   it('accent colours are pairwise far apart (E2E discriminator safety, TOL 40)', () => {
@@ -135,6 +141,80 @@ describe('#91 archer recipe = detailed multi-part model', () => {
     a.push({ geometry: 'box', args: [1, 1, 1], position: [0, 0, 0], tint: 'body' })
     const b = unitParts('archer')
     expect(b[0].args).toEqual([0.35, 0.9, 0.35])
+    expect(b.length).toBe(a.length - 1)
+  })
+})
+
+describe('#92 sapper recipe = detailed multi-part model', () => {
+  it('composes a detailed model (>= 12 primitives) around the body prism', () => {
+    const parts = unitParts('sapper')
+    expect(parts.length).toBeGreaterThanOrEqual(12)
+    // Part 0 stays the faction-tinted body prism — the #26 size-
+    // encoding contract and the E2E projection anchor are unchanged.
+    expect(parts[0].tint).toBe('body')
+    expect(parts[0].args).toEqual([0.65, 0.5, 0.65])
+  })
+
+  it('keeps the #8E44AD barrel accent as E2E discriminator', () => {
+    const violet = unitParts('sapper').filter(
+      (p) => p.tint === 'accent' && p.color === UNIT_ACCENTS.sapper,
+    )
+    // the powder barrel itself
+    expect(violet.length).toBeGreaterThanOrEqual(1)
+    // every accent part keeps an explicit colour
+    for (const p of unitParts('sapper')) {
+      if (p.tint === 'accent') expect(p.color).toBeDefined()
+    }
+  })
+
+  it('the powder barrel keeps its #26 pose envelope (E2E crop calibration)', () => {
+    const barrel = unitParts('sapper').find(
+      (p) => p.tint === 'accent' && p.color === UNIT_ACCENTS.sapper,
+    )!
+    expect(barrel.geometry).toBe('cylinder')
+    expect(barrel.args).toEqual([0.24, 0.24, 0.45, 8])
+    expect(barrel.position).toEqual([0, 0.26, 0.48])
+    expect(barrel.rotation).toEqual([0, 0, Math.PI / 2])
+  })
+
+  it('carries the crouch-carry furniture: helmet, plug and fuse parts', () => {
+    const parts = unitParts('sapper')
+    const iron = parts.filter(
+      (p) => p.tint === 'accent' && p.color === SAPPER_IRON,
+    )
+    // helmet brim + cap, two barrel hoops, plug, fuse
+    expect(iron.length).toBeGreaterThanOrEqual(5)
+    // the fuse is a thin cylinder standing out of the plug
+    const fuse = parts.find(
+      (p) => p.tint === 'accent' && p.color === SAPPER_IRON && p.geometry === 'cylinder'
+        && (p.args[0] as number) <= 0.03,
+    )
+    expect(fuse, 'sapper needs a thin fuse cylinder').toBeDefined()
+  })
+
+  it('iron detail colour is far from every accent (never reads as a tool)', () => {
+    const iron = rgb(SAPPER_IRON)
+    for (const kind of ALL) {
+      const d = dist(iron, rgb(UNIT_ACCENTS[kind]))
+      expect(
+        d,
+        `iron vs ${kind} accent too close (${d.toFixed(0)})`,
+      ).toBeGreaterThanOrEqual(70)
+    }
+  })
+
+  it('uses only box/cylinder primitives (no GLTF pipeline)', () => {
+    for (const p of unitParts('sapper')) {
+      expect(['box', 'cylinder']).toContain(p.geometry)
+    }
+  })
+
+  it('unitParts returns fresh copies — callers cannot corrupt the recipe', () => {
+    const a = unitParts('sapper')
+    a[0].args = [99, 99, 99]
+    a.push({ geometry: 'box', args: [1, 1, 1], position: [0, 0, 0], tint: 'body' })
+    const b = unitParts('sapper')
+    expect(b[0].args).toEqual([0.65, 0.5, 0.65])
     expect(b.length).toBe(a.length - 1)
   })
 })
