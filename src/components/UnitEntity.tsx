@@ -71,7 +71,10 @@ export const UnitEntity = React.memo(function UnitEntity({
           )}
           <meshStandardMaterial
             ref={(m) => { if (m && mats.current) mats.current[i] = m; }}
-            color={part.tint === 'body' ? color : part.color}
+            /* #89: only 'accent' parts keep their fixed recipe
+               colour — 'body' AND 'detail' parts carry the faction
+               tint (worker head / arms / backpack). */
+            color={part.tint === 'accent' ? part.color : color}
             emissive="#ffffff"
             /* #36: the driver owns these two from the first frame on —
                the JSX values are only the spawn defaults (no flash,

@@ -8,6 +8,16 @@
 // Body sizes encode the role: worker small, sapper low+wide,
 // archer slim+tall, warrior the biggest body.
 //
+// #89 detail pass — WORKER: the most-produced unit was the most
+// anonymous one (body prism + tool wedge). The worker recipe now
+// composes head + straw hat, backpack, arms and a hoe (handle +
+// blade) around the same body prism — still box/cylinder
+// primitives only (no GLTF pipeline). The sandy accent colour is
+// KEPT for every worker accent part (hat + hoe) so the E2E pixel
+// discriminator stays calibrated. Secondary parts use the 'detail'
+// tint (faction-coloured); only 'accent' parts keep their fixed
+// recipe colour.
+//
 // #91 detail pass — ARCHER: the slim prism + a plain box "bow"
 // was the thinnest read of all. The archer recipe now composes
 // head + leather hood, legs, a bow arm reaching forward, a draw
@@ -74,8 +84,10 @@ export interface UnitPart {
   args: number[]
   position: [number, number, number]
   rotation?: [number, number, number]
-  /** 'body' → faction tint (renderer colour prop); 'accent' → fixed tool colour */
-  tint: 'body' | 'accent'
+  /** 'body' → main body prism (faction tint, renderer colour prop);
+   *  'detail' → secondary faction-tinted part (#89 worker head /
+   *  limbs / backpack); 'accent' → fixed tool colour */
+  tint: 'body' | 'detail' | 'accent'
   color?: string
 }
 
@@ -120,6 +132,8 @@ const BODY_DIMS: Record<UnitKind, [number, number, number]> = {
 }
 
 const TOOLS: Record<UnitKind, UnitPart> = {
+  // Superseded by WORKER_PARTS (#89) — kept for the Record type;
+  // unitParts() routes 'worker' to the detailed recipe.
   worker: {
     geometry: 'box',
     args: [0.55, 0.18, 0.18],
@@ -128,6 +142,8 @@ const TOOLS: Record<UnitKind, UnitPart> = {
     tint: 'accent',
     color: UNIT_ACCENTS.worker,
   },
+  // Superseded by WARRIOR_PARTS (#90) — kept for the Record type;
+  // unitParts() routes 'warrior' to the detailed recipe.
   warrior: {
     geometry: 'box',
     args: [0.28, 0.85, 0.28],
@@ -256,6 +272,36 @@ const SAPPER_PARTS: UnitPart[] = [
   { geometry: 'cylinder', args: [0.02, 0.02, 0.2, 6], position: [0.1, 0.68, 0.48], rotation: [0.25, 0, 0], tint: 'accent', color: SAPPER_IRON },
 ]
 
+// ------------------------------------------------------------
+// #89: detailed worker recipe — 9 primitives. Part 0 stays the
+// faction-tinted body prism (0.45×0.6×0.45, unchanged #26 dims so
+// the size-encoding contract holds). Head + straw hat (brim +
+// crown), backpack, two arms (the right one reaching toward the
+// tool — the gather lean) and the hoe (handle + blade, replacing
+// the old wedge) compose around it. Every accent part keeps the
+// sandy UNIT_ACCENTS.worker colour (E2E discriminator); head /
+// backpack / arms use the 'detail' tint (faction colour).
+// ------------------------------------------------------------
+const WORKER_PARTS: UnitPart[] = [
+  // 0 — body prism (#26 contract: one faction-tinted body part)
+  { geometry: 'box', args: [0.45, 0.6, 0.45], position: [0, 0.3, 0], tint: 'body' },
+  // 1 — head, slightly forward (+z) for the lean-into-work pose
+  { geometry: 'box', args: [0.26, 0.2, 0.26], position: [0, 0.7, 0.03], tint: 'detail' },
+  // 2/3 — straw hat: wide flat brim + small crown (sandy accent)
+  { geometry: 'cylinder', args: [0.3, 0.3, 0.04, 10], position: [0, 0.81, 0.03], tint: 'accent', color: UNIT_ACCENTS.worker },
+  { geometry: 'cylinder', args: [0.17, 0.17, 0.12, 8], position: [0, 0.88, 0.03], tint: 'accent', color: UNIT_ACCENTS.worker },
+  // 4 — backpack on the back (-z)
+  { geometry: 'box', args: [0.34, 0.4, 0.18], position: [0, 0.4, -0.3], tint: 'detail' },
+  // 5/6 — arms; the right one angles forward/down to the hoe grip
+  { geometry: 'box', args: [0.12, 0.4, 0.12], position: [-0.29, 0.42, 0.04], rotation: [0.25, 0, 0.1], tint: 'detail' },
+  { geometry: 'box', args: [0.12, 0.4, 0.12], position: [0.29, 0.44, 0.1], rotation: [0.6, 0, -0.15], tint: 'detail' },
+  // 7/8 — the hoe: diagonal handle (grip near the right hand,
+  // blade end down-forward) + blade plate, both sandy accent
+  { geometry: 'box', args: [0.07, 0.55, 0.07], position: [0.4, 0.48, 0.08], rotation: [0, 0, 0.7], tint: 'accent', color: UNIT_ACCENTS.worker },
+  { geometry: 'box', args: [0.24, 0.16, 0.05], position: [0.57, 0.28, 0.08], rotation: [0, 0, 0.7], tint: 'accent', color: UNIT_ACCENTS.worker },
+]
+
+// ------------------------------------------------------------
 // #90: detailed warrior recipe — 12 box primitives. Part 0 stays
 // the faction-tinted torso prism (0.6×0.85×0.6) so the body-size
 // contract and the E2E projection anchor are unchanged; the steel
@@ -304,13 +350,17 @@ function clonePart(p: UnitPart): UnitPart {
 }
 
 /** Silhouette recipe for one kind: body box + accent tool (#26);
- *  the warrior carries the detailed #90 recipe, the archer the
- *  detailed #91 one and the sapper the detailed #92 one. Always
+ *  the worker carries the detailed #89 recipe, the warrior the
+ *  detailed #90 one, the archer the detailed #91 one and the
+ *  sapper the detailed #92 one. Always
  *  returns a fresh array of fresh part objects with DEEP-COPIED
  *  args/position/rotation arrays — callers may mutate anything they
  *  get back without touching the shared recipes (#92 Copilot
  *  review). */
 export function unitParts(kind: UnitKind): UnitPart[] {
+  if (kind === 'worker') {
+    return WORKER_PARTS.map(clonePart)
+  }
   if (kind === 'archer') {
     return ARCHER_PARTS.map(clonePart)
   }
@@ -320,10 +370,14 @@ export function unitParts(kind: UnitKind): UnitPart[] {
   if (kind === 'warrior') {
     return WARRIOR_PARTS.map(clonePart)
   }
-  const [w, h, d] = BODY_DIMS[kind]
+  // #26 safety net: unreachable for the current four kinds (all
+  // carry a detailed recipe above) — a future UnitKind without a
+  // dedicated recipe still renders body prism + accent tool.
+  const fallbackKind = kind as UnitKind
+  const [w, h, d] = BODY_DIMS[fallbackKind]
   return [
     { geometry: 'box', args: [w, h, d], position: [0, h / 2, 0], tint: 'body' },
-    clonePart(TOOLS[kind]),
+    clonePart(TOOLS[fallbackKind]),
   ]
 }
 

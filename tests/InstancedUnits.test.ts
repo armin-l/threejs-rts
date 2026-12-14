@@ -6,7 +6,8 @@
 // (React overlays — selection ring + drei <Html> bars — only for
 // units whose overlays carry information), the instance-writer
 // contract (positions, faction tints, hit flash, death fade —
-// "behaviour identical" pinned against the classic path) and the
+// "behaviour identical" pinned against the classic path), the #91
+// seeded per-unit pose variant (yaw + scale) and the
 // 150-unit render benchmark.
 //
 // Headless: the writer runs against a real THREE.InstancedMesh —
@@ -151,23 +152,26 @@ describe('batch construction (#70)', () => {
     const units = ids.map((id) => store.getState().entitiesById.get(id) as Unit)
 
     const batches = buildInstancedBatches(units)
-    // 2 workers × 2 parts (#26 recipe) + 1 warrior × N parts —
-    // #90 upgrades the warrior to the detailed multi-part recipe,
-    // so its batch count follows the recipe, not a fixed 2.
+    // #89/#90: worker AND warrior carry detailed recipes — the
+    // expected batch ids follow the recipes, not fixed counts.
     const warriorParts = unitParts('warrior').length
     expect(warriorParts).toBeGreaterThanOrEqual(10)
-    const expectedIds = [
-      'worker:0',
-      'worker:1',
-      ...Array.from({ length: warriorParts }, (_, i) => `warrior:${i}`),
+    const expected = [
+      ...unitParts('warrior').map((_, i) => `warrior:${i}`),
+      ...unitParts('worker').map((_, i) => `worker:${i}`),
     ].sort()
-    expect(batches.map((b) => b.id).sort()).toEqual(expectedIds)
+    expect(batches.map((b) => b.id).sort()).toEqual(expected)
     const wb = bodyBatch(batches, 'worker')
     expect(wb.units).toHaveLength(2)
     expect(wb.colorMode).toBe('body')
-    const wt = batches.find((b) => b.id === 'worker:1')!
-    expect(wt.colorMode).toBe('accent')
-    expect(wt.accentColor).toBe(UNIT_ACCENTS.worker)
+    // #89: worker detail parts (head/arms/backpack) share the
+    // faction tint — colorMode 'body', not 'accent'.
+    const wDetail = batches.find((b) => b.id === 'worker:1')!
+    expect(wDetail.colorMode).toBe('body')
+    // every worker accent part keeps the sandy discriminator colour
+    const wAccents = batches.filter((b) => b.kind === 'worker' && b.colorMode === 'accent')
+    expect(wAccents.length).toBeGreaterThanOrEqual(1)
+    for (const b of wAccents) expect(b.accentColor).toBe(UNIT_ACCENTS.worker)
     // live references: the writer reads current positions from these.
     expect(wb.units[0]).toBe(store.getState().entitiesById.get(ids[0]))
   })
@@ -274,7 +278,9 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
   it('accent batches keep their recipe tool colour', () => {
     const units = makeUnits(1, 'worker')
     const batches = buildInstancedBatches(units)
-    const spec = batches.find((b) => b.id === 'worker:1')!
+    // #89: the worker's first accent part is no longer part 1 (the
+    // detail parts sit in between) — find it by colour mode.
+    const spec = batches.find((b) => b.kind === 'worker' && b.colorMode === 'accent')!
     const mesh = makeMesh(4)
     spec.mesh = mesh
     writeInstancedBatch(spec, { flashes: {}, simTime: 0, palette: 'default' })
@@ -508,12 +514,13 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
 
 describe('150-unit render benchmark (#70, DEC-008)', () => {
   // DOCUMENTED RESULT (measured 2026-12-14, Node v26, this suite,
-  // after the #90 detailed warrior recipe): 150 units (75 worker +
-  // 75 warrior → 2 + 12 = 14 batches) full-frame instance write
-  // avg 1.05 ms / p95 1.76 ms; overlay membership scan avg 0.01 ms
-  // — both far under the 16 ms frame budget. (Pre-#90 baseline with
-  // 4 batches: avg 0.32 ms / p95 0.52 ms — the 12-part warrior adds
-  // 10 batches but stays ~9× under budget.)
+  // after the #89 worker + #90 warrior detail recipes): 150 units
+  // (75 worker + 75 warrior → 9 + 12 = 21 batches) full-frame
+  // instance write avg 2.20 ms / p95 5.07 ms; overlay membership
+  // scan avg 0.02 ms — still ~3–7× headroom under the 16 ms frame
+  // budget. (History: pre-#89/#90 4 batches avg 0.32 / p95 0.52;
+  // #91 variant poses 0.49 / 0.64; #89 alone 11 batches 0.84 /
+  // 1.29; #90 alone 14 batches 1.05 / 1.76.)
   // Behaviour is identical to the classic path: the contract tests
   // above pin positions, faction tints, accent colours, hit flash,
   // death fade and the variant pose; selection/commands map

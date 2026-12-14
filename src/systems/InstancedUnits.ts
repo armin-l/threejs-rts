@@ -93,12 +93,12 @@ export function barMembershipKey(
 
 /** Group visible units by silhouette kind and build one batch per
  *  (kind, part) pair — the #26 body + accent tool recipe, or the
- *  full detailed recipe for kinds that carry one (#90 warrior: 12
- *  parts → 12 batches, #91 archer: 18 parts → 18 batches, #92
- *  sapper: 14 parts → 14 batches). Batch `units` hold live
- *  references: the store mutates entities in place, so the per-frame
- *  writer reads current positions from them without re-scanning the
- *  roster. */
+ *  full detailed recipe for kinds that carry one (#89 worker: 9
+ *  parts → 9 batches, #90 warrior: 12 parts → 12 batches, #91
+ *  archer: 18 parts → 18 batches, #92 sapper: 14 parts → 14
+ *  batches). Batch `units` hold live references: the
+ *  store mutates entities in place, so the per-frame writer reads
+ *  current positions from them without re-scanning the roster. */
 export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpec[] {
   const byKind = new Map<UnitKind, Unit[]>()
   for (const u of units) {
@@ -120,7 +120,9 @@ export function buildInstancedBatches(units: readonly Unit[]): InstancedBatchSpe
         kind,
         part: parts[i],
         partMatrix: partLocalMatrix(kind, i),
-        colorMode: parts[i].tint === 'body' ? 'body' : 'accent',
+        // #89: 'body' AND 'detail' parts carry the faction tint;
+        // only 'accent' parts keep their fixed recipe colour.
+        colorMode: parts[i].tint === 'accent' ? 'accent' : 'body',
         accentColor: parts[i].color ?? UNIT_ACCENTS[kind],
         units: list,
         mesh: null,
@@ -149,8 +151,8 @@ export interface InstancedBatchSpec {
   part: UnitPart
   /** Static local transform of the part inside the unit. */
   partMatrix: THREE.Matrix4
-  /** 'body' → faction tint via instance colour; 'accent' → fixed
-   *  tool colour (UNIT_ACCENTS). */
+  /** 'body' → faction tint via instance colour (covers #89 'detail'
+   *  parts); 'accent' → fixed tool colour (UNIT_ACCENTS). */
   colorMode: 'body' | 'accent'
   accentColor: string
   /** Live unit references of this kind (rewritten on roster re-render). */

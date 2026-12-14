@@ -1,14 +1,16 @@
 // ============================================================
-// Three.js RTS — Unit silhouette recipes (#26, Epic 5)
+// Three.js RTS — Unit silhouette recipes (#26, Epic 5, #89/#91/#92)
 //
 // Contract: every store unit type ('worker' | 'warrior' | 'archer' |
-// 'sapper') gets a distinct prism silhouette. The simple kinds carry
-// the minimal #26 recipe (one body part + one accent tool part);
-// the detailed kinds (#90 warrior, #91 archer, #92 sapper) compose
-// a multi-part model around the SAME faction-tinted body prism. The
-// accent colours are the E2E pixel discriminators and must stay
-// pairwise far apart — and the detail colours must not collide with
-// any accent either.
+// 'sapper') gets a distinct prism silhouette. The minimal #26 recipe
+// (one body part + one accent tool part) was the starting point —
+// the detailed kinds (#89 worker, #90 warrior, #91 archer, #92
+// sapper) compose a multi-part model around the SAME faction-tinted
+// body prism. The accent colours are the E2E pixel discriminators
+// and must stay pairwise far apart — and the detail colours must
+// not collide with any accent either. #89: every worker accent part
+// (hat + hoe) keeps UNIT_ACCENTS.worker so the E2E discriminator
+// stays valid.
 //
 // The seeded per-unit variation API (unitVariantSeed / unitVariant,
 // #91) yields a deterministic yaw + scale over the entity id so
@@ -32,9 +34,10 @@ import {
 
 const ALL: UnitKind[] = ['worker', 'warrior', 'archer', 'sapper']
 /** Kinds that still carry the minimal #26 recipe (one body + one
- *  accent tool). The detailed kinds (#90 warrior, #91 archer,
- *  #92 sapper) get their own suites below. */
-const SIMPLE_KINDS: UnitKind[] = ['worker']
+ *  accent tool). After #89/#90/#91/#92 every store kind carries a
+ *  detailed recipe — the list is empty; the loop below is kept as a
+ *  safety net for any future minimal kind. */
+const SIMPLE_KINDS: UnitKind[] = []
 
 /** Body dimensions as [w, h, d]. */
 function bodyDims(kind: UnitKind): [number, number, number] {
@@ -60,13 +63,38 @@ describe('unit silhouette recipes (#26)', () => {
     expect([...UNIT_KINDS].sort()).toEqual([...ALL].sort())
   })
 
-  it('worker recipe = one body part + one accent tool part', () => {
+  it('minimal #26 recipe = one body part + one accent tool part (safety net)', () => {
     for (const kind of SIMPLE_KINDS) {
       const parts = unitParts(kind)
       expect(parts.filter((p) => p.tint === 'body')).toHaveLength(1)
       const a = accent(kind)
       expect(a, `${kind} needs an accent tool`).toBeDefined()
       expect(a!.color).toBe(UNIT_ACCENTS[kind])
+    }
+  })
+
+  it('#89: worker carries the detail recipe (head, hat, backpack, arms, hoe)', () => {
+    const worker = unitParts('worker')
+    // body prism stays part 0 with the #26 dims
+    expect(worker[0].tint).toBe('body')
+    expect(worker[0].args).toEqual([0.45, 0.6, 0.45])
+    // detail parts: head, backpack, two arms
+    const details = worker.filter((p) => p.tint === 'detail')
+    expect(details.length).toBeGreaterThanOrEqual(4)
+    // accent parts: hat brim, hat crown, hoe handle, hoe blade —
+    // #89: ALL of them keep the sandy kind colour so the E2E pixel
+    // discriminator stays valid (hat + hoe share #E8C170).
+    const accents = worker.filter((p) => p.tint === 'accent')
+    expect(accents.length).toBeGreaterThanOrEqual(4)
+    for (const a of accents) {
+      expect(a.color).toBe(UNIT_ACCENTS.worker)
+    }
+    // hat brim + crown are cylinders (straw hat), hoe is boxes
+    expect(accents[0].geometry).toBe('cylinder')
+    expect(accents[1].geometry).toBe('cylinder')
+    // still box/cylinder primitives only — no GLTF pipeline (#89)
+    for (const p of worker) {
+      expect(['box', 'cylinder']).toContain(p.geometry)
     }
   })
 
@@ -292,13 +320,16 @@ describe('#92 sapper recipe = detailed multi-part model', () => {
     expect(x[0]).not.toBe(y[0])
     expect(x[0].args).not.toBe(y[0].args)
     expect(x[0].position).not.toBe(y[0].position)
-    // worker/warrior accent tools come from the shared TOOLS record —
-    // their arrays must be copies too, not aliases of TOOLS[kind].
-    const w1 = unitParts('worker')[1]
-    const w2 = unitParts('worker')[1]
+    // warrior parts come from WARRIOR_PARTS and the worker's hoe
+    // from WORKER_PARTS — their arrays must be copies, not aliases
+    // of the module-level recipes.
+    const w1 = unitParts('warrior')[1]
+    const w2 = unitParts('warrior')[1]
     expect(w1.args).not.toBe(w2.args)
     expect(w1.position).not.toBe(w2.position)
-    expect(w1.rotation).not.toBe(w2.rotation)
+    const h1 = unitParts('worker').find((p) => p.rotation)!
+    const h2 = unitParts('worker').find((p) => p.rotation)!
+    expect(h1.rotation).not.toBe(h2.rotation)
   })
 })
 
