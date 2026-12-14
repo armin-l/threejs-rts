@@ -57,8 +57,8 @@ const FLAG = '#A93226'
 /**
  * Silhouette recipe per building type. Simple types use 2–4
  * primitives (the #23 mesh-count guard); #93 turns the towncenter
- * into the first detailed recipe. Heights span ~0.85 (barracks) to
- * ~3.5 (watchtower, towncenter pole) so tall vs. low is readable
+ * into the first detailed recipe. Heights span ~1.1 (barracks apex)
+ * to ~3.5 (watchtower, towncenter pole) so tall vs. low is readable
  * from the default camera.
  *
  * Sizing rule (e2e building-silhouettes measures the rendered
@@ -96,17 +96,24 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     { geometry: 'box', args: [0.44, 0.62, 0.12], position: [0, 0.31, 0.66], color: GATE },
     { geometry: 'cylinder', args: [0.26, 0.26, 0.14, 12, 1, false, Math.PI / 2, Math.PI], position: [0, 0.62, 0.66], rotation: [Math.PI / 2, 0, 0], color: WOOD_DARK },
   ],
-  // Barracks: low wide block + dark gate + half-cylinder gate arch.
+  // Barracks (#94): low wide hall + pyramid roof + dark entrance
+  // door + sandbag pile at the gate. The old 3-part recipe hid its
+  // gate slab and arch INSIDE the body (z 0.63-0.73 against a hall
+  // face at z 0.75), so nothing but the flat block ever rendered.
+  // The detail parts now protrude past the hall face and read from
+  // the default camera; the roofline stays the lowest on the map
+  // (apex y 1.08) next to the fortress walls.
   barracks: [
-    { geometry: 'box', args: [1.5, 0.7, 1.5], position: [0, 0.35, 0], color: WOOD },
-    { geometry: 'box', args: [0.6, 0.5, 0.1], position: [0, 0.25, 0.68], color: GATE },
-    {
-      geometry: 'cylinder',
-      args: [0.26, 0.26, 0.12, 12, 1, false, 0, Math.PI],
-      position: [0, 0.5, 0.66],
-      rotation: [Math.PI / 2, 0, 0],
-      color: WOOD_DARK,
-    },
+    // Hall: the widest, lowest mass — the garrison footprint.
+    { geometry: 'box', args: [1.5, 0.62, 1.5], position: [0, 0.31, 0], color: WOOD },
+    // Pyramid roof: r 1.06 rotated 45° yields a base square that
+    // exactly covers the 1.5×1.5 hall (half-side r·√2/2 = 0.75).
+    { geometry: 'cone', args: [1.06, 0.46, 4], position: [0, 0.85, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
+    // Entrance door on the +z face, protruding 0.07 past it.
+    { geometry: 'box', args: [0.5, 0.44, 0.12], position: [0, 0.22, 0.76], color: GATE },
+    // Sandbag pile beside the gate (#94 identifier) — burlap tan,
+    // protruding 0.13 so it survives the e2e warm-pixel mask.
+    { geometry: 'box', args: [0.4, 0.24, 0.22], position: [0.48, 0.12, 0.77], color: SILO },
   ],
   // Archer camp: narrow block + pyramid roof.
   bow_caserne: [

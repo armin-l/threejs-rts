@@ -138,7 +138,49 @@ describe('building silhouettes (#23)', () => {
     // relies on this spread); watchtower/TC tall, barracks/fortress low.
     expect(Math.max(...tops) / Math.min(...tops)).toBeGreaterThanOrEqual(2)
   })
+  // #94: the barracks is no longer a flat block — its old gate slab
+  // and arch sat INSIDE the body (z 0.63–0.73 vs. the hall face at
+  // 0.75) and never rendered. The detail recipe adds a pyramid roof,
+  // a protruding entrance door and a sandbag pile at the gate.
+  it('barracks detail recipe: roof + protruding gate + sandbags (#94)', () => {
+    const parts = buildingParts('barracks')
+    expect(parts).toHaveLength(4)
+
+    // Pyramid roof: cone with 4 radial segments whose base square
+    // exactly covers the 1.5×1.5 hall (half-side = r·√2/2 ≈ 0.75).
+    const roof = parts.find((p) => p.geometry === 'cone')
+    expect(roof, 'barracks roof').toBeDefined()
+    expect(roof!.args[2]).toBe(4)
+    expect((roof!.args[0] as number) * Math.SQRT1_2).toBeCloseTo(0.75, 1)
+
+    // Entrance door: dark gate colour, protruding past the hall face
+    // (z = 0.75) so it renders instead of hiding inside the body.
+    const door = parts.find((p) => p.geometry === 'box' && p.color === '#3E2723')
+    expect(door, 'barracks door').toBeDefined()
+    const doorFront = door!.position[2] + dimsOf(door!)[2] / 2
+    expect(doorFront).toBeGreaterThan(0.75)
+
+    // Sandbag pile beside the gate: burlap tan, at the entrance
+    // (+z), right of the door, also protruding past the hall face.
+    const sandbags = parts.find((p) => p.geometry === 'box' && p.color === '#C19A6B')
+    expect(sandbags, 'barracks sandbags').toBeDefined()
+    expect(sandbags!.position[2]).toBeGreaterThan(0.5) // at the entrance
+    expect(sandbags!.position[0]).toBeGreaterThan(0) // right of the door
+    const sandbagFront = sandbags!.position[2] + dimsOf(sandbags!)[2] / 2
+    expect(sandbagFront).toBeGreaterThan(0.75)
+    // The pile must not intersect the door slab.
+    const doorRight = door!.position[0] + dimsOf(door!)[0] / 2
+    const sandbagLeft = sandbags!.position[0] - dimsOf(sandbags!)[0] / 2
+    expect(sandbagLeft).toBeGreaterThan(doorRight)
+
+    // Still the low building: the conservative top bound stays ≤ 1.5 u,
+    // keeping barracks in the low tier of the #23 height-spread contract.
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    expect(topOf('barracks')).toBeLessThanOrEqual(1.5)
+  })
 })
+
 
 describe('towncenter detail recipe (#93)', () => {
   const parts = buildingParts('towncenter')
