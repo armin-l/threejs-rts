@@ -243,6 +243,8 @@ export function writeInstancedBatch(spec: InstancedBatchSpec, ctx: InstancedWrit
   for (let i = 0; i < n; i++) {
     const u = spec.units[i]
     const fade = u.dying ? clamp01(deathFadeProgress(u.dyingAt, ctx.simTime)) : 0
+    // #90: seeded pose — variant scale multiplies the death-fade
+    // scale (both uniform, so one S() covers both).
     const v = variantOf(u)
     const scale = Math.max(1 - fade, 0.001) * v.scale
     const flash = clamp01(flashIntensity(ctx.flashes, u.id, ctx.simTime))

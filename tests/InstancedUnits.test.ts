@@ -441,6 +441,59 @@ describe('instance writer contract (#70 — behaviour identical)', () => {
     }
   })
 
+  it('#90 regression: variant cache is WeakMap-keyed — replacement units get their own id-derived pose (no stale entries)', () => {
+    // Copilot review on PR #108: the old module-level Map<string, …>
+    // grew with every historical spawn (uid() mints new ids for
+    // replacements). The WeakMap must key on the live unit object:
+    // a removed unit's entry stops mattering once the object is
+    // gone, and a replacement unit derives its pose from ITS id —
+    // deterministically, matching the classic path (DEC-008).
+    const first = makeUnits(1, 'warrior')[0]
+    const firstId = first.id
+    const batches1 = buildInstancedBatches([first])
+    const spec1 = bodyBatch(batches1, 'warrior')
+    const mesh1 = makeMesh(4)
+    spec1.mesh = mesh1
+    writeInstancedBatch(spec1, { flashes: {}, simTime: 0, palette: 'default' })
+
+    // Replacement unit (as uid() mints after a death): new object,
+    // new id — pose must come from the replacement's own id.
+    const replacement = makeUnits(1, 'warrior')[0]
+    expect(replacement.id).not.toBe(firstId)
+    const batches2 = buildInstancedBatches([replacement])
+    const spec2 = bodyBatch(batches2, 'warrior')
+    const mesh2 = makeMesh(4)
+    spec2.mesh = mesh2
+    writeInstancedBatch(spec2, { flashes: {}, simTime: 0, palette: 'default' })
+
+    const m = new THREE.Matrix4()
+    const pos = new THREE.Vector3()
+    const quat = new THREE.Quaternion()
+    const scale = new THREE.Vector3()
+    const expectedRepl = unitVariant(unitVariantSeed(replacement.id))
+    mesh2.getMatrixAt(0, m)
+    m.decompose(pos, quat, scale)
+    const euler = new THREE.Euler().setFromQuaternion(quat, 'YXZ')
+    expect(euler.y).toBeCloseTo(expectedRepl.yaw, 5)
+    expect(scale.x).toBeCloseTo(expectedRepl.scale, 5)
+
+    // Same id on a fresh object still yields the same pose (cache is
+    // keyed per object but seeded per id — deterministic across
+    // respawns and frame loops).
+    const sameIdClone: Unit = { ...replacement, id: firstId }
+    const batches3 = buildInstancedBatches([sameIdClone])
+    const spec3 = bodyBatch(batches3, 'warrior')
+    const mesh3 = makeMesh(4)
+    spec3.mesh = mesh3
+    writeInstancedBatch(spec3, { flashes: {}, simTime: 0, palette: 'default' })
+    mesh3.getMatrixAt(0, m)
+    m.decompose(pos, quat, scale)
+    const expectedFirst = unitVariant(unitVariantSeed(firstId))
+    const euler3 = new THREE.Euler().setFromQuaternion(quat, 'YXZ')
+    expect(euler3.y).toBeCloseTo(expectedFirst.yaw, 5)
+    expect(scale.x).toBeCloseTo(expectedFirst.scale, 5)
+  })
+
   it('clamps to the mesh capacity — a stale (smaller) mesh never overflows', () => {
     const units = makeUnits(3, 'worker')
     const batches = buildInstancedBatches(units)
