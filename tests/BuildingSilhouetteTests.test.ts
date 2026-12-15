@@ -6,9 +6,11 @@
 // overhang tolerance) and below the height cap. #93 turns the
 // towncenter into the first detailed recipe (gable roof,
 // faction flag, arched entrance), #95 the bow caserne into the
-// archery-range recipe (target wall, bow rack, roof cupola) and
+// archery-range recipe (target wall, bow rack, roof cupola),
 // #96 the mine fortress into the mining recipe (arched portal,
-// ore cart, smoke plume) — all covered below. No DOM/three needed.
+// ore cart, smoke plume) and #97 the watchtower into the watch
+// recipe (flared base, battlement platform, ladder, lantern) —
+// all covered below. No DOM/three needed.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -76,10 +78,10 @@ function signature(p: SilhouettePart): string {
   return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color, p.tint ?? null])
 }
 
-// #93/#95/#96: towncenter, bow_caserne and mine_fortress are
-// detailed recipes; every other type stays within the original
-// 2–4 primitive cap.
-const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress']
+// #93/#95/#96/#97: towncenter, bow_caserne, mine_fortress and
+// watchtower are detailed recipes; every other type stays within
+// the original 2–4 primitive cap.
+const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower']
 const SIMPLE_TYPES: BuildingTypeValue[] = TYPES.filter((t) => !DETAILED_TYPES.includes(t))
 
 describe('building silhouettes (#23)', () => {
@@ -451,5 +453,152 @@ describe('mine fortress detail recipe (#96)', () => {
     expect(topOf('mine_fortress')).toBeGreaterThan(topOf('barracks'))
     expect(topOf('mine_fortress')).toBeLessThanOrEqual(2.7)
     expect(topOf('mine_fortress')).toBeLessThan(topOf('watchtower'))
+  })
+})
+
+// #97: the watchtower was a shaft + platform slab + closed pyramid
+// roof — a bare pole without any of the issue identifiers. The
+// detailed recipe adds them: a visibly flared base tier (Breiter
+// Sockel), an open battlement platform with merlons (Zinnen), a
+// ladder on the +z face (Leiter) and a warm lantern (Laterne) on
+// the front-right corner post. The 0.85 u shaft mass, the footprint
+// contract and the tall tier of the #23 height spread stay intact.
+describe('watchtower detail recipe (#97)', () => {
+  const parts = buildingParts('watchtower')
+  const by = (pred: (p: SilhouettePart) => boolean) => parts.filter(pred)
+  const isWarm = (p: SilhouettePart) => {
+    const r = parseInt(p.color.slice(1, 3), 16)
+    const g = parseInt(p.color.slice(3, 5), 16)
+    const b = parseInt(p.color.slice(5, 7), 16)
+    return r > g + 8 && g >= b && r - b > 25 // e2e warm-pixel mask
+  }
+
+  it('stays within a sane mesh budget for a detailed recipe', () => {
+    expect(parts.length).toBeGreaterThanOrEqual(16)
+    expect(parts.length).toBeLessThanOrEqual(19)
+  })
+
+  it('keeps the #23 shaft mass and stands on a visibly flared base', () => {
+    // Shaft: the familiar 0.85 u-wide wood mass — the tall read.
+    const shaft = by(
+      (p) => p.geometry === 'box' && (p.args[0] as number) === 0.85 && (p.args[2] as number) === 0.85,
+    )
+    expect(shaft, 'shaft').toHaveLength(1)
+    // Base tier: wider than the shaft (the flare must read), dark
+    // wood, sitting on the ground around the shaft.
+    const base = by(
+      (p) => p.geometry === 'box' && (p.args[0] as number) > 1.2 && p.position[1] < 0.5,
+    )
+    expect(base, 'flared base tier').toHaveLength(1)
+    expect(base[0].color).toBe('#5C3317')
+    expect(base[0].position[1] - (base[0].args[1] as number) / 2).toBeCloseTo(0, 6)
+    expect(base[0].args[0] as number).toBeGreaterThan(shaft[0].args[0] as number)
+  })
+
+  it('has an open battlement platform (Zinnen) ringing the deck', () => {
+    // Watch deck: the wide slab above the shaft.
+    const deck = by(
+      (p) => p.geometry === 'box' && (p.args[0] as number) === 1.3 && (p.args[2] as number) === 1.3 && (p.args[1] as number) <= 0.2,
+    )
+    expect(deck, 'watch deck').toHaveLength(1)
+    const deckTop = deck[0].position[1] + (deck[0].args[1] as number) / 2
+    // Merlons: eight dark-wood boxes ringing the deck top — four
+    // chunky corner posts + four mid-edge merlons. Every merlon
+    // rests exactly on the deck slab (no floating, no flush hiding).
+    const merlons = by(
+      (p) => p.geometry === 'box' && p.color === '#5C3317' && p.position[1] > deckTop && Math.max(p.args[0] as number, p.args[2] as number) <= 0.3,
+    )
+    expect(merlons, 'merlons').toHaveLength(8)
+    for (const m of merlons) {
+      expect(m.position[1] - (m.args[1] as number) / 2).toBeCloseTo(deckTop, 6)
+    }
+    const corners = merlons.filter((m) => Math.abs(m.position[0]) > 0.4 && Math.abs(m.position[2]) > 0.4)
+    expect(corners, 'corner posts').toHaveLength(4)
+    // Corner posts chunkier than the mid-edge merlons (the crenellation
+    // rhythm reads from the side).
+    for (const c of corners) {
+      const sides = merlons.filter((m) => !corners.includes(m))
+      for (const s of sides) {
+        expect(c.args[1] as number).toBeGreaterThan(s.args[1] as number)
+      }
+    }
+  })
+
+  it('has a ladder (Leiter) on the +z face, proud of the shaft wall', () => {
+    const shaftFace = 0.425 // 0.85/2
+    // Rails: slim dark-wood posts past the shaft face, spanning from
+    // the base tier top up to the deck underside.
+    const rails = by(
+      (p) => p.geometry === 'box' && p.color === '#5C3317' && p.position[2] > shaftFace && (p.args[0] as number) <= 0.1 && (p.args[1] as number) > 1.5,
+    )
+    expect(rails, 'ladder rails').toHaveLength(2)
+    expect(rails[0].position[0] + rails[1].position[0]).toBeCloseTo(0, 6) // mirrored
+    const deck = by(
+      (p) => p.geometry === 'box' && (p.args[0] as number) === 1.3 && (p.args[1] as number) <= 0.2,
+    )
+    const base = by((p) => p.geometry === 'box' && (p.args[0] as number) > 1.2 && p.position[1] < 0.5)
+    for (const r of rails) {
+      expect(r.position[1] - (r.args[1] as number) / 2).toBeCloseTo(
+        base[0].position[1] + (base[0].args[1] as number) / 2, 6,
+      ) // foot on the base tier
+      expect(r.position[1] + (r.args[1] as number) / 2).toBeCloseTo(
+        deck[0].position[1] - (deck[0].args[1] as number) / 2, 6,
+      ) // head under the deck
+    }
+    // Rungs: burlap slabs spanning the rails at the same z, stacked
+    // between the rail ends.
+    const rungs = by(
+      (p) => p.geometry === 'box' && p.color === '#C19A6B' && (p.args[1] as number) <= 0.1,
+    )
+    expect(rungs, 'ladder rungs').toHaveLength(3)
+    for (const g of rungs) {
+      expect(g.position[2]).toBeCloseTo(rails[0].position[2], 6)
+      expect(g.args[0] as number).toBeGreaterThan(Math.abs(rails[0].position[0]) * 2)
+    }
+    const ys = rungs.map((g) => g.position[1]).sort((a, b) => a - b)
+    const railBottom = rails[0].position[1] - (rails[0].args[1] as number) / 2
+    const railTop = rails[0].position[1] + (rails[0].args[1] as number) / 2
+    expect(ys[0]).toBeGreaterThan(railBottom)
+    expect(ys[2]).toBeLessThan(railTop)
+  })
+
+  it('has a warm lantern (Laterne) on the front-right corner post', () => {
+    const lamp = by((p) => p.geometry === 'box' && p.color === '#E8A33D')
+    expect(lamp, 'lantern glass').toHaveLength(1)
+    // Rests exactly on the front-right corner post top.
+    const post = by(
+      (p) => p.geometry === 'box' && p.color === '#5C3317' && Math.abs(p.position[0] - 0.5) < 0.01 && Math.abs(p.position[2] - 0.5) < 0.01 && (p.args[1] as number) > 0.3,
+    )
+    expect(post, 'front-right corner post').toHaveLength(1)
+    expect(lamp[0].position[1] - (lamp[0].args[1] as number) / 2).toBeCloseTo(
+      post[0].position[1] + (post[0].args[1] as number) / 2, 6,
+    )
+    expect(lamp[0].position[0]).toBeCloseTo(0.5, 6)
+    expect(lamp[0].position[2]).toBeCloseTo(0.5, 6)
+    // Tiny pyramid cap resting exactly on the lamp.
+    const cap = by((p) => p.geometry === 'cone' && p.position[1] > lamp[0].position[1])
+    expect(cap, 'lantern cap').toHaveLength(1)
+    expect(cap[0].position[1] - (cap[0].args[1] as number) / 2).toBeCloseTo(
+      lamp[0].position[1] + (lamp[0].args[1] as number) / 2, 6,
+    )
+    // The lamp glass is warm amber — inside the e2e warm-pixel mask —
+    // so the rendered warm apex stays at the lamp/cap top.
+    expect(isWarm(lamp[0]), 'lamp glass is warm').toBe(true)
+  })
+
+  it('keeps the tall tier of the #23 spread (conservative top ≤ 3.6)', () => {
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    // Still the tall structure next to the town centre pole; the
+    // lamp cap tops out at 3.4, under the 3.6 cap.
+    expect(topOf('watchtower')).toBeGreaterThan(topOf('mine_fortress'))
+    expect(topOf('watchtower')).toBeGreaterThan(topOf('bow_caserne'))
+    expect(topOf('watchtower')).toBeGreaterThanOrEqual(3.2)
+    expect(topOf('watchtower')).toBeLessThanOrEqual(TOP_CAP)
+    // The apex part (the lantern cap) is warm — the e2e pixel mask
+    // measures the watchtower's height, so the tall read survives.
+    const topY = topOf('watchtower')
+    const apex = parts.find((p) => Math.abs(p.position[1] + halfExtentY(p) - topY) < 1e-9)
+    expect(isWarm(apex!), 'warm apex').toBe(true)
   })
 })
