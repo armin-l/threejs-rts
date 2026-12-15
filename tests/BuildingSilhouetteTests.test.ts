@@ -11,13 +11,16 @@
 // ore cart, smoke plume), #97 the watchtower into the watch recipe
 // (flared base, battlement platform, ladder, lantern), #98 the
 // fortress into the castle recipe (wall ring, corner towers, gate
-// passage) and #99 the mill into the mill recipe (sail assembly,
-// sack pile) — all covered below. No DOM/three needed.
+// passage), #99 the mill into the mill recipe (sail assembly, sack
+// pile) and #100 the house into the dwelling recipe (gable roof,
+// chimney, door + windows) — all covered below. No DOM/three needed.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
 import {
   buildingParts,
+  buildingSeed,
+  BUILDING_VARIANT_JITTER,
   type SilhouettePart,
 } from '../src/systems/BuildingSilhouettes'
 import type { BuildingTypeValue } from '../src/types'
@@ -80,10 +83,10 @@ function signature(p: SilhouettePart): string {
   return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color, p.tint ?? null])
 }
 
-// #93/#95/#96/#97/#98/#99: towncenter, bow_caserne, mine_fortress,
-// watchtower, fortress and mill are detailed recipes; every other
-// type stays within the original 2–4 primitive cap.
-const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill']
+// #93/#95/#96/#97/#98/#99/#100: towncenter, bow_caserne, mine_fortress,
+// watchtower, fortress, mill and house are detailed recipes; every
+// other type stays within the original 2–4 primitive cap.
+const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill', 'house']
 const SIMPLE_TYPES: BuildingTypeValue[] = TYPES.filter((t) => !DETAILED_TYPES.includes(t))
 
 describe('building silhouettes (#23)', () => {
@@ -840,5 +843,132 @@ describe('mill detail recipe (#99)', () => {
     expect(topOf('mill')).toBeLessThanOrEqual(2.6)
     expect(topOf('mill')).toBeLessThan(topOf('mine_fortress'))
     expect(topOf('mill')).toBeLessThan(topOf('watchtower'))
+  })
+})
+
+describe('house detail recipe (#100)', () => {
+  const parts = buildingParts('house')
+  const by = (pred: (p: SilhouettePart) => boolean) => parts.filter(pred)
+  const WOOD = '#8B4513'
+  const WOOD_DARK = '#5C3317'
+  const GATE = '#3E2723'
+  const STONE = '#A1887F' // STONE_WARM chimney
+  const LANTERN = '#E8A33D'
+
+  it('stays within the detailed-recipe mesh budget', () => {
+    expect(parts.length).toBeGreaterThanOrEqual(8)
+    expect(parts.length).toBeLessThanOrEqual(14)
+  })
+
+  it('keeps the familiar #23 low, wide body mass', () => {
+    const body = parts.find((p) => p.geometry === 'box' && p.color === WOOD)
+    expect(body).toBeDefined()
+    expect(body!.args.slice(0, 3)).toEqual([1.1, 0.6, 1.0])
+    expect(body!.position).toEqual([0, 0.3, 0])
+  })
+
+  it('has a gable roof: two mirrored slope slabs + a ridge beam', () => {
+    const slopes = by((p) => p.geometry === 'box' && p.color === WOOD_DARK && isRotated(p))
+    expect(slopes, 'roof slopes').toHaveLength(2)
+    // Mirrored about the ridge (z ~ 0), leaning against each other.
+    const zs = slopes.map((s) => s.position[2]).sort((a, b) => a - b)
+    expect(zs[0]).toBeCloseTo(-0.27, 6)
+    expect(zs[1]).toBeCloseTo(0.27, 6)
+    expect(slopes[0].rotation![0]).toBeCloseTo(-slopes[1].rotation![0], 6) // mirrored pitch
+    // Ridge beam capping the slope tops, running along x.
+    const ridge = by((p) => p.geometry === 'box' && p.color === WOOD_DARK && !isRotated(p) && p.position[2] === 0)
+    expect(ridge, 'ridge beam').toHaveLength(1)
+    expect(ridge[0].position[1]).toBeGreaterThan(1.2)
+  })
+
+  it('has a stone chimney (Schornstein) through the +z slope — the only varied part', () => {
+    const chimney = by((p) => p.color === STONE)
+    expect(chimney, 'chimney').toHaveLength(1)
+    expect(chimney[0].geometry).toBe('box')
+    expect(chimney[0].varies, 'chimney is the seed-varied part').toBe(true)
+    // Exactly one varied part across the whole recipe.
+    expect(parts.filter((p) => p.varies), 'varied parts').toHaveLength(1)
+    // Right of the ridge, on the +z slope; embedded in the roof and
+    // poking above the ridge beam (reads as a chimney, not a fin).
+    expect(chimney[0].position[0]).toBeGreaterThan(0)
+    expect(chimney[0].position[2]).toBeGreaterThan(0)
+    expect(chimney[0].position[1] - halfExtentY(chimney[0])).toBeLessThan(1.3)
+    expect(chimney[0].position[1] + halfExtentY(chimney[0])).toBeGreaterThan(1.35)
+  })
+
+  it('has a front door and two lit windows on the +z face', () => {
+    const door = by((p) => p.geometry === 'box' && p.color === GATE)
+    expect(door, 'door').toHaveLength(1)
+    expect(door[0].position[0]).toBeCloseTo(0, 6) // centred on the facade
+    expect(door[0].position[2]).toBeGreaterThan(0.5) // proud of the +z wall face
+    // Two amber window panes flanking the door, proud of the wall.
+    const panes = by((p) => p.geometry === 'box' && p.color === LANTERN)
+    expect(panes, 'window panes').toHaveLength(2)
+    for (const w of panes) {
+      expect(Math.abs(w.position[0])).toBeCloseTo(0.38, 6) // flanking the door
+      expect(w.position[2]).toBeGreaterThan(0.5) // proud of the wall
+    }
+    // Dark frames behind the panes.
+    const frames = by((p) => p.geometry === 'box' && p.color === WOOD_DARK && !isRotated(p) && p.position[2] > 0.5)
+    expect(frames, 'window frames').toHaveLength(2)
+  })
+
+  it('keeps the faction palette alive (awning with tint)', () => {
+    const awning = by((p) => p.tint === 'faction')
+    expect(awning, 'faction awning').toHaveLength(1)
+    expect(awning[0].position[2]).toBeGreaterThan(0.4) // above the +z door
+    expect(awning[0].position[1]).toBeGreaterThan(0.45)
+  })
+
+  it('stays in the low dwelling tier of the #23 spread', () => {
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    // A dwelling, not a tower: below the tall landmarks.
+    expect(topOf('house')).toBeLessThanOrEqual(1.6)
+    expect(topOf('house')).toBeLessThan(topOf('towncenter'))
+    expect(topOf('house')).toBeLessThan(topOf('watchtower'))
+  })
+
+  it('seed variants move only the chimney within the jitter cap (#104 pattern)', () => {
+    const canonical = buildingParts('house')
+    const canonChimney = canonical.find((p) => p.varies)!
+    let moved = 0
+    for (let seed = 1; seed <= 40; seed++) {
+      const varied = buildingParts('house', seed)
+      expect(varied).toHaveLength(canonical.length)
+      for (let i = 0; i < canonical.length; i++) {
+        if (!canonical[i].varies) {
+          expect(varied[i].position, `seed ${seed} part ${i}`).toEqual(canonical[i].position)
+          expect(varied[i].color).toBe(canonical[i].color)
+        }
+      }
+      const chimney = varied.find((p) => p.varies)!
+      expect(chimney.position[1]).toBeCloseTo(canonChimney.position[1], 6) // no vertical jitter
+      const dx = chimney.position[0] - canonChimney.position[0]
+      const dz = chimney.position[2] - canonChimney.position[2]
+      expect(Math.abs(dx)).toBeLessThanOrEqual(BUILDING_VARIANT_JITTER.lateral + 1e-9)
+      expect(Math.abs(dz)).toBeLessThanOrEqual(BUILDING_VARIANT_JITTER.lateral + 1e-9)
+      // The #23 footprint/height caps hold at every seed (chimney stays on the roof).
+      expect(Math.abs(chimney.position[0]) + halfExtentX(chimney)).toBeLessThanOrEqual(FOOTPRINT_HALF + OVERHANG_TOL)
+      expect(Math.abs(chimney.position[2]) + halfExtentZ(chimney)).toBeLessThanOrEqual(FOOTPRINT_HALF + OVERHANG_TOL)
+      expect(chimney.position[1] + halfExtentY(chimney)).toBeLessThanOrEqual(TOP_CAP)
+      if (Math.abs(dx) > 1e-6 || Math.abs(dz) > 1e-6) moved++
+    }
+    // Rows must not clone: nearly every seed actually slides the chimney.
+    expect(moved).toBeGreaterThan(30)
+  })
+
+  it('is deterministic and cell-dependent, and leaves other types alone', () => {
+    const s1 = buildingSeed(10, 20)
+    expect(buildingSeed(10, 20)).toBe(s1) // same cell → same seed
+    expect(buildingSeed(11, 20)).not.toBe(s1) // neighbouring cells differ
+    expect(buildingSeed(10, 21)).not.toBe(s1)
+    // The same seed always renders the same house.
+    expect(buildingParts('house', s1)).toEqual(buildingParts('house', s1))
+    // Types without `varies` parts render canonically at any seed.
+    for (const seed of [1, 7, 12345]) {
+      expect(buildingParts('barracks', seed)).toEqual(buildingParts('barracks'))
+      expect(buildingParts('towncenter', seed)).toEqual(buildingParts('towncenter'))
+    }
   })
 })

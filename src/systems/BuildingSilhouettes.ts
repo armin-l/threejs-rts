@@ -3,9 +3,9 @@
 // Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. Simple types use 2–4 parts;
-// #93/#95/#96/#97/#98/#99 give the towncenter, the bow caserne, the
-// mine fortress, the watchtower, the fortress and the mill detailed
-// recipes. No
+// #93/#95/#96/#97/#98/#99/#100 give the towncenter, the bow caserne,
+// the mine fortress, the watchtower, the fortress, the mill and the
+// house detailed recipes. No
 // three.js imports here — BuildingEntity maps the parts onto
 // meshes, which keeps the definitions unit-testable without a
 // DOM/WebGL context.
@@ -19,6 +19,7 @@
 // ============================================================
 
 import type { BuildingTypeValue } from '../types'
+import { mulberry32 } from './TerrainGenerator'
 
 export interface SilhouettePart {
   geometry: 'box' | 'cylinder' | 'cone'
@@ -41,6 +42,14 @@ export interface SilhouettePart {
    * the town centre flag. Parts without a tint keep their recipe colour.
    */
   tint?: 'faction'
+  /**
+   * Optional seed-variation flag (#100, mirrors the #104 resource
+   * variants): marks a part whose position may jitter with the
+   * per-instance seed so rows of the same building don't read as
+   * clones. buildingParts(type, seed) applies the jitter; seed 0 (the
+   * canonical recipe the unit tests measure) never moves anything.
+   */
+  varies?: boolean
 }
 
 // Shared wood palette — the body colour stays the familiar
@@ -72,9 +81,10 @@ const LANTERN = '#E8A33D'
 
 /**
  * Silhouette recipe per building type. Simple types use 2–4
- * primitives (the #23 mesh-count guard); #93/#95/#96/#97/#98/#99 turn
- * the towncenter, the bow caserne, the mine fortress, the watchtower,
- * the fortress and the mill into detailed recipes. Heights span ~1.1 (barracks apex)
+ * primitives (the #23 mesh-count guard); #93/#95/#96/#97/#98/#99/#100
+ * turn the towncenter, the bow caserne, the mine fortress, the
+ * watchtower, the fortress, the mill and the house into detailed
+ * recipes. Heights span ~1.1 (barracks apex)
  * to ~3.5 (town centre pole; the watchtower lamp/cap tops out at
  * ~3.4) so tall vs. low is readable from the default camera.
  *
@@ -365,17 +375,89 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     // palette stays alive on the mill (plinth #24 untouched).
     { geometry: 'box', args: [0.05, 0.3, 0.22], position: [0.665, 0.95, 0], color: FLAG, tint: 'faction' },
   ],
-  // House (#69): low body + pyramid roof + front door — the pop
-  // building. Deliberately short and wide so it reads as a
-  // dwelling, never as a tower.
+  // House (#100): the most common building on the map — the old
+  // recipe was a plain block + pyramid roof + bare door slab. The
+  // detailed recipe rebuilds it as a proper dwelling: a gable roof
+  // with ridge beam (#100 identifier — the #93 towncenter pattern
+  // scaled down), a stone chimney poking through the +z slope, a
+  // front door and two lit windows flanking it, all detail parts
+  // proud of the wall so they render (#94 lesson). The chimney is
+  // the only seed-varied part (#104 pattern): it slides along the
+  // roof so rows of houses stop reading as clones. Deliberately
+  // short and wide so it reads as a dwelling, never as a tower.
+  // Rotated roof slabs respect the conservative test bound
+  // (|z| 0.27 + max-extent 0.6 = 0.87 ≤ 0.9); the gameplay
+  // footprint, faction plinth (#24), HP-bar anchor and the
+  // buildingParts() signature are untouched.
   house: [
-    { geometry: 'box', args: [1.1, 0.8, 1.1], position: [0, 0.4, 0], color: WOOD },
-    { geometry: 'cone', args: [0.8, 0.55, 4], position: [0, 1.07, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
-    { geometry: 'box', args: [0.3, 0.44, 0.08], position: [0, 0.22, 0.56], color: GATE },
+    // Body: low, wide dwelling block.
+    { geometry: 'box', args: [1.1, 0.6, 1.0], position: [0, 0.3, 0], color: WOOD },
+    // Gable roof: two slabs leaning against a ridge along x; the eaves
+    // (z ±0.56) overhang the walls (z ±0.5) so the roof reads from above.
+    { geometry: 'box', args: [1.2, 0.08, 0.879], position: [0, 0.93, 0.27], rotation: [0.85, 0, 0], color: WOOD_DARK },
+    { geometry: 'box', args: [1.2, 0.08, 0.879], position: [0, 0.93, -0.27], rotation: [-0.85, 0, 0], color: WOOD_DARK },
+    // Ridge beam capping the two slope tops.
+    { geometry: 'box', args: [1.24, 0.1, 0.2], position: [0, 1.3, 0], color: WOOD_DARK },
+    // Chimney (#100 identifier): stone stack through the +z slope, right
+    // of the ridge. The only `varies` part — it slides along the roof
+    // (seed jitter) so neighbouring houses don't clone. Embedded in the
+    // slope at every seed (bottom stays under the roof surface).
+    { geometry: 'box', args: [0.18, 0.65, 0.18], position: [0.38, 1.1, 0.25], color: STONE_WARM, varies: true },
+    // Front door on the +z face: dark slab, proud of the wall.
+    { geometry: 'box', args: [0.34, 0.46, 0.12], position: [0, 0.23, 0.54], color: GATE },
+    // Two lit windows flanking the door: dark frame + amber pane, both
+    // proud of the wall so they render (flush parts never render, #94).
+    { geometry: 'box', args: [0.3, 0.3, 0.08], position: [0.38, 0.42, 0.53], color: WOOD_DARK },
+    { geometry: 'box', args: [0.2, 0.2, 0.1], position: [0.38, 0.42, 0.57], color: LANTERN },
+    { geometry: 'box', args: [0.3, 0.3, 0.08], position: [-0.38, 0.42, 0.53], color: WOOD_DARK },
+    { geometry: 'box', args: [0.2, 0.2, 0.1], position: [-0.38, 0.42, 0.57], color: LANTERN },
+    // Faction awning (#93 tint pattern) above the door: the faction
+    // palette stays alive on the house (plinth #24 untouched).
+    { geometry: 'box', args: [0.44, 0.1, 0.14], position: [0, 0.52, 0.56], color: FLAG, tint: 'faction' },
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95, mine_fortress #96, watchtower #97, fortress #98 and mill #99 are the detailed recipes). */
-export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
-  return SILHOUETTES[type]
+/**
+ * Per-instance seed for a building at world position (x, z) — the #104
+ * resource-variant pattern applied to buildings. Deterministic from the
+ * cell, so a given house always renders the same while two neighbouring
+ * houses get different seeds (rows stop reading as clones). Mirrors
+ * instanceSeed() in ResourceVisuals.
+ */
+export function buildingSeed(x: number, z: number): number {
+  return (Math.round(x * 1000) * 73819 + Math.round(z * 1000) * 19349 + 100) >>> 0
+}
+
+/**
+ * Lateral jitter cap for seed-varied building parts (#100). Only the
+ * house chimney is flagged `varies`; it slides along the roof by up to
+ * this much in x and z. Kept small so the chimney stays embedded in the
+ * roof slope and inside the footprint cap at every seed.
+ */
+export const BUILDING_VARIANT_JITTER = { lateral: 0.1 }
+
+/** Silhouette parts for a building type (2–4 primitives for the simple
+ *  types; towncenter #93, bow_caserne #95, mine_fortress #96, watchtower
+ *  #97, fortress #98, mill #99 and house #100 are the detailed recipes).
+ *  `seed` (default 0) returns the canonical recipe unchanged; a non-zero
+ *  seed jitters the parts flagged `varies` (#104 pattern) so rows of the
+ *  same building don't read as clones. The signature stays backwards
+ *  compatible — buildingParts(type) still works everywhere. */
+export function buildingParts(type: BuildingTypeValue, seed = 0): SilhouettePart[] {
+  const base = SILHOUETTES[type]
+  if (seed === 0) {
+    return base.map((p) => ({ ...p, position: [...p.position] as [number, number, number] }))
+  }
+  const rng = mulberry32(seed >>> 0)
+  return base.map((p) => {
+    if (!p.varies) {
+      return { ...p, position: [...p.position] as [number, number, number] }
+    }
+    const jx = (rng() - 0.5) * 2 * BUILDING_VARIANT_JITTER.lateral
+    const jz = (rng() - 0.5) * 2 * BUILDING_VARIANT_JITTER.lateral
+    return {
+      ...p,
+      position: [p.position[0] + jx, p.position[1], p.position[2] + jz] as [number, number, number],
+    }
+  })
 }
