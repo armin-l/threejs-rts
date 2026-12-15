@@ -9,9 +9,10 @@
 // archery-range recipe (target wall, bow rack, roof cupola),
 // #96 the mine fortress into the mining recipe (arched portal,
 // ore cart, smoke plume), #97 the watchtower into the watch recipe
-// (flared base, battlement platform, ladder, lantern) and #98 the
+// (flared base, battlement platform, ladder, lantern), #98 the
 // fortress into the castle recipe (wall ring, corner towers, gate
-// passage) — all covered below. No DOM/three needed.
+// passage) and #99 the mill into the mill recipe (sail assembly,
+// sack pile) — all covered below. No DOM/three needed.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -79,10 +80,10 @@ function signature(p: SilhouettePart): string {
   return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color, p.tint ?? null])
 }
 
-// #93/#95/#96/#97/#98: towncenter, bow_caserne, mine_fortress,
-// watchtower and fortress are detailed recipes; every other type
-// stays within the original 2–4 primitive cap.
-const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress']
+// #93/#95/#96/#97/#98/#99: towncenter, bow_caserne, mine_fortress,
+// watchtower, fortress and mill are detailed recipes; every other
+// type stays within the original 2–4 primitive cap.
+const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress', 'mill']
 const SIMPLE_TYPES: BuildingTypeValue[] = TYPES.filter((t) => !DETAILED_TYPES.includes(t))
 
 describe('building silhouettes (#23)', () => {
@@ -721,5 +722,123 @@ describe('fortress detail recipe (#98)', () => {
     expect(topOf('fortress')).toBeLessThanOrEqual(1.8)
     expect(topOf('fortress')).toBeLessThan(topOf('mine_fortress'))
     expect(topOf('fortress')).toBeLessThan(topOf('watchtower'))
+  })
+})
+
+// ------------------------------------------------------------
+// Mill detail recipe (#99): the familiar round silo body and cone
+// roof stay, and the two issue identifiers land: a windmill sail
+// assembly (Flügelwerk — axle, hub cap, four + cross sails) on the
+// +z Stirnseite and a grain-sack pile (Sakkostapel) at the foot on
+// the plinth top, plus an entrance door and a faction banner. The
+// footprint contract and the mid tier of the #23 height spread stay
+// intact. Sail rotation is deliberately static (render-only
+// animation is out of scope for the pure-data recipe schema).
+// ------------------------------------------------------------
+describe('mill detail recipe (#99)', () => {
+  const parts = buildingParts('mill')
+  const by = (pred: (p: SilhouettePart) => boolean) => parts.filter(pred)
+  const SILO_BODY = '#C19A6B'
+  const SAIL = '#5C3317' // WOOD_DARK
+  const SACK = '#9C7B4F'
+  const HUB_Y = 1.5 // axle/sail hub height
+  const SAIL_Z = 0.7 // sail plane, proud of the round body face (~0.62)
+
+  it('stays within the detailed-recipe mesh budget', () => {
+    expect(parts.length).toBeGreaterThanOrEqual(12)
+    expect(parts.length).toBeLessThanOrEqual(14)
+  })
+
+  it('keeps the familiar #23 silo body and cone roof', () => {
+    const body = parts.find((p) => p.geometry === 'cylinder' && p.color === SILO_BODY)
+    expect(body).toBeDefined()
+    expect(body!.args.slice(0, 3)).toEqual([0.62, 0.68, 1.6])
+    expect(body!.position).toEqual([0, 0.8, 0])
+    const roof = parts.find((p) => p.geometry === 'cone' && p.color === '#8B4513')
+    expect(roof).toBeDefined()
+    expect(roof!.position).toEqual([0, 1.9, 0])
+    expect(roof!.position[1] + (roof!.args[1] as number) / 2).toBeCloseTo(2.2, 6)
+  })
+
+  it('has a windmill sail assembly (Flügelwerk) on the +z face', () => {
+    // Axle: stubby cylinder pointing out of the +z face at hub height.
+    const axle = by(
+      (p) => p.geometry === 'cylinder' && p.color === SAIL && isRotated(p) && p.position[2] > 0.5 && p.position[2] < 0.75,
+    )
+    expect(axle, 'axle').toHaveLength(1)
+    expect(axle[0].position[1]).toBeCloseTo(HUB_Y, 6)
+    // Hub cap: disc in FRONT of the sail plane, holding the roots.
+    const cap = by((p) => p.geometry === 'cylinder' && p.color === SAIL && isRotated(p) && p.position[2] > 0.75)
+    expect(cap, 'hub cap').toHaveLength(1)
+    expect(cap[0].position[1]).toBeCloseTo(HUB_Y, 6)
+    expect(cap[0].position[2]).toBeGreaterThan(SAIL_Z + 0.05)
+    // Sails: four chunky unrotated blades, coplanar, proud of the wall.
+    const sails = by((p) => p.geometry === 'box' && p.color === SAIL)
+    expect(sails, 'sails').toHaveLength(4)
+    for (const s of sails) {
+      expect(s.rotation, 'unrotated — keeps the #23 extent bound honest').toBeUndefined()
+      expect(s.position[2]).toBeCloseTo(SAIL_Z, 6)
+      expect(s.position[2] - (s.args[2] as number) / 2).toBeGreaterThan(0.62) // proud of the body face
+      const long = Math.max(s.args[0] as number, s.args[1] as number)
+      expect(long).toBeGreaterThanOrEqual(0.8) // survives the ~6 px/unit mask
+      expect(Math.min(s.args[0] as number, s.args[1] as number)).toBeLessThanOrEqual(0.2) // chunky blade
+    }
+    // + cross: two vertical + two horizontal, symmetric about the hub.
+    const vertical = sails.filter((s) => (s.args[1] as number) > (s.args[0] as number))
+    const horizontal = sails.filter((s) => (s.args[0] as number) > (s.args[1] as number))
+    expect(vertical, 'vertical sails').toHaveLength(2)
+    expect(horizontal, 'horizontal sails').toHaveLength(2)
+    expect(vertical[0].position[0]).toBeCloseTo(0, 6)
+    expect(vertical[0].position[1] + vertical[1].position[1]).toBeCloseTo(2 * HUB_Y, 6)
+    expect(horizontal[0].position[1]).toBeCloseTo(HUB_Y, 6)
+    expect(horizontal[0].position[0] + horizontal[1].position[0]).toBeCloseTo(0, 6)
+  })
+
+  it('has a grain-sack pile (Sakkostapel) at the foot', () => {
+    const sacks = by((p) => p.geometry === 'box' && p.color === SACK)
+    expect(sacks, 'sacks').toHaveLength(3)
+    const bottom = sacks.filter((s) => s.position[1] < 0.3)
+    const top = sacks.filter((s) => s.position[1] >= 0.3)
+    expect(bottom, 'bottom layer').toHaveLength(2)
+    expect(top, 'capping sack').toHaveLength(1)
+    for (const s of bottom) {
+      // Resting on the plinth top (#96 cart lesson), front-right of the door.
+      expect(s.position[1] - (s.args[1] as number) / 2).toBeCloseTo(0.11, 6)
+      expect(s.position[0]).toBeGreaterThan(0)
+      expect(s.position[2]).toBeGreaterThan(0.4)
+    }
+    // The capping sack straddles both bottom sacks.
+    for (const b of bottom) {
+      expect(Math.abs(top[0].position[0] - b.position[0])).toBeLessThan(0.2)
+    }
+    expect(top[0].position[1] - (top[0].args[1] as number) / 2).toBeCloseTo(0.33, 6)
+  })
+
+  it('has an entrance door proud of the +z face', () => {
+    const door = by((p) => p.geometry === 'box' && p.color === '#3E2723')
+    expect(door, 'door').toHaveLength(1)
+    expect(door[0].position[0]).toBeLessThan(0) // left of the sail column
+    expect(door[0].position[2]).toBeGreaterThan(0.5)
+    const front = door[0].position[2] + (door[0].args[2] as number) / 2
+    expect(front).toBeGreaterThan(0.68) // proud of the round body face
+    expect(door[0].position[1] - (door[0].args[1] as number) / 2).toBeCloseTo(0.11, 6) // on the plinth top
+  })
+
+  it('keeps the faction palette alive (banner with tint)', () => {
+    const banner = by((p) => p.tint === 'faction')
+    expect(banner, 'faction banner').toHaveLength(1)
+    expect(banner[0].position[0]).toBeGreaterThan(0.6) // +x flank
+    expect(banner[0].args[0] as number).toBeLessThanOrEqual(0.06) // thin cloth slab
+  })
+
+  it('keeps the mid tier of the #23 spread', () => {
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    // Mid tier: above the bow caserne cupola, under mine fortress and
+    // watchtower — the sails raise the read, not a tower height.
+    expect(topOf('mill')).toBeGreaterThan(topOf('bow_caserne'))
+    expect(topOf('mill')).toBeLessThanOrEqual(2.6)
+    expect(topOf('mill')).toBeLessThan(topOf('mine_fortress'))
+    expect(topOf('mill')).toBeLessThan(topOf('watchtower'))
   })
 })

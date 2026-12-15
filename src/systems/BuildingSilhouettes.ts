@@ -3,8 +3,9 @@
 // Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. Simple types use 2–4 parts;
-// #93/#95/#96/#97/#98 give the towncenter, the bow caserne, the mine
-// fortress, the watchtower and the fortress detailed recipes. No
+// #93/#95/#96/#97/#98/#99 give the towncenter, the bow caserne, the
+// mine fortress, the watchtower, the fortress and the mill detailed
+// recipes. No
 // three.js imports here — BuildingEntity maps the parts onto
 // meshes, which keeps the definitions unit-testable without a
 // DOM/WebGL context.
@@ -52,6 +53,10 @@ const STONE_WARM = '#A1887F'
 const STONE_WARM_DARK = '#8D776E'
 const CRATE = '#7A5230'
 const SILO = '#C19A6B'
+/** Grain-sack burlap (#99) — darker than the SILO body so the
+ *  Sakkostapel reads against the round mill wall. Warm (inside the
+ *  e2e warm-pixel mask), like every load-carrying building tone. */
+const SACK = '#9C7B4F'
 /** Faction-flag fallback (#93) — dark red, clearly distinct from wood. */
 const FLAG = '#A93226'
 /** Smoke tones (#96) — cool greys with equal RGB channels, deliberately
@@ -67,9 +72,9 @@ const LANTERN = '#E8A33D'
 
 /**
  * Silhouette recipe per building type. Simple types use 2–4
- * primitives (the #23 mesh-count guard); #93/#95/#96/#97/#98 turn the
- * towncenter, the bow caserne, the mine fortress, the watchtower and
- * the fortress into detailed recipes. Heights span ~1.1 (barracks apex)
+ * primitives (the #23 mesh-count guard); #93/#95/#96/#97/#98/#99 turn
+ * the towncenter, the bow caserne, the mine fortress, the watchtower,
+ * the fortress and the mill into detailed recipes. Heights span ~1.1 (barracks apex)
  * to ~3.5 (town centre pole; the watchtower lamp/cap tops out at
  * ~3.4) so tall vs. low is readable from the default camera.
  *
@@ -302,11 +307,63 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     { geometry: 'box', args: [0.2, 0.18, 0.24], position: [-0.625, 0.79, 0.15], color: STONE_WARM_DARK },
     { geometry: 'box', args: [0.24, 0.18, 0.2], position: [-0.55, 0.79, 0.625], color: STONE_WARM_DARK },
   ],
-  // Mill: round silo + cone roof. Both chunky so the round
-  // silhouette reads at a glance (and in the pixel mask).
+  // Mill (#99): the old two-part recipe (round silo + cone roof) had
+  // no mill character at all — both issue identifiers were missing. The
+  // detailed recipe keeps the familiar round silo mass and the cone
+  // roof, then adds them: a windmill sail assembly (Flügelwerk) on the
+  // +z Stirnseite — an axle with a hub cap carrying four chunky sails
+  // in a + cross (Kreuzform) — and a grain-sack pile (Sakkostapel) at
+  // the foot on the plinth top. Plus a dark entrance door on the +z
+  // face and a faction banner on the +x flank (the #93 tint pattern —
+  // the faction palette stays alive). Sail rotation is deliberately NOT
+  // animated: the recipe schema is pure static data (no per-part
+  // animation channel; BuildingEntity maps parts onto static meshes)
+  // and the e2e pixel mask relies on a paused deterministic scene — a
+  // render animation would need a schema/renderer change beyond this
+  // additive recipe task. The + cross (instead of the classic X) is
+  // forced by the #23 conservative bound: rotated parts are capped at
+  // max-extent/2 on EVERY axis, so at the Stirnseite (z ≈ 0.7) only
+  // sails ≤ 0.4 u would fit — below the ~0.4 u sizing rule. Unrotated
+  // + sails keep the full 0.85 u length within |extent| ≤ 0.9 and read
+  // at ~6 px/unit. Body, roof, footprint (1.5×1.5), faction plinth
+  // (#24), HP-bar anchor and the buildingParts() signature untouched.
   mill: [
+    // Body: the familiar #23 round silo mass — unchanged.
     { geometry: 'cylinder', args: [0.62, 0.68, 1.6, 10], position: [0, 0.8, 0], color: SILO },
+    // Cone roof: the familiar #23 cap, apex y 2.2 — unchanged.
     { geometry: 'cone', args: [0.78, 0.6, 10], position: [0, 1.9, 0], color: WOOD },
+    // Axle (Flügelwelle): a stubby cylinder pointing out of the +z face
+    // at hub height (y 1.5; the body face sits at z ≈ 0.62 there) — the
+    // sails hang on it, proud of the wall (the #94 lesson: flush parts
+    // never render). Rotation [π/2,0,0] puts the cylinder axis along z.
+    { geometry: 'cylinder', args: [0.09, 0.09, 0.18, 8], position: [0, 1.5, 0.68], rotation: [Math.PI / 2, 0, 0], color: WOOD_DARK },
+    // Hub cap: a disc closing the axle IN FRONT of the sail plane — it
+    // holds the four sail roots together and reads from the front.
+    { geometry: 'cylinder', args: [0.12, 0.12, 0.06, 8], position: [0, 1.5, 0.8], rotation: [Math.PI / 2, 0, 0], color: WOOD_DARK },
+    // Sails (Flügel, #99 identifier): four chunky dark-wood blades in a
+    // + cross around the hub — two vertical + two horizontal, all
+    // coplanar at z 0.70 (proud of the body face ≈ 0.62), 0.85 u long
+    // so they survive the ~6 px/unit warm-pixel mask.
+    { geometry: 'box', args: [0.18, 0.85, 0.05], position: [0, 1.925, 0.7], color: WOOD_DARK },
+    { geometry: 'box', args: [0.18, 0.85, 0.05], position: [0, 1.075, 0.7], color: WOOD_DARK },
+    { geometry: 'box', args: [0.85, 0.18, 0.05], position: [-0.44, 1.5, 0.7], color: WOOD_DARK },
+    { geometry: 'box', args: [0.85, 0.18, 0.05], position: [0.44, 1.5, 0.7], color: WOOD_DARK },
+    // Entrance door on the +z face, left of the sail column: dark slab
+    // resting on the plinth top (y 0.11), protruding ≈ 0.08 past the
+    // round body face at its x position — a ground-level read.
+    { geometry: 'box', args: [0.4, 0.5, 0.12], position: [-0.25, 0.36, 0.64], color: GATE },
+    // Sakkostapel (#99 identifier): three grain sacks heaped at the
+    // foot, front-right of the door, resting on the plinth top (y 0.11
+    // — the #96 cart lesson). Two bottom sacks + one capping sack
+    // straddling them; the bottom sacks lean against the round wall
+    // (inner faces embed slightly, outer faces stay clear).
+    { geometry: 'box', args: [0.34, 0.22, 0.26], position: [0.42, 0.22, 0.62], color: SACK },
+    { geometry: 'box', args: [0.34, 0.22, 0.26], position: [0.16, 0.22, 0.66], color: SACK },
+    { geometry: 'box', args: [0.3, 0.2, 0.24], position: [0.29, 0.43, 0.64], color: SACK },
+    // Faction banner (#93 tint pattern) on the +x flank: thin cloth
+    // slab protruding ≈ 0.045 past the body face — the faction
+    // palette stays alive on the mill (plinth #24 untouched).
+    { geometry: 'box', args: [0.05, 0.3, 0.22], position: [0.665, 0.95, 0], color: FLAG, tint: 'faction' },
   ],
   // House (#69): low body + pyramid roof + front door — the pop
   // building. Deliberately short and wide so it reads as a
@@ -318,7 +375,7 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95, mine_fortress #96, watchtower #97 and fortress #98 are the detailed recipes). */
+/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95, mine_fortress #96, watchtower #97, fortress #98 and mill #99 are the detailed recipes). */
 export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
   return SILHOUETTES[type]
 }
