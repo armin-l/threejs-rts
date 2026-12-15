@@ -37,6 +37,7 @@ const PLAN_BUDGET_MS = 25
 /** Layer table mirroring src/components/TerrainDecor.tsx (one mesh per material). */
 const LAYERS: { kind: DecorKind; baseY: number; flatTop: boolean; colors?: readonly string[] }[] = [
   { kind: 'relief', baseY: 0.5, flatTop: true },
+  { kind: 'foothill', baseY: 0.5, flatTop: true }, // #101: like relief, one mesh
   { kind: 'rock', baseY: 0.25, flatTop: false },
   { kind: 'tuft', baseY: 0.3, flatTop: true },
   { kind: 'bush', baseY: 0.2, flatTop: false },
@@ -111,7 +112,7 @@ describe('Terrain deco instancing benchmark (#103, DEC-008)', () => {
     expect(groups.length).toBe(countDrawCalls(plan))
     expect(groups.length).toBeLessThanOrEqual(DECOR_BUDGET.maxDrawCalls)
     const instances = groups.reduce((s, g) => s + g.items.length, 0)
-    expect(instances).toBe(decorTotal(plan) + plan.relief.length)
+    expect(instances).toBe(decorTotal(plan) + plan.relief.length + plan.foothills.length)
     expect(instances).toBeGreaterThan(1000)
 
     // JIT warm-up

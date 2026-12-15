@@ -14,10 +14,16 @@
 // cap check, so hitting a density cap truncates a kind without moving its
 // neighbours. Density caps keep the instanced meshes inside the DEC-008
 // performance budget (1 draw call per material, capped capacity).
+//
+// #101 — mountain foothills: grass cells that touch a mountain get a low
+// transition slab (foothill) instead of decoration, so the range ends in a
+// stepped ramp (plain → foothill → relief) instead of a full-height cliff.
+// Foothills are terrain-like (bounded by the grid, like relief, DEC-019):
+// they never count against the deco budget and never stack on deco.
 // ============================================================
 import { mulberry32, type TerrainGenerator } from './TerrainGenerator'
 
-export type DecorKind = 'tuft' | 'rock' | 'relief' | 'bush' | 'flower' | 'stump' | 'fallenTree'
+export type DecorKind = 'tuft' | 'rock' | 'relief' | 'foothill' | 'bush' | 'flower' | 'stump' | 'fallenTree'
 
 export interface DecorItem {
   row: number
@@ -35,6 +41,8 @@ export interface DecorPlan {
   tufts: DecorItem[]
   rocks: DecorItem[]
   relief: DecorItem[]
+  /** #101: low transition slabs on grass cells touching a mountain. */
+  foothills: DecorItem[]
   bushes: DecorItem[]
   flowers: DecorItem[]
   stumps: DecorItem[]
@@ -49,6 +57,7 @@ export const DECOR_GROUPS: Record<DecorKind, number> = {
   tuft: 1,
   rock: 1,
   relief: 1,
+  foothill: 1, // #101: one mesh, like relief
   bush: 3, // three seeded silhouettes
   flower: 1, // single mesh, per-instance palette colour
   stump: 1,
@@ -62,6 +71,10 @@ export const DECOR_BUDGET = {
   maxRocks: 250,
   reliefMin: 0.30,
   reliefMax: 0.45,
+  // #101 — foothill slabs stay clearly below the full relief range, so the
+  // mountain edge reads as a stepped transition instead of a cliff.
+  foothillMin: 0.10,
+  foothillMax: 0.20,
   // #103 — grass-biome deco; the mountain biome keeps rocks + relief only.
   bushDensity: 0.035,
   flowerDensity: 0.06,
@@ -116,6 +129,7 @@ export function planByKind(plan: DecorPlan): DecorPlanByKind {
     tuft: plan.tufts,
     rock: plan.rocks,
     relief: plan.relief,
+    foothill: plan.foothills,
     bush: plan.bushes,
     flower: plan.flowers,
     stump: plan.stumps,
@@ -123,11 +137,11 @@ export function planByKind(plan: DecorPlan): DecorPlanByKind {
   }
 }
 
-/** Deco instances the plan emits, relief excluded — the maxDecoTotal budget view. */
+/** Deco instances the plan emits, relief + foothills excluded — the maxDecoTotal budget view. */
 export function decorTotal(plan: DecorPlan): number {
   const buckets = planByKind(plan)
   return (Object.keys(buckets) as DecorKind[])
-    .filter((kind) => kind !== 'relief')
+    .filter((kind) => kind !== 'relief' && kind !== 'foothill')
     .reduce((sum, kind) => sum + buckets[kind].length, 0)
 }
 
@@ -157,6 +171,7 @@ export const DEFAULT_CAPS: Record<DecorKind, number> = {
   tuft: DECOR_BUDGET.maxTufts,
   rock: DECOR_BUDGET.maxRocks,
   relief: Infinity,
+  foothill: Infinity, // #101: terrain-like like relief — bounded by the grid, not by a cap
   bush: DECOR_BUDGET.maxBushes,
   flower: DECOR_BUDGET.maxFlowers,
   stump: DECOR_BUDGET.maxStumps,
@@ -170,12 +185,32 @@ export function planDecor(terrain: TerrainGenerator, caps: Record<DecorKind, num
     tufts: [],
     rocks: [],
     relief: [],
+    foothills: [],
     bushes: [],
     flowers: [],
     stumps: [],
     fallenTrees: [],
   }
   const buckets = planByKind(plan)
+
+  // #101: mountain-adjacency mask in one pass — every mountain cell marks its
+  // 8 neighbours, so the main loop reads a flat byte instead of probing cells
+  // per grass tile (keeps the planner inside its benchmark budget).
+  const g = terrain.gridSize
+  const nearMountain = new Uint8Array(g * g)
+  for (let r = 0; r < g; r++) {
+    for (let c = 0; c < g; c++) {
+      if (cells[r][c].type !== 'mountain') continue
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue
+          const rr = r + dr
+          const cc = c + dc
+          if (rr >= 0 && rr < g && cc >= 0 && cc < g) nearMountain[rr * g + cc] = 1
+        }
+      }
+    }
+  }
 
   // #103 review: maxDecoTotal is a hard stop, not a declared number. The per-kind
   // caps together allow more than the total budget, so the global budget has to
@@ -204,6 +239,14 @@ export function planDecor(terrain: TerrainGenerator, caps: Record<DecorKind, num
     for (let c = 0; c < terrain.gridSize; c++) {
       const t = cells[r][c].type
       if (t === 'grass') {
+        // #101: a grass cell touching a mountain gets a low foothill slab
+        // instead of decoration — the stepped ramp replaces the cliff edge,
+        // and the slab top stays clear so no deco instance sinks into it.
+        if (nearMountain[r * g + c]) {
+          const h = DECOR_BUDGET.foothillMin + rng() * (DECOR_BUDGET.foothillMax - DECOR_BUDGET.foothillMin)
+          plan.foothills.push({ row: r, col: c, heading: rng() * Math.PI * 2, scale: h, tilt: 0, variant: 0 })
+          continue
+        }
         // At most one decoration per cell — one seeded pick over the biome rules.
         const roll = rng()
         if (roll < GRASS_TOTAL) {

@@ -32,6 +32,7 @@ const CAPS: Record<DecorKind, number> = {
   tuft: DECOR_BUDGET.maxTufts,
   rock: DECOR_BUDGET.maxRocks,
   relief: Infinity, // bounded by the grid, not by a density cap (DEC-019)
+  foothill: Infinity, // #101: terrain-like like relief — bounded by the grid
   bush: DECOR_BUDGET.maxBushes,
   flower: DECOR_BUDGET.maxFlowers,
   stump: DECOR_BUDGET.maxStumps,
