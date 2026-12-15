@@ -8,9 +8,10 @@
 // faction flag, arched entrance), #95 the bow caserne into the
 // archery-range recipe (target wall, bow rack, roof cupola),
 // #96 the mine fortress into the mining recipe (arched portal,
-// ore cart, smoke plume) and #97 the watchtower into the watch
-// recipe (flared base, battlement platform, ladder, lantern) —
-// all covered below. No DOM/three needed.
+// ore cart, smoke plume), #97 the watchtower into the watch recipe
+// (flared base, battlement platform, ladder, lantern) and #98 the
+// fortress into the castle recipe (wall ring, corner towers, gate
+// passage) — all covered below. No DOM/three needed.
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
@@ -78,10 +79,10 @@ function signature(p: SilhouettePart): string {
   return JSON.stringify([p.geometry, p.args, p.position, p.rotation ?? null, p.color, p.tint ?? null])
 }
 
-// #93/#95/#96/#97: towncenter, bow_caserne, mine_fortress and
-// watchtower are detailed recipes; every other type stays within
-// the original 2–4 primitive cap.
-const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower']
+// #93/#95/#96/#97/#98: towncenter, bow_caserne, mine_fortress,
+// watchtower and fortress are detailed recipes; every other type
+// stays within the original 2–4 primitive cap.
+const DETAILED_TYPES: BuildingTypeValue[] = ['towncenter', 'bow_caserne', 'mine_fortress', 'watchtower', 'fortress']
 const SIMPLE_TYPES: BuildingTypeValue[] = TYPES.filter((t) => !DETAILED_TYPES.includes(t))
 
 describe('building silhouettes (#23)', () => {
@@ -600,5 +601,125 @@ describe('watchtower detail recipe (#97)', () => {
     const topY = topOf('watchtower')
     const apex = parts.find((p) => Math.abs(p.position[1] + halfExtentY(p) - topY) < 1e-9)
     expect(isWarm(apex!), 'warm apex').toBe(true)
+  })
+})
+
+// #98: the fortress was a solid stone block + parapet slab + two bare
+// corner cylinders — barely distinct from the watchtower and without
+// any castle character. The detailed recipe rebuilds it as a fortress:
+// an encircling wall ring (Mauerkranz) with merlons (Zinnen), two
+// chunky tapered corner towers (Ecktürme) with cone caps, and a gate
+// passage (Tordurchgang) on the +z face — arch over a recessed gate
+// door. The open courtyard lets the faction plinth (#24) show through;
+// the conservative top stays in the low tier of the #23 spread while
+// the full 1.5×1.5 stone footprint reads massive.
+describe('fortress detail recipe (#98)', () => {
+  const parts = buildingParts('fortress')
+  const by = (pred: (p: SilhouettePart) => boolean) => parts.filter(pred)
+  const WALL_H = 0.7
+  const WALL_T = 0.25
+
+  it('stays within a sane mesh budget for a detailed recipe', () => {
+    expect(parts.length).toBeGreaterThanOrEqual(15)
+    expect(parts.length).toBeLessThanOrEqual(18)
+  })
+
+  it('has an encircling wall ring (Mauerkranz) on the footprint edge', () => {
+    const walls = by(
+      (p) => p.geometry === 'box' && p.color === '#A1887F' && (p.args[1] as number) === WALL_H && Math.min(p.args[0] as number, p.args[2] as number) === WALL_T,
+    )
+    expect(walls, 'wall segments').toHaveLength(5)
+    // North wall spans the full 1.5 width at the back, standing on the ground.
+    const north = walls.find((p) => p.position[2] < -0.5 && (p.args[0] as number) === 1.5)
+    expect(north, 'north wall').toBeDefined()
+    expect(north!.position[1] - WALL_H / 2).toBeCloseTo(0, 6)
+    // Side walls close the ring, mirrored on ±x.
+    const sides = walls.filter((p) => Math.abs(p.position[0]) > 0.5 && Math.abs(p.position[2]) < 0.5)
+    expect(sides, 'side walls').toHaveLength(2)
+    expect(sides[0].position[0] + sides[1].position[0]).toBeCloseTo(0, 6)
+    // South face is split into two stubs with the gate gap in the middle.
+    const south = walls.filter((p) => p.position[2] > 0.5)
+    expect(south, 'south stubs').toHaveLength(2)
+    const left = south.find((p) => p.position[0] < 0)!
+    const right = south.find((p) => p.position[0] > 0)!
+    const gap = right.position[0] - (right.args[0] as number) / 2 - (left.position[0] + (left.args[0] as number) / 2)
+    expect(gap).toBeCloseTo(0.66, 6) // the Tordurchgang opening
+    expect(gap).toBeGreaterThan(0.4) // chunky enough to read at ~6 px/unit
+  })
+
+  it('has two chunky corner towers (Ecktürme) with cone caps', () => {
+    const towers = by(
+      (p) => p.geometry === 'cylinder' && (p.args[2] as number) >= 1.2 && (p.args[1] as number) > (p.args[0] as number),
+    )
+    expect(towers, 'corner towers').toHaveLength(2)
+    for (const t of towers) {
+      // Diagonal corners (NW/SE), tapered, standing on the ground.
+      expect(Math.abs(t.position[0])).toBeCloseTo(0.5, 6)
+      expect(Math.abs(t.position[2])).toBeCloseTo(0.5, 6)
+      expect(t.position[0] * t.position[2]).toBeGreaterThan(0)
+      expect(t.position[1] - (t.args[2] as number) / 2).toBeCloseTo(0, 6)
+    }
+    // Cone caps rest exactly on the tower tops, overhanging the taper.
+    const caps = by((p) => p.geometry === 'cone' && p.color === '#A1887F')
+    expect(caps, 'tower caps').toHaveLength(2)
+    for (const c of caps) {
+      const tower = towers.find(
+        (t) => Math.abs(t.position[0] - c.position[0]) < 1e-9 && Math.abs(t.position[2] - c.position[2]) < 1e-9,
+      )
+      expect(tower, 'cap sits on a tower').toBeDefined()
+      expect(c.position[1] - (c.args[1] as number) / 2).toBeCloseTo(
+        tower!.position[1] + (tower!.args[2] as number) / 2, 6,
+      )
+      expect(c.args[0] as number).toBeGreaterThan(tower!.args[0] as number)
+    }
+  })
+
+  it('has a gate passage (Tordurchgang) with arch and recessed door', () => {
+    // Arch: half-cylinder over the gate gap, springing from the wall top.
+    const arch = by((p) => p.geometry === 'cylinder' && p.args[7] === Math.PI)
+    expect(arch, 'gate arch').toHaveLength(1)
+    expect(arch[0].args[6]).toBeCloseTo(Math.PI / 2, 6) // thetaStart — half disc bulges up
+    expect(arch[0].rotation![0]).toBeCloseTo(Math.PI / 2, 6)
+    expect(arch[0].position[2]).toBeGreaterThan(0.5) // +z face
+    expect(arch[0].position[1]).toBeCloseTo(WALL_H, 6) // springs from the wall top
+    // The arch radius covers the gate opening and embeds into the stubs.
+    expect(arch[0].args[0] as number).toBeGreaterThan(0.33)
+    // Gate door: dark slab filling the passage, recessed behind the wall face.
+    const door = by((p) => p.geometry === 'box' && p.color === '#3E2723')
+    expect(door, 'gate door').toHaveLength(1)
+    expect(door[0].args[0] as number).toBeCloseTo(0.66, 6) // spans the opening
+    const doorFront = door[0].position[2] + (door[0].args[2] as number) / 2
+    expect(doorFront).toBeLessThan(0.75) // recessed into the passage
+    expect(doorFront).toBeGreaterThan(0.5) // inside the wall band, visible through the gap
+    expect(door[0].position[1] - (door[0].args[1] as number) / 2).toBeCloseTo(0, 6)
+  })
+
+  it('rings the wall top with merlons (Zinnen), clear of towers and gate', () => {
+    const merlons = by(
+      (p) => p.geometry === 'box' && p.color === '#8D776E' && Math.abs(p.position[1] - (p.args[1] as number) / 2 - WALL_H) < 1e-6,
+    )
+    expect(merlons.length).toBeGreaterThanOrEqual(4)
+    const towers = by((p) => p.geometry === 'cylinder' && (p.args[2] as number) >= 1.2)
+    for (const m of merlons) {
+      // No merlon buried inside a tower drum.
+      for (const t of towers) {
+        expect(Math.hypot(m.position[0] - t.position[0], m.position[2] - t.position[2])).toBeGreaterThan(0.34)
+      }
+      // South face: only the west stub carries a merlon (the gate
+      // passage owns the middle of the +z face).
+      if (m.position[2] > 0.5) expect(m.position[0]).toBeLessThan(0)
+    }
+  })
+
+  it('keeps the massive low tier of the #23 spread', () => {
+    const topOf = (t: BuildingTypeValue) =>
+      Math.max(...buildingParts(t).map((p) => p.position[1] + halfExtentY(p)))
+    // Low tier: above the barracks roofline, under mine fortress and
+    // watchtower — the mass reads through the full 1.5×1.5 stone
+    // footprint, not through height.
+    expect(topOf('fortress')).toBeGreaterThan(topOf('barracks'))
+    expect(topOf('fortress')).toBeLessThanOrEqual(1.8)
+    expect(topOf('fortress')).toBeLessThan(topOf('mine_fortress'))
+    expect(topOf('fortress')).toBeLessThan(topOf('watchtower'))
   })
 })

@@ -3,8 +3,8 @@
 // Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. Simple types use 2–4 parts;
-// #93/#95/#96/#97 give the towncenter, the bow caserne, the mine
-// fortress and the watchtower detailed recipes. No
+// #93/#95/#96/#97/#98 give the towncenter, the bow caserne, the mine
+// fortress, the watchtower and the fortress detailed recipes. No
 // three.js imports here — BuildingEntity maps the parts onto
 // meshes, which keeps the definitions unit-testable without a
 // DOM/WebGL context.
@@ -67,9 +67,9 @@ const LANTERN = '#E8A33D'
 
 /**
  * Silhouette recipe per building type. Simple types use 2–4
- * primitives (the #23 mesh-count guard); #93/#95/#96/#97 turn the
- * towncenter, the bow caserne, the mine fortress and the watchtower
- * into detailed recipes. Heights span ~1.1 (barracks apex)
+ * primitives (the #23 mesh-count guard); #93/#95/#96/#97/#98 turn the
+ * towncenter, the bow caserne, the mine fortress, the watchtower and
+ * the fortress into detailed recipes. Heights span ~1.1 (barracks apex)
  * to ~3.5 (town centre pole; the watchtower lamp/cap tops out at
  * ~3.4) so tall vs. low is readable from the default camera.
  *
@@ -251,12 +251,56 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     { geometry: 'box', args: [0.2, 0.22, 0.2], position: [0.5, 3.15, 0.5], color: LANTERN },
     { geometry: 'cone', args: [0.16, 0.14, 4], position: [0.5, 3.33, 0.5], color: WOOD_DARK },
   ],
-  // Fortress: low broad stone wall + parapet slab + two corner towers.
+  // Fortress (#98): the old recipe was a solid stone block + parapet
+  // slab + two bare corner cylinders — barely distinct from the
+  // watchtower and without any castle character. The detailed recipe
+  // rebuilds it as a proper fortress: an encircling wall ring
+  // (umlaufender Mauerkranz) with merlons (Zinnen), two chunky tapered
+  // corner towers (Ecktürme) with cone caps on the NW/SE diagonal,
+  // and a gate passage (Tordurchgang) on the +z face — a half-cylinder
+  // arch springing from the wall top over a recessed dark gate door.
+  // The courtyard stays open so the faction plinth (#24) shows through
+  // — the faction colour path is untouched. Everything is stone-warm
+  // (inside the e2e warm-pixel mask); the conservative top (1.65) stays
+  // in the low tier under the mine fortress (2.59), while the full
+  // 1.5×1.5 footprint of thick stone reads massive next to the slim
+  // watchtower.
   fortress: [
-    { geometry: 'box', args: [1.5, 0.7, 1.5], position: [0, 0.35, 0], color: STONE_WARM },
-    { geometry: 'box', args: [1.5, 0.2, 1.5], position: [0, 0.8, 0], color: STONE_WARM_DARK },
-    { geometry: 'cylinder', args: [0.24, 0.24, 1.1, 8], position: [-0.53, 0.55, -0.53], color: STONE_WARM_DARK },
-    { geometry: 'cylinder', args: [0.24, 0.24, 1.1, 8], position: [0.53, 0.55, 0.53], color: STONE_WARM_DARK },
+    // Wall ring (Mauerkranz, #98 identifier): 0.7 u-high, 0.25 u-thick
+    // stone walls with the outer faces exactly on the 1.5×1.5
+    // footprint — the north wall spans the full width, the south face
+    // is split into two stubs leaving the gate gap in the middle.
+    { geometry: 'box', args: [1.5, 0.7, 0.25], position: [0, 0.35, -0.625], color: STONE_WARM },
+    { geometry: 'box', args: [0.25, 0.7, 1.0], position: [-0.625, 0.35, 0], color: STONE_WARM },
+    { geometry: 'box', args: [0.25, 0.7, 1.0], position: [0.625, 0.35, 0], color: STONE_WARM },
+    { geometry: 'box', args: [0.42, 0.7, 0.25], position: [-0.54, 0.35, 0.625], color: STONE_WARM },
+    { geometry: 'box', args: [0.42, 0.7, 0.25], position: [0.54, 0.35, 0.625], color: STONE_WARM },
+    // Gate passage (Tordurchgang, #98 identifier): a half-cylinder arch
+    // (the towncenter thetaStart π/2 + Rx(π/2) mapping — the half disc
+    // bulges UP) spanning the 0.66 u stub gap, springing from the wall
+    // top (y 0.7). Below it the dark gate door sits RECESSED inside the
+    // passage — the open gate carries the read, not a flush slab (#94
+    // lesson), and the recess keeps the door off the wall face line.
+    { geometry: 'cylinder', args: [0.36, 0.36, 0.24, 12, 1, false, Math.PI / 2, Math.PI], position: [0, 0.7, 0.635], rotation: [Math.PI / 2, 0, 0], color: STONE_WARM_DARK },
+    { geometry: 'box', args: [0.66, 0.66, 0.12], position: [0, 0.33, 0.6], color: GATE },
+    // Corner towers (Ecktürme, #98 identifier): chunky tapered stone
+    // drums on the NW/SE diagonal — the old bare cylinders re-cast as
+    // wider bastions (rBottom 0.34 against the old 0.24) with a cone
+    // cap each. They absorb the wall ends at their corners (corner
+    // forts), which keeps the ring closed.
+    { geometry: 'cylinder', args: [0.28, 0.34, 1.35, 10], position: [-0.5, 0.675, -0.5], color: STONE_WARM_DARK },
+    { geometry: 'cylinder', args: [0.28, 0.34, 1.35, 10], position: [0.5, 0.675, 0.5], color: STONE_WARM_DARK },
+    { geometry: 'cone', args: [0.36, 0.3, 10], position: [-0.5, 1.5, -0.5], color: STONE_WARM },
+    { geometry: 'cone', args: [0.36, 0.3, 10], position: [0.5, 1.5, 0.5], color: STONE_WARM },
+    // Merlons (Zinnen): dark-stone caps ringing the wall top, spaced
+    // clear of the towers and the gate — the crenellation reads from
+    // above AND from the side (the #23 sizing rule: 0.18 u tall ×
+    // 0.2+ u wide survives the ~6 px/unit mask).
+    { geometry: 'box', args: [0.24, 0.18, 0.2], position: [0, 0.79, -0.625], color: STONE_WARM_DARK },
+    { geometry: 'box', args: [0.24, 0.18, 0.2], position: [0.5, 0.79, -0.625], color: STONE_WARM_DARK },
+    { geometry: 'box', args: [0.2, 0.18, 0.24], position: [0.625, 0.79, -0.2], color: STONE_WARM_DARK },
+    { geometry: 'box', args: [0.2, 0.18, 0.24], position: [-0.625, 0.79, 0.15], color: STONE_WARM_DARK },
+    { geometry: 'box', args: [0.24, 0.18, 0.2], position: [-0.55, 0.79, 0.625], color: STONE_WARM_DARK },
   ],
   // Mill: round silo + cone roof. Both chunky so the round
   // silhouette reads at a glance (and in the pixel mask).
@@ -274,7 +318,7 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95, mine_fortress #96 and watchtower #97 are the detailed recipes). */
+/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95, mine_fortress #96, watchtower #97 and fortress #98 are the detailed recipes). */
 export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
   return SILHOUETTES[type]
 }
