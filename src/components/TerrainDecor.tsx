@@ -7,6 +7,8 @@ import { planDecor, groupByVariant, FLOWER_PALETTE, type DecorItem } from '../sy
  * #81 plan points 1 + 3: mountain relief and seed-stable deco.
  * #103: more deco kinds (bush, flower, stump, fallen tree) and per-instance
  * variation — heading, seeded lean (tilt), scale and composition variant.
+ * #101: foothill slabs — low transition steps on grass cells touching a
+ * mountain, so the range ends in a stepped ramp instead of a cliff.
  * One InstancedMesh per material — capped capacity, matrices written
  * once, no per-frame driver, no store subscription. The planner
  * (systems/TerrainDecor.ts) is the testable part; this layer only
@@ -67,6 +69,12 @@ export const TerrainDecorLayer: React.FC<{ terrain: TerrainGenerator }> = ({ ter
       <InstanceLayer items={plan.relief} cs={cs} baseY={0.5} flatTop>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#8f8f92" roughness={0.85} metalness={0} />
+      </InstanceLayer>
+      {/* #101 foothills: low transition slabs (height 0.10–0.20, clearly below
+          the 0.30–0.45 relief) on grass cells touching a mountain. */}
+      <InstanceLayer items={plan.foothills} cs={cs} baseY={0.5} flatTop>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#8b8474" roughness={0.9} metalness={0} />
       </InstanceLayer>
       {/* Rocks on mountain cells. */}
       <InstanceLayer items={plan.rocks} cs={cs} baseY={0.25} flatTop={false}>
