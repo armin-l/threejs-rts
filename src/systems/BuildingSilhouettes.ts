@@ -3,8 +3,8 @@
 // Pure data: every building type is composed of standard
 // primitives (box/cylinder/cone) so all 8 types read as clearly
 // different shapes at a glance. Simple types use 2–4 parts;
-// #93/#95/#96 give the towncenter, the bow caserne and the mine
-// fortress detailed recipes. No
+// #93/#95/#96/#97 give the towncenter, the bow caserne, the mine
+// fortress and the watchtower detailed recipes. No
 // three.js imports here — BuildingEntity maps the parts onto
 // meshes, which keeps the definitions unit-testable without a
 // DOM/WebGL context.
@@ -60,14 +60,18 @@ const FLAG = '#A93226'
  *  mask height is unchanged by the plume. */
 const SMOKE = '#8E8E8E'
 const SMOKE_LIGHT = '#ABABAB'
+/** Lantern glow (#97) — warm amber lamp glass. Deliberately INSIDE the
+ *  e2e warm-pixel mask (r > g+8 && g ≥ b && r−b > 25), so the watchtower's
+ *  warm apex stays at the lamp top and the tall-tier read holds. */
+const LANTERN = '#E8A33D'
 
 /**
  * Silhouette recipe per building type. Simple types use 2–4
- * primitives (the #23 mesh-count guard); #93/#95/#96 turn the
- * towncenter, the bow caserne and the mine fortress into detailed
- * recipes. Heights span ~1.1 (barracks apex)
- * to ~3.5 (watchtower, towncenter pole) so tall vs. low is readable
- * from the default camera.
+ * primitives (the #23 mesh-count guard); #93/#95/#96/#97 turn the
+ * towncenter, the bow caserne, the mine fortress and the watchtower
+ * into detailed recipes. Heights span ~1.1 (barracks apex)
+ * to ~3.5 (town centre pole; the watchtower lamp/cap tops out at
+ * ~3.4) so tall vs. low is readable from the default camera.
  *
  * Sizing rule (e2e building-silhouettes measures the rendered
  * warm-pixel mask): every part that carries height must be
@@ -201,12 +205,51 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
     // bottom lands exactly on the roof slab top (y 1.22).
     { geometry: 'box', args: [0.46, 0.36, 0.46], position: [-0.38, 1.4, 0.38], color: CRATE },
   ],
-  // Watchtower: tall shaft + platform + pyramid roof. Shaft is
-  // 0.85 u wide so the tower survives antialiasing as "tall".
+  // Watchtower (#97): the old three-part stack (shaft + platform
+  // slab + closed pyramid roof) read as a bare pole — every issue
+  // identifier was missing. The detailed recipe keeps the familiar
+  // 0.85 u shaft (the "tall" read at ~6 px/unit) and swaps the closed
+  // roof for an OPEN battlement platform, then adds the issue
+  // identifiers: a visibly flared base tier (1.3 u against the 0.85 u
+  // shaft), a ladder on the +z face (rails + rungs protruding past the
+  // shaft face — the #94 lesson: flush parts never render) and a warm
+  // lantern on the front-right corner post. The faction colour stays
+  // on the untouched plinth (#24); the lamp glass is deliberately NOT
+  // faction-tinted — it is the light source, and its warm amber keeps
+  // the e2e warm-pixel apex at the lamp/cap top (~3.4 u), so the
+  // watchtower remains the tall tier next to the town centre pole.
   watchtower: [
-    { geometry: 'box', args: [0.85, 2.5, 0.85], position: [0, 1.25, 0], color: WOOD },
-    { geometry: 'box', args: [1.15, 0.3, 1.15], position: [0, 2.65, 0], color: WOOD_MID },
-    { geometry: 'cone', args: [0.75, 0.75, 4], position: [0, 3.2, 0], rotation: [0, Math.PI / 4, 0], color: WOOD_DARK },
+    // Flared base tier (#97 identifier): the tower stands on a
+    // visibly wider footing than the shaft.
+    { geometry: 'box', args: [1.3, 0.6, 1.3], position: [0, 0.3, 0], color: WOOD_DARK },
+    // Shaft: the familiar 0.85 u-wide mass — the tall read.
+    { geometry: 'box', args: [0.85, 1.9, 0.85], position: [0, 1.55, 0], color: WOOD },
+    // Platform slab: the open watch deck, wider than the shaft.
+    { geometry: 'box', args: [1.3, 0.18, 1.3], position: [0, 2.59, 0], color: WOOD_MID },
+    // Battlement (#97 identifier): four corner posts + four mid-edge
+    // merlons ring the deck — the crenellation reads from above AND
+    // from the side (corner posts chunkier than the merlons).
+    { geometry: 'box', args: [0.26, 0.36, 0.26], position: [0.5, 2.86, 0.5], color: WOOD_DARK },
+    { geometry: 'box', args: [0.26, 0.36, 0.26], position: [-0.5, 2.86, 0.5], color: WOOD_DARK },
+    { geometry: 'box', args: [0.26, 0.36, 0.26], position: [0.5, 2.86, -0.5], color: WOOD_DARK },
+    { geometry: 'box', args: [0.26, 0.36, 0.26], position: [-0.5, 2.86, -0.5], color: WOOD_DARK },
+    { geometry: 'box', args: [0.3, 0.3, 0.2], position: [0, 2.83, 0.5], color: WOOD_DARK },
+    { geometry: 'box', args: [0.3, 0.3, 0.2], position: [0, 2.83, -0.5], color: WOOD_DARK },
+    { geometry: 'box', args: [0.2, 0.3, 0.3], position: [0.5, 2.83, 0], color: WOOD_DARK },
+    { geometry: 'box', args: [0.2, 0.3, 0.3], position: [-0.5, 2.83, 0], color: WOOD_DARK },
+    // Ladder (#97 identifier) on the +z face: two rails from the
+    // base tier top (0.6) up to the deck underside (2.5), plus three
+    // rungs. Rails and rungs sit at z 0.47 — past the shaft face
+    // (0.425) — so the whole ladder renders against the wall.
+    { geometry: 'box', args: [0.07, 1.9, 0.07], position: [0.17, 1.55, 0.47], color: WOOD_DARK },
+    { geometry: 'box', args: [0.07, 1.9, 0.07], position: [-0.17, 1.55, 0.47], color: WOOD_DARK },
+    { geometry: 'box', args: [0.42, 0.06, 0.06], position: [0, 1.0, 0.47], color: SILO },
+    { geometry: 'box', args: [0.42, 0.06, 0.06], position: [0, 1.6, 0.47], color: SILO },
+    { geometry: 'box', args: [0.42, 0.06, 0.06], position: [0, 2.2, 0.47], color: SILO },
+    // Lantern (#97 identifier): warm amber glass resting exactly on
+    // the front-right corner post (top 3.04) with a tiny pyramid cap.
+    { geometry: 'box', args: [0.2, 0.22, 0.2], position: [0.5, 3.15, 0.5], color: LANTERN },
+    { geometry: 'cone', args: [0.16, 0.14, 4], position: [0.5, 3.33, 0.5], color: WOOD_DARK },
   ],
   // Fortress: low broad stone wall + parapet slab + two corner towers.
   fortress: [
@@ -231,7 +274,7 @@ const SILHOUETTES: Record<BuildingTypeValue, SilhouettePart[]> = {
   ],
 }
 
-/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95 and mine_fortress #96 are the detailed recipes). */
+/** Silhouette parts for a building type (2–4 primitives; towncenter #93, bow_caserne #95, mine_fortress #96 and watchtower #97 are the detailed recipes). */
 export function buildingParts(type: BuildingTypeValue): SilhouettePart[] {
   return SILHOUETTES[type]
 }
