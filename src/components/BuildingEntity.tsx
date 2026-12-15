@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { buildingParts, type SilhouettePart } from '../systems/BuildingSilhouettes';
+import { buildingParts, buildingSeed, type SilhouettePart } from '../systems/BuildingSilhouettes';
 import { PLINTH } from '../systems/FactionColors';
 import type { BuildingTypeValue } from '../types';
 
@@ -69,7 +69,12 @@ export const BuildingEntity: React.FC<IBuildingProps & { position: [number, numb
   onContextMenu,
   onHover,
 }) => {
-  const parts = React.useMemo(() => buildingParts(buildingType), [buildingType]);
+  // #100: seed the silhouette from the world cell so rows of the same
+  // building get small per-instance variants (the #104 resource-variant
+  // pattern). Only the house has `varies` parts, so every other building
+  // type renders canonically; buildings never move, so the seed is stable.
+  const seed = buildingSeed(position[0], position[2]);
+  const parts = React.useMemo(() => buildingParts(buildingType, seed), [buildingType, seed]);
   return (
     <group
       position={position}
